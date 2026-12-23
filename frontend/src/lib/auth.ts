@@ -3,9 +3,13 @@
 export interface AuthUser {
   id: string;
   email: string | null;
+  username?: string | null;
   display_name: string;
+  position?: string | null;
+  avatar?: string | null;
   is_admin: boolean;
   is_anonymous: boolean;
+  must_set_password?: boolean;
 }
 
 const TOKEN_KEY = 'bpmn-studio.token';
@@ -39,6 +43,14 @@ export function saveSession(token: string, user: AuthUser): void {
   const store = storage();
   store?.setItem(TOKEN_KEY, token);
   store?.setItem(USER_KEY, JSON.stringify(user));
+}
+
+/** Обновляет профиль в localStorage после правок в настройках/админке. */
+export function saveStoredUser(user: AuthUser): void {
+  storage()?.setItem(USER_KEY, JSON.stringify(user));
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('bpmn-studio.user-change'));
+  }
 }
 
 export function clearSession(): void {

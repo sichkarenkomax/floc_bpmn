@@ -16,7 +16,17 @@ from app.core.security import (
     verify_password,
 )
 from app.db.models import User, UserSession
-from app.schemas.auth import LoginRequest, RegisterRequest, TokenRead, UserRead
+from app.schemas.auth import (
+    AvatarUpdate,
+    LoginRequest,
+    PasswordChange,
+    PasswordSet,
+    ProfileUpdate,
+    RegisterRequest,
+    TokenRead,
+    UserRead,
+    normalize_position,
+)
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -32,18 +42,24 @@ def _user_read(user: User) -> UserRead:
         email=user.email,
         username=user.username,
         display_name=user.display_name,
+        position=user.position,
+        avatar=user.avatar,
         is_admin=user.is_admin,
+        must_set_password=user.must_set_password,
     )
 
 
-def _principal_read(principal: Principal) -> UserRead:
+def _principal_read(principal: Principal, user: User | None = None) -> UserRead:
     return UserRead(
         id=principal.id,
         email=principal.email,
         username=principal.username,
         display_name=principal.display_name,
+        position=user.position if user is not None else None,
+        avatar=user.avatar if user is not None else None,
         is_admin=principal.is_admin,
         is_anonymous=principal.is_anonymous,
+        must_set_password=principal.must_set_password,
     )
 
 
@@ -119,11 +135,15 @@ async def login(
         user = await session.scalar(select(User).where(User.email == identifier))
     else:
         user = await session.scalar(select(User).where(User.username == identifier))
-    if (
-        user is None
-        or not user.is_active
-        or not verify_password(payload.password, user.password_hash)
-    ):
+    password_ok = False
+    if user is not None and user.is_active:
+        if user.must_set_password and not user.password_hash:
+            # Пароль ещё не задан: пускаем с пустым паролем, дальше клиент
+            # обязывает установить пароль (остальные API закрыты до этого).
+            password_ok = payload.password == ""
+        else:
+            password_ok = verify_password(payload.password, user.password_hash)
+    if user is None or not password_ok:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail={
@@ -139,8 +159,123 @@ async def login(
 
 
 @router.get("/me", response_model=UserRead)
-async def me(principal: Principal = Depends(get_current_user)) -> UserRead:
-    return _principal_read(principal)
+async def me(
+    principal: Principal = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> UserRead:
+    user = await session.get(User, principal.id) if not principal.is_anonymous else None
+    return _principal_read(principal, user)
+
+
+async def _ensure_unique(
+    session: AsyncSession,
+    user: User,
+    *,
+    username: str | None = None,
+    email: str | None = None,
+) -> None:
+    if username is not None:
+        taken = await session.scalar(
+            select(User.id).where(User.username == username, User.id != user.id)
+        )
+        if taken is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "code": "UsernameTaken",
+                    "message": "пользователь с таким логином уже есть",
+                },
+            )
+    if email is not None:
+        taken = await session.scalar(select(User.id).where(User.email == email, User.id != user.id))
+        if taken is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={"code": "EmailTaken", "message": "пользователь с таким email уже есть"},
+            )
+
+
+@router.patch("/me", response_model=UserRead)
+async def update_me(
+    payload: ProfileUpdate,
+    principal: Principal = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> UserRead:
+    user = await session.get(User, principal.id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="пользователь не найден")
+    fields = payload.model_fields_set
+    if "display_name" in fields and payload.display_name is not None:
+        user.display_name = payload.display_name.strip()
+    if "position" in fields:
+        user.position = normalize_position(payload.position)
+    if "username" in fields:
+        await _ensure_unique(session, user, username=payload.username)
+        user.username = payload.username
+    if "email" in fields:
+        await _ensure_unique(session, user, email=payload.email)
+        user.email = payload.email
+    await session.commit()
+    await session.refresh(user)
+    return _user_read(user)
+
+
+@router.put("/avatar", response_model=UserRead)
+async def update_avatar(
+    payload: AvatarUpdate,
+    principal: Principal = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> UserRead:
+    user = await session.get(User, principal.id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="пользователь не найден")
+    user.avatar = payload.avatar
+    await session.commit()
+    await session.refresh(user)
+    return _user_read(user)
+
+
+@router.post("/password", response_model=UserRead)
+async def change_password(
+    payload: PasswordChange,
+    principal: Principal = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> UserRead:
+    user = await session.get(User, principal.id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="пользователь не найден")
+    if not user.password_hash or not verify_password(payload.current_password, user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"code": "WrongPassword", "message": "текущий пароль указан неверно"},
+        )
+    user.password_hash = hash_password(payload.new_password)
+    user.must_set_password = False
+    await session.commit()
+    await session.refresh(user)
+    return _user_read(user)
+
+
+@router.post("/set-password", response_model=UserRead)
+async def set_password(
+    payload: PasswordSet,
+    principal: Principal = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> UserRead:
+    """Первый вход администратора без пароля: задаёт пароль и открывает доступ."""
+    user = await session.get(User, principal.id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="пользователь не найден")
+    if not user.must_set_password:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "PasswordAlreadySet", "message": "пароль уже задан"},
+        )
+    user.password_hash = hash_password(payload.new_password)
+    user.must_set_password = False
+    await session.commit()
+    await session.refresh(user)
+    return _user_read(user)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)

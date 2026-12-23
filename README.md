@@ -65,7 +65,7 @@ One-command installation of the latest GitHub release:
 curl -fsSL https://raw.githubusercontent.com/sichkarenkomax/floc_bpmn/main/scripts/install.sh | bash
 ```
 
-Options can be passed as environment variables:
+The script shows a menu: choose a number to change a parameter, then **8** to start. You can also preset defaults with environment variables:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/sichkarenkomax/floc_bpmn/main/scripts/install.sh \
@@ -77,18 +77,24 @@ curl -fsSL https://raw.githubusercontent.com/sichkarenkomax/floc_bpmn/main/scrip
 What the script does:
 
 - downloads the release (default `latest`, or a tag such as `v0.5`);
-- asks for the public site URL and registration mode (`y/N`, closed by default);
+- offers Docker Registry mirrors for Russia (`mirror.gcr.io`, `docker.m.daocloud.io`) and merges them into `/etc/docker/daemon.json` on request;
+- shows a menu with install directory, FLOC bind address and port, public site URL, Caddy, registration, administrator and Docker mirrors;
+- Caddy options: do not use; install a new Caddy container (asks for the HTTP port and writes `Caddyfile`); add FLOC to an existing Caddy on the host (finds or asks for the `Caddyfile`, validates it and reloads `caddy`); add FLOC to an existing Caddy container (finds the Caddyfile via Docker mounts, adds the block and runs `caddy reload`); existing Caddy files get a backup `*.bak-floc` and a marked block `# >>> FLOC (managed by installer) >>>`; for a Caddy container in bridge mode the script asks for the FLOC bind address and the address that Caddy uses to reach FLOC;
 - generates long Postgres, Redis and S3/MinIO passwords in `.env.production`;
 - builds the production profile and starts containers on `127.0.0.1:8080`;
-- creates an administrator when registration is closed;
+- creates an administrator when registration is closed; an empty password is allowed — the administrator sets it on first sign-in;
 - with open registration, the first registered user becomes the administrator.
 
 Variables: `FLOC_DIR` (install directory, default `~/floc`), `FLOC_ORIGIN` (public CORS
 origin), `FLOC_PORT` (default 8080), `FLOC_BIND_ADDRESS` (default 127.0.0.1),
-`FLOC_REGISTRATION` (`true`/`false`), `FLOC_ADMIN_LOGIN` (username or email; `FLOC_ADMIN_EMAIL` is also accepted), `FLOC_ADMIN_PASSWORD`,
+`FLOC_REGISTRATION` (`true`/`false`), `FLOC_ADMIN_LOGIN` (username or email; `FLOC_ADMIN_EMAIL` is also accepted), `FLOC_ADMIN_PASSWORD` (may be empty),
 `FLOC_POSTGRES_PASSWORD`, `FLOC_REDIS_PASSWORD`, `FLOC_S3_ACCESS_KEY`,
 `FLOC_S3_SECRET_KEY`, `FLOC_INSTALL_DEPS` (`yes` — install and update dependencies
-without questions, `no` — do not touch them).
+without questions, `no` — do not touch them), `FLOC_CADDY` (`yes`/`new`, `no`,
+`host` — existing Caddy on the host, `docker` — existing Caddy container),
+`FLOC_CADDY_PORT` (new Caddy HTTP port), `FLOC_CADDYFILE` (existing Caddyfile on
+the host), `FLOC_CADDY_CONTAINER` (existing Caddy container name),
+`FLOC_DOCKER_MIRRORS` (`yes`/`no`). Without a terminal the script skips the menu.
 
 The admin page `/admin` has **Backups** (create and download compressed PostgreSQL
 SQL dumps from the `backupdata` volume) and **Updates** (check the GitHub release
@@ -97,6 +103,9 @@ notice also checks GitHub automatically every 10 minutes).
 
 Users can sign in with either email or username; a username is optional at
 registration and required at install time for the closed-registration admin.
+In the profile page every user can change their full name, position, avatar,
+username, email and password. Administrators can edit all profile fields,
+reset passwords and delete users from the user menu in `/admin`.
 
 Publish the service externally through your reverse proxy with TLS.
 
@@ -371,7 +380,7 @@ UI на `http://127.0.0.1:8080`; наружу его публикует ваш r
 curl -fsSL https://raw.githubusercontent.com/sichkarenkomax/floc_bpmn/main/scripts/install.sh | bash
 ```
 
-Можно задать параметры переменными окружения:
+Скрипт показывает меню: выберите номер пункта, чтобы изменить параметр, затем **8**, чтобы начать установку. Значения по умолчанию можно задать переменными окружения:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/sichkarenkomax/floc_bpmn/main/scripts/install.sh \
@@ -383,18 +392,21 @@ curl -fsSL https://raw.githubusercontent.com/sichkarenkomax/floc_bpmn/main/scrip
 Что делает скрипт:
 
 - скачивает релиз (по умолчанию `latest`, можно указать тег `v0.5`);
-- спрашивает публичный адрес сайта и режим регистрации (`y/N`, по умолчанию закрыт);
+- предлагает настроить зеркала Docker Registry для России (`mirror.gcr.io`, `docker.m.daocloud.io`) и по согласию дописывает их в `/etc/docker/daemon.json`;
+- показывает меню: каталог установки, адрес и порт FLOC, публичный адрес сайта, Caddy, регистрация, администратор, зеркала Docker Registry;
+- варианты Caddy: не использовать; установить новый контейнер Caddy (спрашивает HTTP-порт и создаёт `Caddyfile`); добавить FLOC в уже установленный Caddy на хосте (находит или спрашивает `Caddyfile`, проверяет его и перезагружает службу `caddy`); добавить FLOC в существующий контейнер Caddy (находит Caddyfile через тома Docker, дописывает блок и выполняет `caddy reload`); перед правкой существующего Caddyfile делается бэкап `*.bak-floc`, блок помечается `# >>> FLOC (managed by installer) >>>`; для контейнера Caddy в bridge-сети скрипт спрашивает адрес привязки FLOC и адрес, по которому Caddy обращается к FLOC;
 - генерирует длинные пароли Postgres, Redis и S3/MinIO в `.env.production`;
 - собирает production-профиль и запускает контейнеры на `127.0.0.1:8080`;
-- при закрытой регистрации создаёт администратора;
+- при закрытой регистрации создаёт администратора; пароль можно не задавать — администратор задаст его при первом входе;
 - при открытой регистрации первый зарегистрированный пользователь становится администратором.
 
 Переменные: `FLOC_DIR` (каталог установки, по умолчанию `~/floc`),
 `FLOC_ORIGIN` (публичный адрес для CORS), `FLOC_PORT` (по умолчанию 8080),
 `FLOC_BIND_ADDRESS` (по умолчанию 127.0.0.1), `FLOC_REGISTRATION` (`true`/`false`),
-`FLOC_ADMIN_LOGIN` (логин или email; `FLOC_ADMIN_EMAIL` тоже принимается), `FLOC_ADMIN_PASSWORD`, `FLOC_POSTGRES_PASSWORD`, `FLOC_REDIS_PASSWORD`,
+`FLOC_ADMIN_LOGIN` (логин или email; `FLOC_ADMIN_EMAIL` тоже принимается), `FLOC_ADMIN_PASSWORD` (может быть пустым), `FLOC_POSTGRES_PASSWORD`, `FLOC_REDIS_PASSWORD`,
 `FLOC_S3_ACCESS_KEY`, `FLOC_S3_SECRET_KEY`,
-`FLOC_INSTALL_DEPS` (`yes` — ставить/обновлять зависимости без вопросов, `no` — не трогать).
+`FLOC_INSTALL_DEPS` (`yes` — ставить/обновлять зависимости без вопросов, `no` — не трогать),
+`FLOC_CADDY` (`yes`/`new`, `no`, `host` — Caddy на хосте, `docker` — существующий контейнер Caddy), `FLOC_CADDY_PORT` (HTTP-порт нового Caddy), `FLOC_CADDYFILE` (Caddyfile на хосте), `FLOC_CADDY_CONTAINER` (имя существующего контейнера Caddy), `FLOC_DOCKER_MIRRORS` (`yes`/`no`). Без терминала меню пропускается.
 
 В админке `/admin` есть разделы **«Бэкапы»** (создание и скачивание сжатых
 SQL-дампов PostgreSQL из тома `backupdata`) и **«Обновления»** (проверка релиза
@@ -402,7 +414,10 @@ GitHub и запуск обновления из интерфейса через
 уведомление об обновлении проверяет GitHub автоматически каждые 10 минут).
 
 Вход возможен по email или логину; логин необязателен при регистрации и
-спрашивается при установке с закрытой регистрацией.
+спрашивается при установке с закрытой регистрацией. В профиле пользователь
+меняет ФИО, должность, аватар, логин, email и пароль. Администратор может
+менять все поля профиля, сбрасывать пароль и удалять пользователей через меню
+пользователя в `/admin`.
 
 Наружу сервис публикует ваш reverse proxy с TLS.
 

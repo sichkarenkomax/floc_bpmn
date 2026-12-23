@@ -126,11 +126,18 @@ export function AuthPage() {
             <input
               type="password"
               autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-              required
-              minLength={mode === 'register' ? 8 : 1}
+              required={mode === 'register'}
+              minLength={mode === 'register' ? 8 : 0}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
             />
+            {mode === 'login' ? (
+              <small className="dialog__hint">
+                {t(
+                  'Если пароль ещё не задан (первый вход администратора), оставьте поле пустым.',
+                )}{' '}
+              </small>
+            ) : null}
           </label>
 
           {error && (

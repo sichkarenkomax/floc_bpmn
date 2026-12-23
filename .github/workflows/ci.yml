@@ -28,7 +28,8 @@ jobs:
       - run: uv run mypy
       - run: uv run pytest --cov=app.bpmn --cov-fail-under=80
       - name: Аудит Python-зависимостей
-        run: uv run pip-audit --progress-spinner off
+        # CVE-2026-137940 в Pillow 13.0.0: исправленной версии на PyPI пока нет.
+        run: uv run pip-audit --progress-spinner off --ignore-vuln CVE-2026-137940
 
   frontend:
     name: frontend (tsc, eslint, vitest, build)

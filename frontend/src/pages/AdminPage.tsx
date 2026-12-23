@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import {
   addGroupMember,
+  apiErrorMessage,
   createAccessGroup,
   deleteAccessGroup,
+  deleteAdminUser,
   fetchAccessGroups,
   fetchAdminFolders,
   fetchAdminUsers,
@@ -22,6 +24,7 @@ import {
   type SecuritySettings,
 } from '../lib/api';
 import { getStoredUser } from '../lib/auth';
+import { fileToAvatarDataUrl } from '../lib/avatar';
 import { t } from '../lib/i18n';
 import { BackupsTab, UpdateTab } from '../components/AdminMaintenance';
 
@@ -45,6 +48,7 @@ function formatBytes(value: number): string {
 const AUDIT_LABELS: Record<string, string> = {
   'diagram.owner_transfer': t('Передача владения'),
   'diagram.group_access_bulk': t('Массовые права группы'),
+  'user.delete': t('Удаление пользователя'),
 };
 
 function auditDetails(event: AuditEvent): string {
@@ -323,6 +327,204 @@ function SecurityTab() {
   );
 }
 
+interface UserEditDraft {
+  user: AdminUser;
+  display_name: string;
+  position: string;
+  username: string;
+  email: string;
+  password: string;
+  avatar: string | null;
+}
+
+function UserEditDialog({
+  draft,
+  onChange,
+  onClose,
+  onSaved,
+}: {
+  draft: UserEditDraft;
+  onChange: (next: UserEditDraft) => void;
+  onClose: () => void;
+  onSaved: (user: AdminUser) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [onClose]);
+
+  const pickAvatar = async (file: File | undefined) => {
+    if (!file) {
+      return;
+    }
+    setError(null);
+    try {
+      onChange({ ...draft, avatar: await fileToAvatarDataUrl(file) });
+    } catch (exc) {
+      setError(exc instanceof Error ? exc.message : t('Не удалось загрузить аватар.'));
+    }
+  };
+
+  const save = async () => {
+    if (!draft.display_name.trim()) {
+      setError(t('ФИО не должно быть пустым.'));
+      return;
+    }
+    if (draft.password && draft.password.length < 8) {
+      setError(t('Пароль должен быть не короче 8 символов.'));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const updated = await updateAdminUser(draft.user.id, {
+        display_name: draft.display_name.trim(),
+        position: draft.position.trim() || null,
+        username: draft.username.trim() || null,
+        email: draft.email.trim() || null,
+        avatar: draft.avatar,
+        ...(draft.password ? { password: draft.password } : {}),
+      });
+      onSaved({ ...updated, groups: draft.user.groups });
+    } catch (exc) {
+      setError(apiErrorMessage(exc, t('Не удалось сохранить пользователя.')));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div
+      className="dialog-backdrop"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+    >
+      <div
+        className="dialog admin-user-edit"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('Редактирование пользователя')}
+      >
+        <div className="dialog__header">
+          <h2 className="dialog__title">
+            {t('Пользователь')} {draft.user.display_name}
+          </h2>
+          <button type="button" className="ghost-button" onClick={onClose}>
+            {t('Закрыть')}{' '}
+          </button>
+        </div>
+        <div className="profile-avatar-row">
+          {draft.avatar ? (
+            <img className="profile-avatar" src={draft.avatar} alt="" />
+          ) : (
+            <span className="profile-avatar profile-avatar--letter">
+              {draft.display_name.slice(0, 1).toUpperCase() || '?'}
+            </span>
+          )}
+          <div className="profile-avatar-actions">
+            <label className="btn btn--secondary profile-upload">
+              {t('Загрузить аватар')}{' '}
+              <input
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={(event) => void pickAvatar(event.target.files?.[0])}
+              />
+            </label>
+            {draft.avatar ? (
+              <button
+                type="button"
+                className="ghost-button ghost-button--danger"
+                onClick={() => onChange({ ...draft, avatar: null })}
+              >
+                {t('Удалить аватар')}{' '}
+              </button>
+            ) : null}
+          </div>
+        </div>
+        <div className="dialog-form">
+          <label>
+            <span>{t('ФИО')}</span>
+            <input
+              required
+              maxLength={255}
+              value={draft.display_name}
+              onChange={(event) => onChange({ ...draft, display_name: event.target.value })}
+            />
+          </label>
+          <label>
+            <span>{t('Должность')}</span>
+            <input
+              maxLength={255}
+              value={draft.position}
+              onChange={(event) => onChange({ ...draft, position: event.target.value })}
+            />
+          </label>
+          <label>
+            <span>{t('Логин')}</span>
+            <input
+              maxLength={64}
+              value={draft.username}
+              onChange={(event) => onChange({ ...draft, username: event.target.value })}
+            />
+          </label>
+          <label>
+            <span>Email</span>
+            <input
+              type="email"
+              maxLength={320}
+              value={draft.email}
+              onChange={(event) => onChange({ ...draft, email: event.target.value })}
+            />
+          </label>
+          <label>
+            <span>{t('Новый пароль (необязательно)')}</span>
+            <input
+              type="password"
+              autoComplete="new-password"
+              minLength={8}
+              placeholder={t('Оставьте пустым, чтобы не менять')}
+              value={draft.password}
+              onChange={(event) => onChange({ ...draft, password: event.target.value })}
+            />
+          </label>
+          {draft.user.must_set_password ? (
+            <p className="dialog__hint">
+              {t('Пользователь ещё не задал пароль при первом входе.')}{' '}
+            </p>
+          ) : null}
+        </div>
+        {error ? <p className="dialog__error">{error}</p> : null}
+        <div className="admin-actions">
+          <button
+            type="button"
+            className="btn btn--primary"
+            disabled={busy}
+            onClick={() => void save()}
+          >
+            {busy ? t('Сохраняю…') : t('Сохранить')}{' '}
+          </button>
+          <button type="button" className="ghost-button" disabled={busy} onClick={onClose}>
+            {t('Отмена')}{' '}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function UsersTab() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [query, setQuery] = useState('');
@@ -330,6 +532,8 @@ function UsersTab() {
   const [sort, setSort] = useState('name');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<UserEditDraft | null>(null);
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -354,8 +558,18 @@ function UsersTab() {
     };
   }, [load]);
 
+  useEffect(() => {
+    if (!menuId) {
+      return;
+    }
+    const close = () => setMenuId(null);
+    window.addEventListener('click', close);
+    return () => window.removeEventListener('click', close);
+  }, [menuId]);
+
   const patch = async (user: AdminUser, next: { is_admin?: boolean; is_active?: boolean }) => {
     setBusy(true);
+    setMenuId(null);
     try {
       const updated = await updateAdminUser(user.id, next);
       setUsers((current) =>
@@ -364,11 +578,45 @@ function UsersTab() {
         ),
       );
       setError(null);
-    } catch {
-      setError(t('не удалось изменить пользователя'));
+    } catch (exc) {
+      setError(apiErrorMessage(exc, t('не удалось изменить пользователя')));
     } finally {
       setBusy(false);
     }
+  };
+
+  const remove = async (user: AdminUser) => {
+    if (
+      !window.confirm(
+        t('Удалить пользователя {0}? Это действие нельзя отменить.', { 0: user.display_name }),
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setMenuId(null);
+    try {
+      await deleteAdminUser(user.id);
+      setUsers((current) => current.filter((item) => item.id !== user.id));
+      setError(null);
+    } catch (exc) {
+      setError(apiErrorMessage(exc, t('не удалось удалить пользователя')));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openEdit = (user: AdminUser) => {
+    setMenuId(null);
+    setEditing({
+      user,
+      display_name: user.display_name,
+      position: user.position ?? '',
+      username: user.username ?? '',
+      email: user.email ?? '',
+      password: '',
+      avatar: user.avatar ?? null,
+    });
   };
 
   return (
@@ -377,7 +625,7 @@ function UsersTab() {
         <input
           className="admin-search"
           value={query}
-          placeholder={t('Поиск по имени или email')}
+          placeholder={t('Поиск по ФИО, логину, должности или email')}
           onChange={(event) => setQuery(event.target.value)}
         />
         <select
@@ -402,52 +650,117 @@ function UsersTab() {
       </div>
       {error ? <p className="dialog__error">{error}</p> : null}
       <div className="admin-users">
-        {users.map((user) => (
-          <article key={user.id} className="admin-user">
-            <div className="admin-user__avatar" aria-hidden="true">
-              {user.display_name.slice(0, 1).toUpperCase()}
-            </div>
-            <div className="admin-user__body">
-              <strong>{user.display_name}</strong>
-              <span>{[user.username, user.email].filter(Boolean).join(' · ')}</span>
-              <span className="admin-user__groups">
-                {user.groups.length > 0 ? user.groups.join(' · ') : t('Без групп')}
-              </span>
-            </div>
-            <div className="admin-user__roles">
-              <span
-                className={`diagram-card__status${user.is_admin ? ' diagram-card__status--approved' : ''}`}
-              >
-                {user.is_admin ? t('Админ') : t('Пользователь')}
-              </span>
-              {!user.is_active ? (
-                <span className="admin-user__inactive">{t('отключён')}</span>
-              ) : null}
-            </div>
-            <div className="admin-user__actions">
-              <button
-                type="button"
-                className="ghost-button"
-                disabled={busy}
-                onClick={() => void patch(user, { is_admin: !user.is_admin })}
-              >
-                {user.is_admin ? t('Снять админа') : t('Сделать админом')}
-              </button>
-              <button
-                type="button"
-                className="ghost-button"
-                disabled={busy}
-                onClick={() => void patch(user, { is_active: !user.is_active })}
-              >
-                {user.is_active ? t('Отключить') : t('Включить')}
-              </button>
-            </div>
-          </article>
-        ))}
+        {users.map((user) => {
+          const isSelf = getStoredUser()?.id === user.id;
+          return (
+            <article key={user.id} className="admin-user">
+              {user.avatar ? (
+                <img
+                  className="admin-user__avatar admin-user__avatar--image"
+                  src={user.avatar}
+                  alt=""
+                />
+              ) : (
+                <div className="admin-user__avatar" aria-hidden="true">
+                  {user.display_name.slice(0, 1).toUpperCase()}
+                </div>
+              )}
+              <div className="admin-user__body">
+                <strong>{user.display_name}</strong>
+                {user.position ? <span>{user.position}</span> : null}
+                <span>{[user.username, user.email].filter(Boolean).join(' · ')}</span>
+                <span className="admin-user__groups">
+                  {user.groups.length > 0 ? user.groups.join(' · ') : t('Без групп')}
+                </span>
+              </div>
+              <div className="admin-user__roles">
+                <span
+                  className={`diagram-card__status${user.is_admin ? ' diagram-card__status--approved' : ''}`}
+                >
+                  {user.is_admin ? t('Админ') : t('Пользователь')}
+                </span>
+                {!user.is_active ? (
+                  <span className="admin-user__inactive">{t('отключён')}</span>
+                ) : null}
+                {user.must_set_password ? (
+                  <span className="admin-user__inactive">{t('не задал пароль')}</span>
+                ) : null}
+              </div>
+              <div className="admin-user__menu-wrap">
+                <button
+                  type="button"
+                  className="ghost-button admin-user__menu-toggle"
+                  aria-label={t('Действия с пользователем')}
+                  aria-haspopup="menu"
+                  aria-expanded={menuId === user.id}
+                  disabled={busy}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setMenuId((current) => (current === user.id ? null : user.id));
+                  }}
+                >
+                  ⋮
+                </button>
+                {menuId === user.id ? (
+                  <div
+                    className="admin-user__menu"
+                    role="menu"
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    <button type="button" role="menuitem" onClick={() => openEdit(user)}>
+                      {t('Редактировать профиль')}{' '}
+                    </button>
+                    {!isSelf ? (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => void patch(user, { is_admin: !user.is_admin })}
+                      >
+                        {user.is_admin ? t('Снять админа') : t('Сделать админом')}{' '}
+                      </button>
+                    ) : null}
+                    {!isSelf ? (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => void patch(user, { is_active: !user.is_active })}
+                      >
+                        {user.is_active ? t('Отключить') : t('Включить')}{' '}
+                      </button>
+                    ) : null}
+                    {!isSelf ? (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="is-danger"
+                        onClick={() => void remove(user)}
+                      >
+                        {t('Удалить пользователя')}{' '}
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            </article>
+          );
+        })}
         {users.length === 0 && !error ? (
           <p className="empty-state__text">{t('Никого не нашли.')}</p>
         ) : null}
       </div>
+      {editing ? (
+        <UserEditDialog
+          draft={editing}
+          onChange={setEditing}
+          onClose={() => setEditing(null)}
+          onSaved={(updated) => {
+            setUsers((current) =>
+              current.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)),
+            );
+            setEditing(null);
+          }}
+        />
+      ) : null}
     </section>
   );
 }

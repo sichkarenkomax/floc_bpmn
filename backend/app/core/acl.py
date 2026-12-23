@@ -37,6 +37,8 @@ class Principal:
     is_admin: bool = False
     is_anonymous: bool = False
     username: str | None = None
+    #: Пароль ещё не задан: разрешены только /auth/me, set-password и logout.
+    must_set_password: bool = False
 
 
 def role_allows(actual: Role | None, minimum: Role) -> bool:

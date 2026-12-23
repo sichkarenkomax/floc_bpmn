@@ -95,6 +95,9 @@ if command -v docker >/dev/null 2>&1; then
   COMPOSE=(docker compose)
   if [ -f .env.production ] && [ -f docker-compose.production.yml ]; then
     COMPOSE=(docker compose --env-file .env.production -f docker-compose.production.yml)
+    if [ -f docker-compose.caddy.yml ] && grep -q '^CADDY_ENABLED=true' .env.production; then
+      COMPOSE+=(-f docker-compose.caddy.yml)
+    fi
   fi
   RMI=()
   if [ "$KEEP_IMAGES" -eq 0 ]; then

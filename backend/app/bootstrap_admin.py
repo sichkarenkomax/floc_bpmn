@@ -50,7 +50,8 @@ async def create_admin(login: str, password: str, email: str | None = None) -> t
     if username is None and normalized_email is None:
         msg = "нужен логин или email администратора"
         raise ValueError(msg)
-    if len(password) < _PASSWORD_MIN:
+    # Пустой пароль разрешён: администратор задаст его при первом входе.
+    if password and len(password) < _PASSWORD_MIN:
         msg = "пароль короче 8 символов"
         raise ValueError(msg)
 
@@ -65,7 +66,8 @@ async def create_admin(login: str, password: str, email: str | None = None) -> t
                 email=normalized_email,
                 username=username,
                 display_name=username or (normalized_email or "").split("@")[0],
-                password_hash=hash_password(password),
+                password_hash=hash_password(password) if password else "",
+                must_set_password=not password,
                 is_admin=True,
             )
             session.add(user)
@@ -89,7 +91,9 @@ async def create_admin(login: str, password: str, email: str | None = None) -> t
                 user.email = normalized_email
             user.is_admin = True
             user.is_active = True
-            user.password_hash = hash_password(password)
+            if password:
+                user.password_hash = hash_password(password)
+                user.must_set_password = False
             action = "обновлён"
         await session.commit()
         identifier = username or normalized_email or login.strip().lower()
@@ -110,6 +114,8 @@ async def _main() -> int:
         print(f"Ошибка: {exc}", file=sys.stderr)
         return 1
     print(f"Администратор {identifier} {action}.")
+    if not password:
+        print("Пароль не задан: администратор задаст его при первом входе.")
     return 0
 
 

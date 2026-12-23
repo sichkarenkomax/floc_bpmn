@@ -26,8 +26,8 @@ async def test_about_is_public_and_lists_compatibility_and_build_tools() -> None
 async def test_updates_reports_newer_release(monkeypatch: Any) -> None:
     async def fake_latest(_settings: Settings, *, refresh: bool = False) -> dict[str, Any]:
         return {
-            "tag_name": "v0.6",
-            "html_url": "https://github.com/example/releases/v0.6",
+            "tag_name": "v0.7",
+            "html_url": "https://github.com/example/releases/v0.7",
             "body": "Новая версия",
             "published_at": "2026-12-05T12:00:00Z",
         }
@@ -39,5 +39,5 @@ async def test_updates_reports_newer_release(monkeypatch: Any) -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["update_available"] is True
-    assert body["latest_version"] == "0.6"
+    assert body["latest_version"] == "0.7"
     assert body["notes"] == "Новая версия"

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from app.api.deps import get_current_user, get_session
 from app.core.acl import Principal
+from app.core.security import hash_password
 from app.core.security_settings import (
     SecurityPolicy,
     load_security_policy,
@@ -13,6 +14,7 @@ from app.db.models import (
     AccessGroup,
     AccessGroupMember,
     AuditEvent,
+    DiagramAcl,
     Folder,
     FolderGroupAccess,
     SecuritySetting,
@@ -126,6 +128,7 @@ async def list_users(
                 func.lower(User.email).contains(term),
                 func.lower(User.username).contains(term),
                 func.lower(User.display_name).contains(term),
+                func.lower(User.position).contains(term),
             )
         )
     if role == "admin":
@@ -158,8 +161,11 @@ async def list_users(
             email=user.email,
             username=user.username,
             display_name=user.display_name,
+            position=user.position,
+            avatar=user.avatar,
             is_admin=user.is_admin,
             is_active=user.is_active,
+            must_set_password=user.must_set_password,
             created_at=user.created_at,
             groups=sorted(by_user.get(user.id, [])),
         )
@@ -202,6 +208,46 @@ async def update_user(
         user.is_active = payload.is_active
         if not payload.is_active:
             await session.execute(delete_sessions(user.id))
+
+    fields = payload.model_fields_set
+    if "username" in fields:
+        if payload.username is not None:
+            taken = await session.scalar(
+                select(User.id).where(User.username == payload.username, User.id != user.id)
+            )
+            if taken is not None:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail={
+                        "code": "UsernameTaken",
+                        "message": "пользователь с таким логином уже есть",
+                    },
+                )
+        user.username = payload.username
+    if "email" in fields:
+        if payload.email is not None:
+            taken = await session.scalar(
+                select(User.id).where(User.email == payload.email, User.id != user.id)
+            )
+            if taken is not None:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail={"code": "EmailTaken", "message": "пользователь с таким email уже есть"},
+                )
+        user.email = payload.email
+    if "display_name" in fields and payload.display_name is not None:
+        user.display_name = payload.display_name.strip()
+    if "position" in fields:
+        user.position = payload.position
+    if "avatar" in fields:
+        user.avatar = payload.avatar
+    if payload.password is not None:
+        user.password_hash = hash_password(payload.password)
+        user.must_set_password = False
+        # Сброс чужого пароля завершает все сессии пользователя; свою — не трогаем.
+        if user.id != admin.id:
+            await session.execute(delete_sessions(user.id))
+
     await session.commit()
     await session.refresh(user)
     return AdminUserRead(
@@ -209,10 +255,56 @@ async def update_user(
         email=user.email,
         username=user.username,
         display_name=user.display_name,
+        position=user.position,
+        avatar=user.avatar,
         is_admin=user.is_admin,
         is_active=user.is_active,
+        must_set_password=user.must_set_password,
         created_at=user.created_at,
     )
+
+
+@router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_user(
+    user_id: str,
+    session: AsyncSession = Depends(get_session),
+    admin: Principal = Depends(require_admin),
+) -> Response:
+    """Удаляет учётную запись. Схемы остаются с подписью прежнего владельца."""
+    user = await session.get(User, user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="пользователь не найден")
+    if user.id == admin.id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "SelfDelete", "message": "нельзя удалить самого себя"},
+        )
+    if user.is_admin:
+        admins = await session.scalar(
+            select(func.count()).select_from(User).where(User.is_admin.is_(True))
+        )
+        if (admins or 0) <= 1:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={"code": "LastAdmin", "message": "должен остаться хотя бы один админ"},
+            )
+    session.add(
+        AuditEvent(
+            actor_id=admin.id,
+            actor_name=admin.display_name,
+            action="user.delete",
+            subject_type="user",
+            subject_id=user.id,
+            subject_name=user.display_name,
+            details={"username": user.username, "email": user.email},
+        )
+    )
+    await session.execute(delete_sessions(user.id))
+    await session.execute(delete(AccessGroupMember).where(AccessGroupMember.user_id == user.id))
+    await session.execute(delete(DiagramAcl).where(DiagramAcl.user_id == user.id))
+    await session.delete(user)
+    await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 def delete_sessions(user_id: str) -> Delete:

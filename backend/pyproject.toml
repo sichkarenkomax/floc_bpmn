@@ -1,6 +1,6 @@
 [project]
 name = "floc-bpmn-backend"
-version = "0.5.0"
+version = "0.6.0"
 description = "FLOC (Flow Composer) — backend (API, валидация, симуляция, экспорт)"
 requires-python = ">=3.12"
 dependencies = [

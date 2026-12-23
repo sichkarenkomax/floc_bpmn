@@ -41,6 +41,9 @@ if [ -f .env.production ] && [ -f docker-compose.production.yml ]; then
     printf 'UPDATE_TOKEN=%s\n' "$UPDATE_TOKEN" >> .env.production
   fi
   COMPOSE=(docker compose --env-file .env.production -f docker-compose.production.yml)
+  if [ -f docker-compose.caddy.yml ] && grep -q '^CADDY_ENABLED=true' .env.production; then
+    COMPOSE+=(-f docker-compose.caddy.yml)
+  fi
 fi
 
 if [ "$ACTION" = "--rollback" ]; then

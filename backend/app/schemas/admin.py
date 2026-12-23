@@ -8,6 +8,12 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.acl import ShareRole
+from app.schemas.auth import (
+    normalize_avatar,
+    normalize_email,
+    normalize_position,
+    normalize_username,
+)
 
 LayoutSection = Literal[
     "element", "stages", "style", "attributes", "assignee", "script", "flow", "behavior"
@@ -61,6 +67,8 @@ class DirectoryUserRead(BaseModel):
     email: str | None
     username: str | None = None
     display_name: str
+    position: str | None = None
+    avatar: str | None = None
 
 
 class AdminUserRead(BaseModel):
@@ -68,15 +76,50 @@ class AdminUserRead(BaseModel):
     email: str | None
     username: str | None = None
     display_name: str
+    position: str | None = None
+    avatar: str | None = None
     is_admin: bool
     is_active: bool
+    must_set_password: bool = False
     created_at: datetime
     groups: list[str] = Field(default_factory=list)
 
 
 class AdminUserUpdate(BaseModel):
+    """Админ может изменить любые поля профиля, включая логин, пароль и аватар."""
+
+    username: str | None = Field(default=None, max_length=64)
+    email: str | None = Field(default=None, max_length=320)
+    display_name: str | None = Field(default=None, min_length=1, max_length=255)
+    position: str | None = Field(default=None, max_length=255)
+    avatar: str | None = None
+    password: str | None = Field(default=None, min_length=8, max_length=256)
     is_admin: bool | None = None
     is_active: bool | None = None
+
+    @field_validator("username")
+    @classmethod
+    def _valid_username(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        return normalize_username(value)
+
+    @field_validator("email")
+    @classmethod
+    def _valid_email(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        return normalize_email(value)
+
+    @field_validator("avatar")
+    @classmethod
+    def _valid_avatar(cls, value: str | None) -> str | None:
+        return normalize_avatar(value)
+
+    @field_validator("position")
+    @classmethod
+    def _valid_position(cls, value: str | None) -> str | None:
+        return normalize_position(value)
 
 
 class AdminFolderRead(BaseModel):
