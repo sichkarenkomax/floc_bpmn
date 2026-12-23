@@ -1,8 +1,15 @@
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 
 import { useBackendHealth } from '../hooks/useBackendHealth';
-import { logout } from '../lib/api';
-import { clearSession, getStoredUser, isAuthenticated } from '../lib/auth';
+import { fetchMe, logout, setInitialPassword } from '../lib/api';
+import {
+  clearSession,
+  getStoredUser,
+  isAuthenticated,
+  saveStoredUser,
+  type AuthUser,
+} from '../lib/auth';
 import { FRONTEND_MODULES } from '../modules/registry';
 import { loadTheme } from '../lib/theme';
 import { NotificationsBell } from './NotificationsBell';
@@ -84,15 +91,40 @@ function BackendBadge() {
   );
 }
 
-function AccountBadge() {
-  const user = getStoredUser();
-  if (!user) {
+function UserAvatar({ user, size = 36 }: { user: AuthUser; size?: number }) {
+  if (user.avatar) {
     return (
-      <Link className="app-rail__account-link" to="/auth">
-        {t('Войти')}{' '}
-      </Link>
+      <img
+        className="user-avatar"
+        src={user.avatar}
+        alt=""
+        width={size}
+        height={size}
+        style={{ width: size, height: size }}
+      />
     );
   }
+  return (
+    <span className="user-avatar user-avatar--letter" style={{ width: size, height: size }}>
+      {user.display_name.slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+
+function AccountBadge({ user }: { user: AuthUser }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const close = () => setOpen(false);
+    window.addEventListener('click', close);
+    window.addEventListener('keydown', close);
+    return () => {
+      window.removeEventListener('click', close);
+      window.removeEventListener('keydown', close);
+    };
+  }, [open]);
   const signOut = async () => {
     try {
       await logout();
@@ -103,11 +135,128 @@ function AccountBadge() {
   };
   return (
     <div className="app-rail__account" title={user.email ?? user.display_name}>
-      <span className="app-rail__account-name">{user.display_name}</span>
-      <button type="button" className="app-rail__account-link" onClick={signOut}>
-        {t('Выйти')}{' '}
+      <button
+        type="button"
+        className="app-rail__account-button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={(event) => {
+          event.stopPropagation();
+          setOpen((value) => !value);
+        }}
+      >
+        <UserAvatar user={user} size={34} />
+        <span className="app-rail__account-name">{user.display_name}</span>
       </button>
+      {open ? (
+        <div className="account-menu" role="menu" onClick={(event) => event.stopPropagation()}>
+          <div className="account-menu__head">
+            <strong>{user.display_name}</strong>
+            {user.position ? <small>{user.position}</small> : null}
+            <small>{[user.username, user.email].filter(Boolean).join(' · ')}</small>
+          </div>
+          <Link className="account-menu__item" role="menuitem" to="/profile" onClick={() => setOpen(false)}>
+            {t('Профиль')}{' '}
+          </Link>
+          <Link className="account-menu__item" role="menuitem" to="/settings" onClick={() => setOpen(false)}>
+            {t('Настройки')}{' '}
+          </Link>
+          {user.is_admin ? (
+            <Link className="account-menu__item" role="menuitem" to="/admin" onClick={() => setOpen(false)}>
+              {t('Администрирование')}{' '}
+            </Link>
+          ) : null}
+          <button type="button" className="account-menu__item" role="menuitem" onClick={signOut}>
+            {t('Выйти')}{' '}
+          </button>
+        </div>
+      ) : null}
     </div>
+  );
+}
+
+function PasswordSetupScreen({ onDone }: { onDone: (user: AuthUser) => void }) {
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (password.length < 8) {
+      setError(t('Пароль должен быть не короче 8 символов.'));
+      return;
+    }
+    if (password !== confirm) {
+      setError(t('Пароли не совпадают.'));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const updated = await setInitialPassword(password);
+      saveStoredUser(updated);
+      onDone(updated);
+    } catch {
+      setError(t('Не удалось задать пароль. Попробуйте ещё раз.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const signOut = async () => {
+    try {
+      await logout();
+    } finally {
+      clearSession();
+      window.location.assign('/auth');
+    }
+  };
+  return (
+    <section className="page page--centered auth-page">
+      <div className="auth-card">
+        <header className="auth-card__head">
+          <span className="page-head__eyebrow">FLOC — Flow Composer</span>
+          <h1 className="page-head__title">{t('Задайте пароль')}</h1>
+          <p className="page-head__subtitle">
+            {t('Первый вход администратора: задайте пароль для входа.')}{' '}
+          </p>
+        </header>
+        <form className="auth-form" onSubmit={submit}>
+          <label className="auth-field">
+            <span>{t('Новый пароль')}</span>
+            <input
+              type="password"
+              autoComplete="new-password"
+              minLength={8}
+              required
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+          </label>
+          <label className="auth-field">
+            <span>{t('Повторите пароль')}</span>
+            <input
+              type="password"
+              autoComplete="new-password"
+              minLength={8}
+              required
+              value={confirm}
+              onChange={(event) => setConfirm(event.target.value)}
+            />
+          </label>
+          {error ? (
+            <p className="auth-error" role="alert">
+              {error}
+            </p>
+          ) : null}
+          <button className="btn btn--primary auth-submit" type="submit" disabled={busy}>
+            {busy ? t('Сохраняю…') : t('Сохранить пароль')}{' '}
+          </button>
+        </form>
+        <button type="button" className="auth-switch" onClick={signOut}>
+          {t('Выйти')}{' '}
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -124,6 +273,9 @@ function sectionName(pathname: string): string {
   if (pathname === '/settings') {
     return t('Настройки');
   }
+  if (pathname === '/profile') {
+    return t('Профиль');
+  }
   if (pathname === '/admin') {
     return t('Администрирование');
   }
@@ -136,17 +288,42 @@ function sectionName(pathname: string): string {
 
 export function Layout() {
   const { pathname } = useLocation();
-  const authenticated = isAuthenticated() && getStoredUser() !== null;
+  const [user, setUser] = useState<AuthUser | null>(() => getStoredUser());
+  useEffect(() => {
+    const onUserChange = () => setUser(getStoredUser());
+    window.addEventListener('bpmn-studio.user-change', onUserChange);
+    return () => window.removeEventListener('bpmn-studio.user-change', onUserChange);
+  }, []);
+  useEffect(() => {
+    if (!isAuthenticated()) {
+      return;
+    }
+    const controller = new AbortController();
+    void fetchMe(controller.signal)
+      .then((fresh) => {
+        saveStoredUser(fresh);
+        setUser(fresh);
+      })
+      .catch(() => {
+        // Профиль обновится при следующем заходе; 401 обработан в api-клиенте.
+      });
+    return () => controller.abort();
+  }, []);
+  const authenticated = isAuthenticated() && user !== null;
   if (!authenticated) {
     return <Navigate to="/auth" replace state={{ from: pathname }} />;
+  }
+  if (user.must_set_password) {
+    return <PasswordSetupScreen onDone={setUser} />;
   }
   const diagramsActive = pathname === '/' || (pathname.startsWith('/d/') && pathname !== '/d/new');
   const newDiagramActive = pathname === '/d/new';
   const settingsActive = pathname === '/settings';
+  const profileActive = pathname === '/profile';
   const adminActive = pathname === '/admin';
   // В локальном режиме без входа бэкенд считает пользователя администратором
   // (анонимный principal), поэтому раздел не скрываем при отсутствии профиля.
-  const storedUser = getStoredUser();
+  const storedUser = user;
   const isAdmin = storedUser?.is_admin === true;
   // В редакторе рельс скрыт: холсту нужна вся доступная ширина.
   const editorFocus = pathname.startsWith('/d/') && pathname !== '/d/new';
@@ -224,12 +401,25 @@ export function Layout() {
             </span>
             <span className="app-rail__label">{t('Настройки')}</span>
           </Link>
+          <Link
+            className={`app-rail__link${profileActive ? ' is-active' : ''}`}
+            to="/profile"
+            aria-current={profileActive ? 'page' : undefined}
+          >
+            <span className="app-rail__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="19" height="19">
+                <circle cx="12" cy="8" r="3.5" />
+                <path d="M5 20c.8-3.6 3.5-5.5 7-5.5s6.2 1.9 7 5.5" />
+              </svg>
+            </span>
+            <span className="app-rail__label">{t('Профиль')}</span>
+          </Link>
         </nav>
 
         <div className="app-rail__footer">
-          <AccountBadge />
+          <AccountBadge user={storedUser} />
           <Link className="app-rail__version" to="/about" title={t('О программе')}>
-            v0.5
+            v0.6
           </Link>
         </div>
       </aside>

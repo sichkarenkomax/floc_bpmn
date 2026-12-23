@@ -9,6 +9,9 @@ from pydantic import BaseModel, Field, field_validator
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _USERNAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{2,63}$")
+_AVATAR_RE = re.compile(r"^data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=\s]+$")
+#: Ограничение на data URL аватара: примерно 700 КиБ после base64.
+AVATAR_MAX_LENGTH = 1_000_000
 
 
 def normalize_username(value: str) -> str:
@@ -20,6 +23,35 @@ def normalize_username(value: str) -> str:
     return normalized
 
 
+def normalize_email(value: str) -> str:
+    normalized = value.strip().lower()
+    if len(normalized) < 3 or not _EMAIL_RE.match(normalized):
+        msg = "некорректный адрес электронной почты"
+        raise ValueError(msg)
+    return normalized
+
+
+def normalize_avatar(value: str | None) -> str | None:
+    """Принимает NULL или data URL картинки в допустимом формате и размере."""
+    if value is None or not value.strip():
+        return None
+    normalized = value.strip()
+    if len(normalized) > AVATAR_MAX_LENGTH:
+        msg = "аватар слишком большой (максимум ~700 КиБ)"
+        raise ValueError(msg)
+    if not _AVATAR_RE.match(normalized):
+        msg = "аватар должен быть картинкой PNG, JPEG, WebP или GIF"
+        raise ValueError(msg)
+    return normalized
+
+
+def normalize_position(value: str | None) -> str | None:
+    if value is None:
+        return None
+    cleaned = value.strip()
+    return cleaned[:255] if cleaned else None
+
+
 class RegisterRequest(BaseModel):
     email: str = Field(min_length=3, max_length=320)
     password: str = Field(min_length=8, max_length=256)
@@ -29,11 +61,7 @@ class RegisterRequest(BaseModel):
     @field_validator("email")
     @classmethod
     def _valid_email(cls, value: str) -> str:
-        normalized = value.strip().lower()
-        if not _EMAIL_RE.match(normalized):
-            msg = "некорректный адрес электронной почты"
-            raise ValueError(msg)
-        return normalized
+        return normalize_email(value)
 
     @field_validator("username")
     @classmethod
@@ -46,7 +74,8 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     #: Email или логин: строка с «@» ищется по email, иначе по логину.
     email: str = Field(min_length=3, max_length=320)
-    password: str = Field(min_length=1, max_length=256)
+    #: Пустой пароль допустим только для учётной записи, ждущей установки пароля.
+    password: str = Field(default="", max_length=256)
 
     @field_validator("email")
     @classmethod
@@ -59,11 +88,55 @@ class UserRead(BaseModel):
     email: str | None
     username: str | None = None
     display_name: str
+    position: str | None = None
+    avatar: str | None = None
     is_admin: bool
     is_anonymous: bool = False
+    must_set_password: bool = False
 
 
 class TokenRead(BaseModel):
     token: str
     expires_at: datetime
     user: UserRead
+
+
+class ProfileUpdate(BaseModel):
+    """Смена собственного профиля; поля необязательны, но хотя бы одно нужно."""
+
+    display_name: str | None = Field(default=None, min_length=1, max_length=255)
+    position: str | None = Field(default=None, max_length=255)
+    username: str | None = Field(default=None, max_length=64)
+    email: str | None = Field(default=None, max_length=320)
+
+    @field_validator("username")
+    @classmethod
+    def _valid_username(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        return normalize_username(value)
+
+    @field_validator("email")
+    @classmethod
+    def _valid_email(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        return normalize_email(value)
+
+
+class AvatarUpdate(BaseModel):
+    avatar: str | None = None
+
+    @field_validator("avatar")
+    @classmethod
+    def _valid_avatar(cls, value: str | None) -> str | None:
+        return normalize_avatar(value)
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(min_length=1, max_length=256)
+    new_password: str = Field(min_length=8, max_length=256)
+
+
+class PasswordSet(BaseModel):
+    new_password: str = Field(min_length=8, max_length=256)

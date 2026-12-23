@@ -40,7 +40,13 @@ class User(Base):
     #: Email необязателен: администратор при установке может входить только по логину.
     email: Mapped[str | None] = mapped_column(String(320), unique=True, index=True)
     display_name: Mapped[str] = mapped_column(String(255))
+    #: Должность в организации (необязательно).
+    position: Mapped[str | None] = mapped_column(String(255), default=None)
+    #: Аватар как data URL (data:image/...;base64,...); NULL — без аватара.
+    avatar: Mapped[str | None] = mapped_column(Text, default=None)
+    #: Пустой хеш при must_set_password: администратор задаёт пароль при первом входе.
     password_hash: Mapped[str] = mapped_column(String(255))
+    must_set_password: Mapped[bool] = mapped_column(default=False)
     is_admin: Mapped[bool] = mapped_column(default=False)
     is_active: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

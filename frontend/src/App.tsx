@@ -9,6 +9,7 @@ import { setMarkdownImageHosts } from './lib/url';
 import { AuthPage } from './pages/AuthPage';
 import { DiagramListPage } from './pages/DiagramListPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { ProfilePage } from './pages/ProfilePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { t } from './lib/i18n';
 
@@ -94,6 +95,7 @@ export function App() {
         <Route element={<Layout />}>
           <Route path="/" element={<DiagramListPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
           <Route
             path="/admin"
             element={

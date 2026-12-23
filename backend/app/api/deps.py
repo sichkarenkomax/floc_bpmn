@@ -75,6 +75,7 @@ async def principal_from_token(
         username=user.username,
         display_name=user.display_name,
         is_admin=user.is_admin,
+        must_set_password=user.must_set_password,
     )
 
 
@@ -87,7 +88,21 @@ async def get_current_user(
     scheme, _, token = header.partition(" ")
     if scheme.lower() != "bearer":
         token = ""
-    return await principal_from_token(token, request.app.state.settings, session)
+    principal = await principal_from_token(token, request.app.state.settings, session)
+    if principal.must_set_password:
+        # Пока пароль не задан, пускаем только к /auth/me, смене пароля и выходу.
+        path = request.url.path.rstrip("/")
+        prefix = f"{request.app.state.settings.api_prefix}/auth"
+        allowed = {f"{prefix}/me", f"{prefix}/set-password", f"{prefix}/logout"}
+        if path not in allowed:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "code": "PasswordSetupRequired",
+                    "message": "сначала задайте пароль",
+                },
+            )
+    return principal
 
 
 class DiagramAccess:

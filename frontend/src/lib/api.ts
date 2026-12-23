@@ -140,8 +140,11 @@ export interface AuthUser {
   email: string | null;
   username?: string | null;
   display_name: string;
+  position?: string | null;
+  avatar?: string | null;
   is_admin: boolean;
   is_anonymous: boolean;
+  must_set_password?: boolean;
 }
 
 export interface AuthSession {
@@ -231,6 +234,23 @@ async function requestNoContent(path: string, init?: RequestInit): Promise<void>
   }
 }
 
+/** Достаёт человекочитаемое сообщение из ошибки API (detail.message). */
+export function apiErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof Error && 'detail' in error) {
+    const detail = (error as { detail?: unknown }).detail;
+    if (detail && typeof detail === 'object') {
+      const nested = detail as { message?: unknown; detail?: { message?: unknown } };
+      if (typeof nested.message === 'string') {
+        return nested.message;
+      }
+      if (typeof nested.detail?.message === 'string') {
+        return nested.detail.message;
+      }
+    }
+  }
+  return fallback;
+}
+
 export function login(login: string, password: string): Promise<AuthSession> {
   return request<AuthSession>('/auth/login', {
     method: 'POST',
@@ -259,6 +279,46 @@ export function register(
 
 export function fetchMe(signal?: AbortSignal): Promise<AuthUser> {
   return request<AuthUser>('/auth/me', { signal });
+}
+
+export function updateMyProfile(patch: {
+  display_name?: string;
+  position?: string | null;
+  username?: string | null;
+  email?: string | null;
+}): Promise<AuthUser> {
+  return request<AuthUser>('/auth/me', {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(patch),
+  });
+}
+
+export function updateMyAvatar(avatar: string | null): Promise<AuthUser> {
+  return request<AuthUser>('/auth/avatar', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ avatar }),
+  });
+}
+
+export function changeMyPassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<AuthUser> {
+  return request<AuthUser>('/auth/password', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+  });
+}
+
+export function setInitialPassword(newPassword: string): Promise<AuthUser> {
+  return request<AuthUser>('/auth/set-password', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ new_password: newPassword }),
+  });
 }
 
 export function logout(): Promise<void> {
@@ -1321,8 +1381,11 @@ export interface AdminUser {
   email: string | null;
   username?: string | null;
   display_name: string;
+  position?: string | null;
+  avatar?: string | null;
   is_admin: boolean;
   is_active: boolean;
+  must_set_password?: boolean;
   created_at: string;
   groups: string[];
 }
@@ -1370,13 +1433,26 @@ export function fetchAdminUsers(
 
 export function updateAdminUser(
   id: string,
-  patch: { is_admin?: boolean; is_active?: boolean },
+  patch: {
+    username?: string | null;
+    email?: string | null;
+    display_name?: string;
+    position?: string | null;
+    avatar?: string | null;
+    password?: string;
+    is_admin?: boolean;
+    is_active?: boolean;
+  },
 ): Promise<AdminUser> {
   return request<AdminUser>(`/admin/users/${id}`, {
     method: 'PATCH',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(patch),
   });
+}
+
+export function deleteAdminUser(id: string): Promise<void> {
+  return requestNoContent(`/admin/users/${id}`, { method: 'DELETE' });
 }
 
 export function fetchAdminFolders(signal?: AbortSignal): Promise<AdminFolder[]> {

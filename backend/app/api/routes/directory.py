@@ -40,6 +40,8 @@ async def list_directory_users(
             email=user.email,
             username=user.username,
             display_name=user.display_name,
+            position=user.position,
+            avatar=user.avatar,
         )
         for user in users
     ]
