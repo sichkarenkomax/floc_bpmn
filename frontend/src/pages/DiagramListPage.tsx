@@ -117,6 +117,8 @@ export function DiagramListPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const loadable = useDiagramList({ trashed, mine, reloadKey });
   const [importing, setImporting] = useState(false);
+  const [importNotice, setImportNotice] = useState<string | null>(null);
+  const [fileDragOver, setFileDragOver] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const importInput = useRef<HTMLInputElement>(null);
   const [prefs, setPrefs] = useState(loadLibraryPrefs);
@@ -196,26 +198,93 @@ export function DiagramListPage() {
     syncPreferencesToAccount();
   };
 
-  const importBpmn = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
+  const importFiles = async (files: File[]) => {
+    if (files.length === 0) return;
+    setError(null);
+    setImportNotice(null);
 
-    if (file.size > MAX_IMPORT_BYTES) {
-      setError(t('Файл больше 5 МиБ'));
+    // Один файл открываем сразу, как и раньше.
+    if (files.length === 1) {
+      const file = files[0];
+      if (!file) return;
+      if (file.size > MAX_IMPORT_BYTES) {
+        setError(t('Файл больше 5 МиБ'));
+        return;
+      }
+      setImporting(true);
+      try {
+        const xml = await file.text();
+        const diagram = await createDiagram(importTitle(file.name), xml);
+        navigate(`/d/${diagram.id}`);
+      } catch (reason) {
+        setError(importErrorMessage(reason));
+      } finally {
+        setImporting(false);
+      }
       return;
     }
 
     setImporting(true);
-    setError(null);
-    try {
-      const xml = await file.text();
-      const diagram = await createDiagram(importTitle(file.name), xml);
-      navigate(`/d/${diagram.id}`);
-    } catch (reason) {
-      setError(importErrorMessage(reason));
-    } finally {
-      setImporting(false);
+    let imported = 0;
+    const failures: string[] = [];
+    for (const file of files) {
+      if (file.size > MAX_IMPORT_BYTES) {
+        failures.push(`${file.name}: ${t('Файл больше 5 МиБ')}`);
+        continue;
+      }
+      try {
+        const xml = await file.text();
+        await createDiagram(importTitle(file.name), xml);
+        imported += 1;
+      } catch (reason) {
+        failures.push(`${file.name}: ${importErrorMessage(reason)}`);
+      }
+    }
+    setImporting(false);
+    if (imported > 0) {
+      setImportNotice(t('Импортировано схем: {0}', { 0: imported }));
+      reload();
+    }
+    if (failures.length > 0) {
+      const shown = failures.slice(0, 3).join('; ');
+      setError(
+        failures.length > 3
+          ? t('Не удалось импортировать: {0} и ещё {1}', {
+              0: shown,
+              1: failures.length - 3,
+            })
+          : t('Не удалось импортировать: {0}', { 0: shown }),
+      );
+    }
+  };
+
+  const importBpmn = async (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = '';
+    await importFiles(files);
+  };
+
+  const hasFileDrag = (event: DragEvent) => Array.from(event.dataTransfer.types).includes('Files');
+
+  const onPageDragOver = (event: DragEvent) => {
+    if (!hasFileDrag(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+    setFileDragOver(true);
+  };
+
+  const onPageDragLeave = (event: DragEvent) => {
+    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+    setFileDragOver(false);
+  };
+
+  const onPageDrop = (event: DragEvent) => {
+    if (!hasFileDrag(event) && event.dataTransfer.files.length === 0) return;
+    event.preventDefault();
+    setFileDragOver(false);
+    const files = Array.from(event.dataTransfer.files);
+    if (files.length > 0) {
+      void importFiles(files);
     }
   };
 
@@ -378,6 +447,8 @@ export function DiagramListPage() {
   };
 
   const dropOnFolder = (event: DragEvent, folder: FolderSummary) => {
+    // Файлы из проводника не должны перехватываться папкой: их принимает страница.
+    if (draggedDiagrams.length === 0 && !draggedFolder) return;
     event.preventDefault();
     event.stopPropagation();
     const ids = draggedDiagrams;
@@ -393,6 +464,7 @@ export function DiagramListPage() {
   };
 
   const dropOnRoot = (event: DragEvent) => {
+    if (draggedDiagrams.length === 0 && !draggedFolder) return;
     event.preventDefault();
     const ids = draggedDiagrams;
     const movingFolder = draggedFolder;
@@ -409,7 +481,20 @@ export function DiagramListPage() {
   const allSelected = visible.length > 0 && visible.every((diagram) => selected.has(diagram.id));
 
   return (
-    <section className="page page--list">
+    <section
+      className={`page page--list${fileDragOver ? ' is-file-drag-over' : ''}`}
+      onDragOver={onPageDragOver}
+      onDragLeave={onPageDragLeave}
+      onDrop={onPageDrop}
+    >
+      {fileDragOver ? (
+        <div className="library-dropzone" role="status">
+          <div className="library-dropzone__panel">
+            <strong>{t('Отпустите файлы BPMN, чтобы импортировать')}</strong>
+            <span>{t('Можно сразу несколько файлов .bpmn или .xml')}</span>
+          </div>
+        </div>
+      ) : null}
       <header className="page-head">
         <div className="page-head__text">
           <span className="page-head__eyebrow">{t('Библиотека схем')}</span>
@@ -448,6 +533,7 @@ export function DiagramListPage() {
             ref={importInput}
             type="file"
             accept=".bpmn,.xml,application/xml,text/xml"
+            multiple
             aria-label={t('Импортировать BPMN-файл')}
             hidden
             onChange={importBpmn}
@@ -522,6 +608,7 @@ export function DiagramListPage() {
       </div>
 
       {error ? <p className="page-error">{error}</p> : null}
+      {importNotice ? <p className="page-notice">{importNotice}</p> : null}
       {loadable.state === 'loading' ? (
         <div className="empty-state">
           <p className="empty-state__text">{t('Загружаю диаграммы…')}</p>

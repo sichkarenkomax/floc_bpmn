@@ -2614,20 +2614,15 @@ export function DiagramEditor({
     }
     const registry = modeler.get<ElementRegistryLike>('elementRegistry');
     const hidden = hiddenStageElementIds(stages, registry.getAll(), stagePools);
+    // Каждый запуск заново выставляет видимость всем элементам. Очистка,
+    // которая снимала display, давала вспышку фигур при любом изменении
+    // revision (клик по холсту): этап «разворачивался и сразу сворачивался».
     for (const element of registry.getAll()) {
       const gfx = registry.getGraphics(element);
       if (gfx) {
         gfx.style.display = hidden.has(element.id) ? 'none' : '';
       }
     }
-    return () => {
-      for (const element of registry.getAll()) {
-        const gfx = registry.getGraphics(element);
-        if (gfx) {
-          gfx.style.display = '';
-        }
-      }
-    };
   }, [stages, stagePools, ready, revision]);
 
   // Проверка идёт по сохранённой версии: после успешного PUT отчёт обновляется.

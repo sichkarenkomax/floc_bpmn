@@ -745,7 +745,7 @@ export function runSimulationTestCase(
 }
 
 export async function downloadValidationReport(id: string): Promise<Blob> {
-  const response = await fetch(`${API_BASE}/diagrams/${id}/validation/report.docx`);
+  const response = await fetch(`${API_BASE}/diagrams/${id}/validation/report.docx`, withAuth());
   if (!response.ok) {
     throw new ApiError(response.status, t('Отчёт вернул {0}', { 0: response.status }));
   }
@@ -758,15 +758,18 @@ export async function saveDiagramXml(
   etag: string | null,
   signal?: AbortSignal,
 ): Promise<{ etag: string; version_id: string }> {
-  const response = await fetch(`${API_BASE}/diagrams/${id}/bpmn`, {
-    method: 'PUT',
-    headers: {
-      'content-type': 'application/xml',
-      ...(etag ? { 'If-Match': `"${etag}"` } : {}),
-    },
-    body: xml,
-    signal,
-  });
+  const response = await fetch(
+    `${API_BASE}/diagrams/${id}/bpmn`,
+    withAuth({
+      method: 'PUT',
+      headers: {
+        'content-type': 'application/xml',
+        ...(etag ? { 'If-Match': `"${etag}"` } : {}),
+      },
+      body: xml,
+      signal,
+    }),
+  );
 
   if (!response.ok) {
     let detail: unknown;
@@ -831,7 +834,10 @@ export function fetchExportJob(id: string, jobId: string): Promise<ExportJobSumm
 }
 
 export async function downloadExportJob(id: string, jobId: string): Promise<Blob> {
-  const response = await fetch(`${API_BASE}/diagrams/${id}/exports/jobs/${jobId}/download`);
+  const response = await fetch(
+    `${API_BASE}/diagrams/${id}/exports/jobs/${jobId}/download`,
+    withAuth(),
+  );
   if (!response.ok) {
     throw new ApiError(response.status, t('Скачивание вернуло {0}', { 0: response.status }));
   }
@@ -849,17 +855,20 @@ export async function exportServerDocument(
     orientation?: 'portrait' | 'landscape';
   } = {},
 ): Promise<Blob> {
-  const response = await fetch(`${API_BASE}/diagrams/${id}/exports/${format}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      xml,
-      png_base64: options.pngBase64 ?? null,
-      svg: options.svg ?? null,
-      page: options.page ?? 'A4',
-      orientation: options.orientation ?? 'portrait',
+  const response = await fetch(
+    `${API_BASE}/diagrams/${id}/exports/${format}`,
+    withAuth({
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        xml,
+        png_base64: options.pngBase64 ?? null,
+        svg: options.svg ?? null,
+        page: options.page ?? 'A4',
+        orientation: options.orientation ?? 'portrait',
+      }),
     }),
-  });
+  );
   if (!response.ok) {
     let detail: unknown;
     try {

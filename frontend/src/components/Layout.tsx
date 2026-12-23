@@ -434,7 +434,7 @@ export function Layout() {
         <div className="app-rail__footer">
           <AccountBadge user={storedUser} />
           <Link className="app-rail__version" to="/about" title={t('О программе')}>
-            v0.6
+            v0.6.1
           </Link>
         </div>
       </aside>

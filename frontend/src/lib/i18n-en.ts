@@ -600,6 +600,11 @@ export const EN: Record<string, string> = {
   'Импортировано типов: {0}. {1}': 'Imported types: {0}. {1}',
   'Импортировать BPMN-файл': 'Import BPMN file',
   'Импортирую…': 'Importing...',
+  'Импортировано схем: {0}': 'Diagrams imported: {0}',
+  'Не удалось импортировать: {0}': 'Import failed: {0}',
+  'Не удалось импортировать: {0} и ещё {1}': 'Import failed: {0} and {1} more',
+  'Отпустите файлы BPMN, чтобы импортировать': 'Drop BPMN files to import',
+  'Можно сразу несколько файлов .bpmn или .xml': 'You can drop several .bpmn or .xml files at once',
   'имя = значение': 'name = value',
   'Имя атрибута': 'Attribute name',
   'Имя общее для документа: оно изменится на всех дорожках и в списке участников.':

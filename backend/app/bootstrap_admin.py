@@ -65,7 +65,8 @@ async def create_admin(login: str, password: str, email: str | None = None) -> t
             user = User(
                 email=normalized_email,
                 username=username,
-                display_name=username or (normalized_email or "").split("@")[0],
+                # ФИО не подставляем из логина: администратор задаст его сам в профиле.
+                display_name="Администратор",
                 password_hash=hash_password(password) if password else "",
                 must_set_password=not password,
                 is_admin=True,
