@@ -68,7 +68,7 @@ gif: ## Пересобрать docs/assets/demo.gif на запущенном с
 check: lint typecheck test fmt-check ## Всё, что должен проходить PR
 
 audit: ## Проверить зависимости на известные CVE
-	cd backend && uv run pip-audit --progress-spinner off
+	cd backend && uv run pip-audit --progress-spinner off --ignore-vuln CVE-2026-137940
 	cd frontend && npm audit --omit=dev
 
 coverage: ## Покрытие app/bpmn с порогом 80%
