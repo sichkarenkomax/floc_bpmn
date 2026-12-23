@@ -411,7 +411,12 @@ function UserEditDialog({
         }
       }}
     >
-      <div className="dialog admin-user-edit" role="dialog" aria-modal="true" aria-label={t('Редактирование пользователя')}>
+      <div
+        className="dialog admin-user-edit"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('Редактирование пользователя')}
+      >
         <div className="dialog__header">
           <h2 className="dialog__title">
             {t('Пользователь')} {draft.user.display_name}
@@ -496,12 +501,19 @@ function UserEditDialog({
             />
           </label>
           {draft.user.must_set_password ? (
-            <p className="dialog__hint">{t('Пользователь ещё не задал пароль при первом входе.')}{' '}</p>
+            <p className="dialog__hint">
+              {t('Пользователь ещё не задал пароль при первом входе.')}{' '}
+            </p>
           ) : null}
         </div>
         {error ? <p className="dialog__error">{error}</p> : null}
         <div className="admin-actions">
-          <button type="button" className="btn btn--primary" disabled={busy} onClick={() => void save()}>
+          <button
+            type="button"
+            className="btn btn--primary"
+            disabled={busy}
+            onClick={() => void save()}
+          >
             {busy ? t('Сохраняю…') : t('Сохранить')}{' '}
           </button>
           <button type="button" className="ghost-button" disabled={busy} onClick={onClose}>
@@ -574,7 +586,11 @@ function UsersTab() {
   };
 
   const remove = async (user: AdminUser) => {
-    if (!window.confirm(t('Удалить пользователя {0}? Это действие нельзя отменить.', { 0: user.display_name }))) {
+    if (
+      !window.confirm(
+        t('Удалить пользователя {0}? Это действие нельзя отменить.', { 0: user.display_name }),
+      )
+    ) {
       return;
     }
     setBusy(true);
@@ -639,7 +655,11 @@ function UsersTab() {
           return (
             <article key={user.id} className="admin-user">
               {user.avatar ? (
-                <img className="admin-user__avatar admin-user__avatar--image" src={user.avatar} alt="" />
+                <img
+                  className="admin-user__avatar admin-user__avatar--image"
+                  src={user.avatar}
+                  alt=""
+                />
               ) : (
                 <div className="admin-user__avatar" aria-hidden="true">
                   {user.display_name.slice(0, 1).toUpperCase()}

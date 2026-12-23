@@ -302,10 +302,7 @@ export function updateMyAvatar(avatar: string | null): Promise<AuthUser> {
   });
 }
 
-export function changeMyPassword(
-  currentPassword: string,
-  newPassword: string,
-): Promise<AuthUser> {
+export function changeMyPassword(currentPassword: string, newPassword: string): Promise<AuthUser> {
   return request<AuthUser>('/auth/password', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

@@ -155,14 +155,29 @@ function AccountBadge({ user }: { user: AuthUser }) {
             {user.position ? <small>{user.position}</small> : null}
             <small>{[user.username, user.email].filter(Boolean).join(' · ')}</small>
           </div>
-          <Link className="account-menu__item" role="menuitem" to="/profile" onClick={() => setOpen(false)}>
+          <Link
+            className="account-menu__item"
+            role="menuitem"
+            to="/profile"
+            onClick={() => setOpen(false)}
+          >
             {t('Профиль')}{' '}
           </Link>
-          <Link className="account-menu__item" role="menuitem" to="/settings" onClick={() => setOpen(false)}>
+          <Link
+            className="account-menu__item"
+            role="menuitem"
+            to="/settings"
+            onClick={() => setOpen(false)}
+          >
             {t('Настройки')}{' '}
           </Link>
           {user.is_admin ? (
-            <Link className="account-menu__item" role="menuitem" to="/admin" onClick={() => setOpen(false)}>
+            <Link
+              className="account-menu__item"
+              role="menuitem"
+              to="/admin"
+              onClick={() => setOpen(false)}
+            >
               {t('Администрирование')}{' '}
             </Link>
           ) : null}

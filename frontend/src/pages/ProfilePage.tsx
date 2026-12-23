@@ -1,11 +1,6 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 
-import {
-  apiErrorMessage,
-  changeMyPassword,
-  updateMyAvatar,
-  updateMyProfile,
-} from '../lib/api';
+import { apiErrorMessage, changeMyPassword, updateMyAvatar, updateMyProfile } from '../lib/api';
 import { getStoredUser, saveStoredUser, type AuthUser } from '../lib/auth';
 import { fileToAvatarDataUrl } from '../lib/avatar';
 import { t } from '../lib/i18n';
@@ -137,7 +132,9 @@ export function ProfilePage() {
           <span className="page-head__eyebrow">{t('Учётная запись')}</span>
           <h1 className="page-head__title">{t('Профиль')}</h1>
           <p className="page-head__subtitle">
-            {t('ФИО, должность, аватар, логин и пароль. Эти поля может менять и администратор.')}{' '}
+            {t(
+              'ФИО, должность, аватар, логин и пароль. Эти поля может менять и администратор.',
+            )}{' '}
           </p>
         </div>
       </header>
@@ -155,7 +152,12 @@ export function ProfilePage() {
           <div className="profile-avatar-actions">
             <label className="btn btn--secondary profile-upload">
               {t('Загрузить аватар')}{' '}
-              <input type="file" accept="image/*" hidden onChange={(event) => void uploadAvatar(event)} />
+              <input
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={(event) => void uploadAvatar(event)}
+              />
             </label>
             {user.avatar ? (
               <button
@@ -167,7 +169,9 @@ export function ProfilePage() {
                 {t('Удалить аватар')}{' '}
               </button>
             ) : null}
-            <p className="dialog__hint">{t('PNG, JPEG, WebP или GIF; картинка уменьшается до 256×256.')}</p>
+            <p className="dialog__hint">
+              {t('PNG, JPEG, WebP или GIF; картинка уменьшается до 256×256.')}
+            </p>
           </div>
         </div>
       </div>
@@ -200,7 +204,9 @@ export function ProfilePage() {
               value={username}
               onChange={(event) => setUsername(event.target.value)}
             />
-            <small className="dialog__hint">{t('Латиница, цифры, точка, дефис или подчёркивание; 3–64 символа.')}</small>
+            <small className="dialog__hint">
+              {t('Латиница, цифры, точка, дефис или подчёркивание; 3–64 символа.')}
+            </small>
           </label>
           <label className="settings-field">
             <span>{t('Email')}</span>
