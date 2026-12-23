@@ -2029,6 +2029,13 @@ self-hosted через Docker; целевые пользователи — би�
   этого `latest` указывал на `v0.2`, так как у `v0.3` не было release-объекта).
   Проверки: CI PR (backend, frontend, миграции, образы, CodeQL),
   `docker compose config` production-профиля, `bash -n scripts/*.sh`.
+- **23.12.2026 (выпуск `v0.6.1`)** — версия поднята до 0.6.1 (`pyproject.toml`,
+  `uv.lock`, `package.json`, `package-lock.json`, `config.py`, `.env.example`,
+  бейдж рельса), релиз-ноты — `docs/releases/v0.6.1.md`. Импорт BPMN
+  перетаскиванием и несколькими файлами в библиотеке, исправления этапов
+  (клик по «· свёрнут», вспышка фигур, закрытие поля названия по клику вне
+  поля), токен авторизации в сохранении и скачиваниях (401), вёрстка профиля
+  и миграция `0022_admin_display_name`.
 - **23.12.2026 (выпуск `v0.6`)** — версия поднята до 0.6.0 (`pyproject.toml`,
   `uv.lock`, `package.json`, `package-lock.json`, `config.py`, `.env.example`,
   бейдж рельса), релиз-ноты — `docs/releases/v0.6.md`. Добавлены профиль

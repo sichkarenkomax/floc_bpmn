@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 
 import { stageBounds, stageForPool, type DiagramStage, type StagePool } from '../lib/stages';
 import { ContextMenu, type ContextMenuState } from './ContextMenu';
@@ -33,6 +33,24 @@ export function StageBands({
   const [drag, setDrag] = useState<{ stageId: string; delta: number } | null>(null);
   const [stageMenu, setStageMenu] = useState<ContextMenuState | null>(null);
   const dragRef = useRef<{ stageId: string; startX: number; delta: number } | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  // Клик в другое место (в том числе по холсту, где mousedown отменяется)
+  // завершает редактирование названия этапа.
+  useEffect(() => {
+    if (!editingId) {
+      return;
+    }
+    const onPointerDown = (event: PointerEvent) => {
+      const input = inputRef.current;
+      if (input && event.target instanceof Node && input.contains(event.target)) {
+        return;
+      }
+      input?.blur();
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => document.removeEventListener('pointerdown', onPointerDown, true);
+  }, [editingId]);
 
   if (stages.length === 0) {
     return null;
@@ -160,6 +178,7 @@ export function StageBands({
             <header className="stage-band__header">
               {editingId === stage.id ? (
                 <input
+                  ref={inputRef}
                   className="stage-band__name-input"
                   value={draftName}
                   aria-label={t('Название этапа «{0}»', { 0: stage.name })}
@@ -238,7 +257,17 @@ export function StageBands({
                 ⓘ
               </button>
               {stage.collapsed ? (
-                <span className="stage-band__collapsed-note">{t('· свёрнут')}</span>
+                <button
+                  type="button"
+                  className="stage-band__collapsed-note"
+                  title={t('Развернуть этап')}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onToggle(stage);
+                  }}
+                >
+                  {t('· свёрнут')}
+                </button>
               ) : null}
               <button
                 type="button"
