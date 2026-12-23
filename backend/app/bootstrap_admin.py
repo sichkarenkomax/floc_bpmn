@@ -113,12 +113,16 @@ async def _main() -> int:
     return 0
 
 
-def main() -> None:
+async def _run() -> int:
     try:
-        code = asyncio.run(_main())
+        return await _main()
     finally:
-        asyncio.run(dispose_engine())
-    raise SystemExit(code)
+        # Пул соединений закрываем в том же событийном цикле, где он открыт.
+        await dispose_engine()
+
+
+def main() -> None:
+    raise SystemExit(asyncio.run(_run()))
 
 
 if __name__ == "__main__":
