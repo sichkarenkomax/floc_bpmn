@@ -45,6 +45,7 @@ class DiagramRead(BaseModel):
     #: 4.16: имя владельца для карточки и шапки. Снимок, поэтому остаётся,
     #: даже если учётную запись удалили.
     owner_name: str | None = None
+    owner_avatar: str | None = None
     owner_deleted: bool = False
     etag: str | None
     current_version_id: str | None

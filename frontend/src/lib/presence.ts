@@ -7,6 +7,7 @@ export interface PresenceParticipant {
   user_id: string;
   name: string;
   color: string;
+  avatar?: string | null;
 }
 
 export interface PresenceCursor {

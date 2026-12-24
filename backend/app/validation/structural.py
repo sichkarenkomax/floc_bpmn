@@ -132,8 +132,31 @@ def unreachable_nodes(context: RuleContext) -> list[Finding]:
                 reachable.add(node.id)
                 reachable.update(nx.descendants(graph, node.id))
                 changed = True
+            # Пара ссылок: достижимый источник с тем же именем передаёт
+            # достижимость своему приёмнику и всем его потомкам.
+            for node in process.nodes:
+                if (
+                    node.type is not NodeType.INTERMEDIATE_CATCH_EVENT
+                    or not node.link_name
+                    or node.id in reachable
+                ):
+                    continue
+                if any(
+                    source.type is NodeType.INTERMEDIATE_THROW_EVENT
+                    and source.link_name == node.link_name
+                    and source.id in reachable
+                    for source in process.nodes
+                ):
+                    reachable.add(node.id)
+                    reachable.update(nx.descendants(graph, node.id))
+                    changed = True
         for node in process.nodes:
             if node.type is NodeType.START_EVENT or node.id in reachable:
+                continue
+            # Приёмник ссылки (intermediateCatchEvent с linkEventDefinition)
+            # по нотации не имеет входящего потока: он получает токен от
+            # одноимённого события-источника, поэтому не считаем его недостижимым.
+            if node.type is NodeType.INTERMEDIATE_CATCH_EVENT and node.link_name:
                 continue
             findings.append(
                 _finding(
@@ -155,6 +178,10 @@ def dead_ends(context: RuleContext) -> list[Finding]:
         for node in process.nodes:
             # Старт без исходящего потока — отдельное правило 2.1.4.
             if node.type in (NodeType.END_EVENT, NodeType.START_EVENT):
+                continue
+            # Источник ссылки (intermediateThrowEvent с linkEventDefinition)
+            # завершает маршрут без sequenceFlow: токен уходит одноимённому приёмнику.
+            if node.type is NodeType.INTERMEDIATE_THROW_EVENT and node.link_name:
                 continue
             if graph.out_degree(node.id) == 0:
                 findings.append(

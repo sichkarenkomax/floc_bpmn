@@ -16,10 +16,12 @@ function hue(name: string): number {
 
 export function OwnerBadge({
   name,
+  avatar,
   deleted = false,
   className = '',
 }: {
   name: string | null | undefined;
+  avatar?: string | null;
   deleted?: boolean;
   className?: string;
 }) {
@@ -29,13 +31,17 @@ export function OwnerBadge({
       className={`owner-badge${className ? ` ${className}` : ''}`}
       title={deleted ? t('{0} (учётная запись удалена)', { 0: label }) : label}
     >
-      <span
-        className="owner-badge__avatar"
-        aria-hidden="true"
-        style={{ background: `hsl(${hue(label)} 52% 42%)` }}
-      >
-        {initials(label)}
-      </span>
+      {avatar && !deleted ? (
+        <img className="owner-badge__avatar owner-badge__avatar--image" src={avatar} alt="" />
+      ) : (
+        <span
+          className="owner-badge__avatar"
+          aria-hidden="true"
+          style={{ background: `hsl(${hue(label)} 52% 42%)` }}
+        >
+          {initials(label)}
+        </span>
+      )}
       <span className="owner-badge__name">{label}</span>
       {deleted ? <span className="owner-badge__deleted">{t('удалён')}</span> : null}
     </span>

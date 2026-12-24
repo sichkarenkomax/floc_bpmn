@@ -137,6 +137,7 @@ function DiagramHeader({
         <span className="app-topbar__diagram-meta">
           <OwnerBadge
             name={meta.owner_name}
+            avatar={meta.owner_avatar}
             deleted={meta.owner_deleted}
             className="owner-badge--header"
           />

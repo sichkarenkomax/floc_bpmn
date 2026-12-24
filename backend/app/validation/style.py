@@ -29,8 +29,17 @@ _TASK_TYPES = {
     NodeType.SERVICE_TASK,
     NodeType.SCRIPT_TASK,
     NodeType.MANUAL_TASK,
+    NodeType.SEND_TASK,
+    NodeType.RECEIVE_TASK,
+    NodeType.BUSINESS_RULE_TASK,
+    NodeType.CALL_ACTIVITY,
 }
-_ACTIVITY_TYPES = {*_TASK_TYPES, NodeType.SUB_PROCESS}
+_ACTIVITY_TYPES = {
+    *_TASK_TYPES,
+    NodeType.SUB_PROCESS,
+    NodeType.TRANSACTION,
+    NodeType.AD_HOC_SUB_PROCESS,
+}
 _GATEWAY_TYPES = {
     NodeType.EXCLUSIVE_GATEWAY,
     NodeType.PARALLEL_GATEWAY,

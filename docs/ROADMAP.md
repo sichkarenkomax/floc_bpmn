@@ -2029,6 +2029,11 @@ self-hosted через Docker; целевые пользователи — би�
   этого `latest` указывал на `v0.2`, так как у `v0.3` не было release-объекта).
   Проверки: CI PR (backend, frontend, миграции, образы, CodeQL),
   `docker compose config` production-профиля, `bash -n scripts/*.sh`.
+- **24.12.2026 (выпуск `v0.6.3`)** — версия поднята до 0.6.3 (`pyproject.toml`,
+  `uv.lock`, `package.json`, `package-lock.json`, `config.py`, `.env.example`,
+  бейдж рельса), релиз-ноты — `docs/releases/v0.6.3.md`. Закрыты 23 замечания
+  пользователя по списку диаграмм, палитре, событиям, заметкам, дорожкам,
+  ссылкам, симуляции и параллельным веткам. Новых миграций нет.
 - **23.12.2026 (выпуск `v0.6.2`)** — версия поднята до 0.6.2 (`pyproject.toml`,
   `uv.lock`, `package.json`, `package-lock.json`, `config.py`, `.env.example`,
   бейдж рельса), релиз-ноты — `docs/releases/v0.6.2.md`. Закрыты 17 замечаний

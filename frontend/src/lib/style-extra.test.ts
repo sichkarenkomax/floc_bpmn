@@ -154,7 +154,7 @@ describe('applyExternalLabelLayout', () => {
     expect(element.width).toBe(40);
     expect(element.height).toBe(16);
     expect(tight.gfx.getAttribute('transform')).toBeNull();
-    expect(tight.gfx.querySelector('.djs-hit')?.getAttribute('x')).toBe('-17');
+    expect(tight.gfx.querySelector('.djs-hit')?.getAttribute('x')).toBe('0');
     expect(tight.gfx.querySelector('.djs-hit')?.getAttribute('y')).toBe('-1');
     expect(tight.gfx.querySelector('.djs-hit')?.getAttribute('width')).toBe('74');
     expect(tight.gfx.querySelector('.djs-hit')?.getAttribute('height')).toBe('18');

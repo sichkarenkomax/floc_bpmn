@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { MarkdownView } from './MarkdownView';
 
 import {
   createBackup,
@@ -119,7 +120,11 @@ export function UpdateTab() {
             ) : (
               <p className="dialog__hint">{t('Установлена последняя версия.')}</p>
             )}
-            {info.notes ? <pre className="update-notes">{info.notes}</pre> : null}
+            {info.notes ? (
+              <div className="update-notes update-notes--markdown">
+                <MarkdownView text={info.notes} />
+              </div>
+            ) : null}
           </>
         ) : (
           <p className="empty-state__text">{t('Проверяю обновления…')}</p>

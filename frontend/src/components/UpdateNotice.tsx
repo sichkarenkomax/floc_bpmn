@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { fetchUpdates, type UpdateInfo } from '../lib/api';
+import { MarkdownView } from './MarkdownView';
 import { t } from '../lib/i18n';
 
 const DISMISS_KEY = 'floc.update-dismissed';
@@ -100,9 +101,9 @@ export function UpdateNotice() {
                     })
                   : ''}
               </p>
-              <pre className="update-notes">
-                {update.notes || t('Список изменений не опубликован.')}
-              </pre>
+              <div className="update-notes update-notes--markdown">
+                <MarkdownView text={update.notes || t('Список изменений не опубликован.')} />
+              </div>
               <p className="dialog__hint">
                 {t('Обновление:')}{' '}
                 <code>./scripts/update.sh {update.tag ?? update.latest_version}</code>

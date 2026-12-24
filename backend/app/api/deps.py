@@ -76,6 +76,7 @@ async def principal_from_token(
         display_name=user.display_name,
         is_admin=user.is_admin,
         must_set_password=user.must_set_password,
+        avatar=user.avatar,
     )
 
 

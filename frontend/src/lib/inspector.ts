@@ -32,6 +32,7 @@ export interface InspectorElement {
   isForCompensation: boolean;
   isMultiInstance: boolean;
   isSequential: boolean;
+  loopType: 'none' | 'parallel' | 'sequential' | 'loop';
   collection: string;
   elementVariable: string;
   isExpanded: boolean;

@@ -51,11 +51,11 @@ export function readAnnotationMarkdown(carrier: AnnotationCarrier | undefined): 
   if (!carrier) {
     return '';
   }
-  if (typeof carrier.markdown === 'string') {
+  if (typeof carrier.markdown === 'string' && carrier.markdown.trim() !== '') {
     return carrier.markdown;
   }
   const raw = carrier.$attrs?.[ANNOTATION_MARKDOWN_ATTR] ?? carrier.$attrs?.['markdown'];
-  if (typeof raw === 'string') {
+  if (typeof raw === 'string' && raw.trim() !== '') {
     return raw;
   }
   // Текст, набранный двойным кликом прямо на холсте, живёт только в `text`:

@@ -586,6 +586,40 @@ interface LaneResizeLike {
   activate: (event: MouseEvent | TouchEvent, shape: DiagramElement, direction: string) => void;
 }
 
+interface LaneResizeEvent {
+  context?: { shape?: DiagramElement; balanced?: boolean };
+  originalEvent?: { ctrlKey?: boolean; metaKey?: boolean };
+}
+
+/**
+ * Дорожка и пул при ресайзе по умолчанию раздвигают соседей и сдвигают их
+ * элементы. Штатный bpmn-js делает наоборот: сжимает соседнюю дорожку, пока
+ * зажата модифицирующая клавиша. Для FLOC привычнее перенос, а сбалансированный
+ * режим оставляем на Ctrl/Cmd. Слушатель срабатывает после ResizeLaneBehavior.
+ */
+export class LaneResizeBehavior {
+  static $inject = ['eventBus'];
+
+  constructor(eventBus: {
+    on: (event: string, priority: number, handler: (event: LaneResizeEvent) => void) => void;
+  }) {
+    eventBus.on('resize.start', 1000, (event) => {
+      const context = event.context;
+      const type = context?.shape?.type;
+      if (!context || (type !== 'bpmn:Lane' && type !== 'bpmn:Participant')) {
+        return;
+      }
+      const original = event.originalEvent;
+      context.balanced = Boolean(original?.ctrlKey || original?.metaKey);
+    });
+  }
+}
+
+export const laneResizeBehaviorModule = {
+  __init__: ['laneResizeBehavior'],
+  laneResizeBehavior: ['type', LaneResizeBehavior],
+};
+
 /**
  * Дорожка — широкая фигура, и штатные ручки bpmn-js стоят только в 8 точках.
  * Добавляем прозрачные полосы по всей длине каждой границы выбранной дорожки

@@ -18,12 +18,23 @@ SimulationStepAction = Literal["completed", "waiting", "merged"]
 SimulationDecisionReason = Literal["manual", "no_conditions", "variables_missing", "no_match"]
 
 
+class SimulationEventOutcome(BaseModel):
+    """Исход события в прогоне: наступило и сколько ждать, мс."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    occurred: bool = True
+    wait_ms: int | None = Field(default=None, ge=0)
+
+
 class SimulationRequest(BaseModel):
     """Переменные процесса, ручной выбор ветвей и предел шагов."""
 
     model_config = ConfigDict(extra="forbid")
 
     variables: dict[str, VariableValue] = Field(default_factory=dict)
+    #: id события → исход (не наступило / ожидание в мс).
+    events: dict[str, SimulationEventOutcome] = Field(default_factory=dict)
     #: id шлюза → id исходящего потока (или нескольких для инклюзивного
     #: шлюза): выбор пользователя там, где условие не задано или его нельзя
     #: вычислить.

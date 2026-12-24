@@ -1135,18 +1135,23 @@ export function PropertiesPanel({
         handlers={handlers}
         reorder={reorderMode}
       >
-        <Checkbox
-          label={t('Мульти-экземпляр')}
-          checked={element.isMultiInstance}
-          onChange={(checked) => onChange({ isMultiInstance: checked })}
-        />
-        {element.isMultiInstance ? (
+        <Field label={t('Мульти-экземпляр / цикл')}>
+          <Select
+            value={element.loopType}
+            onChange={(event) =>
+              onChange({
+                loopType: event.target.value as 'none' | 'parallel' | 'sequential' | 'loop',
+              })
+            }
+          >
+            <option value="none">{t('нет')}</option>
+            <option value="parallel">{t('параллельный')}</option>
+            <option value="sequential">{t('последовательный')}</option>
+            <option value="loop">{t('цикл')}</option>
+          </Select>
+        </Field>
+        {element.loopType === 'parallel' || element.loopType === 'sequential' ? (
           <>
-            <Checkbox
-              label={t('Последовательно')}
-              checked={element.isSequential}
-              onChange={(checked) => onChange({ isSequential: checked })}
-            />
             <Field label={t('Коллекция')}>
               <input
                 value={element.collection}
