@@ -367,12 +367,14 @@ export function applyExternalLabelLayout(
       : Math.min(EXTERNAL_LABEL_PADDING, host.width / 4);
   // Фрейм расширяем только в DOM: ширину самого элемента не меняем, иначе
   // bpmn-js при следующей отрисовке переразобьёт строки под новую ширину.
-  const frame = textBox ? expandLabelFrame(gfx, element, textBox, padding) : null;
+  if (textBox) {
+    expandLabelFrame(gfx, element, textBox, padding);
+  }
 
   if (host.waypoints) {
     // Подпись связи живёт в собственном фрейме на линии потока: не двигаем её
     // к фигуре, но центрируем строки внутри фрейма.
-    layoutLabelText(gfx, element, label, align, textBox, valign, frame);
+    layoutLabelText(gfx, element, label, align, textBox, valign);
     return;
   }
 
@@ -409,7 +411,7 @@ export function applyExternalLabelLayout(
     }
   }
 
-  layoutLabelText(gfx, element, label, align, textBox, valign, frame);
+  layoutLabelText(gfx, element, label, align, textBox, valign);
 }
 
 /** Раскладывает строки подписи внутри её фрейма. */
@@ -420,10 +422,13 @@ function layoutLabelText(
   align: string,
   textBox?: { x: number; y: number; width: number; height: number } | null,
   valign = '',
-  frame?: { width: number; height: number } | null,
 ): void {
-  const frameWidth = frame?.width ?? element.width;
-  const frameHeight = frame?.height ?? element.height;
+  // Текст выравниваем по рамке самого элемента, а не по увеличенному фрейму:
+  // фрейм расширен симметрично, поэтому его центр совпадает с центром
+  // элемента. Иначе подпись съезжала вправо от фигуры (у событий — от круга),
+  // а ручки ресайза оставались на прежнем месте.
+  const frameWidth = element.width;
+  const frameHeight = element.height;
   if (typeof frameWidth !== 'number' || frameWidth <= 0) {
     return;
   }
@@ -509,9 +514,11 @@ function expandLabelFrame(
   }
   const width = Math.max(element.width, Math.ceil(textBox.width + padding * 2));
   const height = Math.max(element.height, Math.ceil(textBox.height + 4));
-  // Фрейм растёт только вправо и не зависит от выравнивания: при смене
-  // «слева / по центру / справа» его левая граница остаётся на месте.
-  const offsetX = 0;
+  // Фрейм растёт симметрично от центра элемента: текст остаётся по центру
+  // фигуры, а контур выделения совпадает с рамкой, вокруг которой bpmn-js
+  // ставит ручки ресайза. Ширина самого элемента не меняется, поэтому
+  // bpmn-js переносит строки как раньше.
+  const offsetX = (width - element.width) / 2;
   const offsetY = (height - element.height) / 2;
 
   // Расширяем hit-область вокруг центра, не меняя transform элемента: так

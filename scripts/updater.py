@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 STATE_NAME = ".floc-update-state.json"
-_TAG_RE = re.compile(r"^v?\d+\.\d+(?:\.\d+)?(?:[-+][0-9A-Za-z.-]+)?$")
+_TAG_RE = re.compile(r"^v?\d+(?:\.\d+)*(?:[-+][0-9A-Za-z.-]+)?$")
 _LOG_LIMIT = 6000
 
 

@@ -137,6 +137,11 @@ async def test_update_proxy_calls_updater(monkeypatch: Any) -> None:
         assert started.json()["state"] == "starting"
         assert started.json()["version"] == "v0.5.0"
 
+        # Патч-версия из четырёх чисел принимается (v0.6.3.2).
+        four = await api.post(f"{API}/admin/update", json={"version": "v0.6.3.2"})
+        assert four.status_code == 200
+        assert four.json()["version"] == "v0.6.3.2"
+
         bad = await api.post(f"{API}/admin/update", json={"version": "latest; rm -rf /"})
         assert bad.status_code == 400
     assert ("POST", "/run", {"version": "v0.5.0"}) in calls

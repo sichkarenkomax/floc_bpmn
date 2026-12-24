@@ -3,6 +3,12 @@
 Документы читаются только на чтение. Список строится по реально найденным
 Markdown-файлам, а запрос ищет документ только среди них: путь из URL не
 может выйти за пределы каталога документации.
+
+В интерфейсе показаны два раздела: «Руководство» и «Релизы». Остальные файлы
+каталога (ADR, идеи модулей, планы) в список не попадают. Язык документа
+берётся из имени файла: `RELEASE.en.md` — английский, `RELEASE.ru.md` —
+русский, файл без суффикса считается русским. Следующий шаг — документация
+установленных модулей: для неё достаточно добавить свой раздел в `_GROUPS`.
 """
 
 from __future__ import annotations
@@ -21,11 +27,11 @@ router = APIRouter(tags=["docs"])
 
 _GROUP_BY_DIR = {
     "releases": "releases",
-    "adr": "adr",
-    "module-ideas": "ideas",
 }
 _GUIDE_SLUGS = {"readme", "SIMULATION"}
-_GROUP_ORDER = ("guide", "project", "releases", "adr", "ideas")
+_GROUPS = ("guide", "releases")
+_LANGUAGES = {"ru", "en"}
+_DEFAULT_LANGUAGE = "ru"
 _TITLE_RE = re.compile(r"^#\s+(.+?)\s*$")
 
 
@@ -34,6 +40,7 @@ class _Doc:
     slug: str
     title: str
     group: str
+    language: str
     path: Path
 
 
@@ -63,25 +70,40 @@ def _title_for(path: Path) -> str:
     return path.stem
 
 
-def _group_for(slug: str, relative: Path) -> str:
+def _split_language(slug: str) -> tuple[str, str]:
+    """Делит slug на имя без суффикса языка и сам язык (`v0.6.3.2.en`)."""
+    head, _, tail = slug.rpartition(".")
+    if head and tail in _LANGUAGES:
+        return head, tail
+    return slug, _DEFAULT_LANGUAGE
+
+
+def _group_for(base_slug: str, relative: Path) -> str | None:
     top = relative.parts[0] if len(relative.parts) > 1 else ""
     if top in _GROUP_BY_DIR:
         return _GROUP_BY_DIR[top]
-    if slug in _GUIDE_SLUGS:
+    if base_slug in _GUIDE_SLUGS:
         return "guide"
-    return "project"
+    return None
 
 
-def _sort_key(doc: _Doc) -> tuple[int, int, tuple[int, ...], str]:
-    rank = _GROUP_ORDER.index(doc.group) if doc.group in _GROUP_ORDER else len(_GROUP_ORDER)
+def _language_rank(language: str) -> int:
+    """Русский текст идёт первым, затем остальные языки."""
+    return 0 if language == _DEFAULT_LANGUAGE else 1
+
+
+def _sort_key(doc: _Doc) -> tuple[int, int, tuple[int, ...], int, str]:
+    rank = _GROUPS.index(doc.group) if doc.group in _GROUPS else len(_GROUPS)
+    language = _language_rank(doc.language)
+    base_slug, _ = _split_language(doc.slug)
     if doc.group == "releases":
-        name = doc.slug.rsplit("/", 1)[-1].lstrip("v")
+        name = base_slug.rsplit("/", 1)[-1].lstrip("v")
         parts = [int(part) for part in name.split(".") if part.isdigit()]
         # Версии сравниваются как числа с выравниванием по 4 частям: 0.6.3.2 выше 0.6.3.
         padded = (parts + [0, 0, 0, 0])[:4]
-        return (rank, 0, tuple(-part for part in padded), "")
-    order = 0 if doc.slug == "readme" else 1 if doc.slug == "SIMULATION" else 2
-    return (rank, order, (), doc.title.lower())
+        return (rank, 0, tuple(-part for part in padded), language, "")
+    order = 0 if base_slug == "readme" else 1 if base_slug == "SIMULATION" else 2
+    return (rank, order, (), language, doc.title.lower())
 
 
 def _discover(settings: Settings) -> list[_Doc]:
@@ -92,7 +114,15 @@ def _discover(settings: Settings) -> list[_Doc]:
     seen: set[str] = set()
     readme = docs_dir.parent / "README.md"
     if readme.is_file():
-        found.append(_Doc(slug="readme", title=_title_for(readme), group="guide", path=readme))
+        found.append(
+            _Doc(
+                slug="readme",
+                title=_title_for(readme),
+                group="guide",
+                language=_DEFAULT_LANGUAGE,
+                path=readme,
+            )
+        )
         seen.add("readme")
     for path in sorted(docs_dir.rglob("*.md")):
         relative = path.relative_to(docs_dir)
@@ -102,11 +132,16 @@ def _discover(settings: Settings) -> list[_Doc]:
         if slug in seen:
             continue
         seen.add(slug)
+        base_slug, language = _split_language(slug)
+        group = _group_for(base_slug, relative)
+        if group is None:
+            continue
         found.append(
             _Doc(
                 slug=slug,
                 title=_title_for(path),
-                group=_group_for(slug, relative),
+                group=group,
+                language=language,
                 path=path,
             )
         )
@@ -121,7 +156,8 @@ async def list_docs(
 ) -> list[DocSummary]:
     settings: Settings = request.app.state.settings
     return [
-        DocSummary(slug=doc.slug, title=doc.title, group=doc.group) for doc in _discover(settings)
+        DocSummary(slug=doc.slug, title=doc.title, group=doc.group, language=doc.language)
+        for doc in _discover(settings)
     ]
 
 
@@ -149,6 +185,7 @@ async def read_doc(
         slug=doc.slug,
         title=doc.title,
         group=doc.group,
+        language=doc.language,
         content=content,
     )
 

@@ -7866,18 +7866,69 @@ input[type='checkbox']:disabled {
 }
 
 .docs-browser__group {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  display: block;
+}
+
+.docs-browser__group + .docs-browser__group {
+  margin-top: 4px;
 }
 
 .docs-browser__group-title {
-  padding: 0 8px 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
   color: var(--text-subtle);
   font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.docs-browser__group-title::-webkit-details-marker {
+  display: none;
+}
+
+.docs-browser__group-title::before {
+  content: '▸';
+  font-size: 10px;
+  line-height: 1;
+  transition: transform 0.15s ease;
+}
+
+.docs-browser__group[open] > .docs-browser__group-title::before {
+  transform: rotate(90deg);
+}
+
+.docs-browser__group-title:hover {
+  color: var(--text);
+}
+
+.docs-browser__count {
+  margin-left: auto;
+  color: var(--text-subtle);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.docs-browser__items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 2px;
+}
+
+.docs-browser__hint {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: var(--surface-muted);
+  color: var(--text-subtle);
+  font-size: var(--text-xs, 12px);
+  line-height: 1.45;
 }
 
 .docs-browser__item {

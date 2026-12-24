@@ -258,6 +258,20 @@ describe('applyExternalLabelLayout', () => {
     cleanup();
   });
 
+  it('центрирует подпись события на элементе, а не на увеличенном фрейме', () => {
+    const { gfx, label, line, cleanup } = makeGfx('Старт');
+    // У события подпись по ширине равна тексту: рамка расширяется на 7 px
+    // с каждой стороны, но текст должен остаться по центру круга.
+    label.getBBox = () => ({ x: 1, y: 0, width: 30, height: 12 }) as DOMRect;
+    applyExternalLabelLayout(gfx, labelElement(HOST, 100, 180, 32, 12), '');
+
+    expect(line.getAttribute('x')).toBe('16');
+    const hit = gfx.querySelector('.djs-hit') as SVGRectElement;
+    expect(hit.getAttribute('x')).toBe('-7');
+    expect(hit.getAttribute('width')).toBe('46');
+    cleanup();
+  });
+
   it('уменьшает отступ у мелких фреймов и не падает без labelTarget', () => {
     const small = makeGfx();
     applyExternalLabelLayout(small.gfx, labelElement(HOST, 100, 180, 20), 'left');

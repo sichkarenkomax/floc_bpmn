@@ -251,6 +251,7 @@ import {
   normalizeImportedLaneBounds,
   pasteTargetAt,
   rebuildPalette,
+  reparentPastedShapes,
   replaceEntryList,
   saveXmlForStorage,
   sendPoolsBehindElements,
@@ -3170,10 +3171,9 @@ export function DiagramEditor({
         return type === 'bpmn:Participant' || type === 'bpmn:Collaboration';
       }),
     );
-    copyPaste.paste({
-      element: copiesPool ? canvas.getRootElement() : pasteTargetAt(modeler, canvas, point),
-      point,
-    });
+    const target = copiesPool ? canvas.getRootElement() : pasteTargetAt(modeler, canvas, point);
+    const created = copyPaste.paste({ element: target, point });
+    reparentPastedShapes(modeler, canvas, created ?? undefined);
   }, [getCanvas, pointAtPointer]);
 
   const duplicateSelection = useCallback(() => {
@@ -3191,10 +3191,12 @@ export function DiagramEditor({
     const copiesPool = elements.some(
       (element) => element.type === 'bpmn:Participant' || element.type === 'bpmn:Collaboration',
     );
-    modeler.get<CopyPasteLike>('copyPaste').duplicate(elements, {
-      element: copiesPool ? canvas.getRootElement() : pasteTargetAt(modeler, canvas, offset),
+    const target = copiesPool ? canvas.getRootElement() : pasteTargetAt(modeler, canvas, offset);
+    const created = modeler.get<CopyPasteLike>('copyPaste').duplicate(elements, {
+      element: target,
       ...(offset ? { point: offset } : {}),
     });
+    reparentPastedShapes(modeler, canvas, created ?? undefined);
   }, [getCanvas, pointAtPointer]);
 
   const appendLoopEntries = (entries: ReplaceEntry[], element: DiagramElement): ReplaceEntry[] => {
@@ -4148,7 +4150,31 @@ export function DiagramEditor({
       setChoreographyDiagram(prepared.choreography);
       await modeler.importXML(prepared.xml);
       rebuildPalette(modeler);
-      modeler.get<CanvasLike>('canvas').zoom('fit-viewport');
+      const canvas = modeler.get<CanvasLike>('canvas');
+      canvas.zoom('fit-viewport');
+      setMinimapOpen(modeler.get<MinimapLike>('minimap').isOpen());
+      // Черновик открывается так же, как схема с сервера: иначе тема, полосы
+      // этапов и разрешения на размер остаются от прежнего документа, а
+      // раскраска не применяется — схема выглядит чёрно-белой до перезагрузки.
+      const stored = readDiagramSettings(findDefinitions(modeler), resizeDefaultsRef.current);
+      const storedTheme = stored.theme ?? defaultThemeRef.current;
+      themeRef.current = storedTheme;
+      setThemeId(storedTheme);
+      setCanvasTheme(currentTheme());
+      setStages(stored.stages ?? []);
+      resizePermissions.tasks = stored.resizeTasks;
+      resizePermissions.others = stored.resizeOthers;
+      boundaryEventSettings.compact = stored.compactBoundaryEvents;
+      setResizeSettings({
+        tasks: stored.resizeTasks,
+        others: stored.resizeOthers,
+        compactBoundaryEvents: stored.compactBoundaryEvents,
+      });
+      setViewbox(canvas.viewbox());
+      const normalized = normalizeImportedLaneBounds(modeler);
+      const normalizedAssociations = normalizeImportedAssociations(modeler);
+      applyAllStyles(modeler);
+      localNormalizedRef.current = normalized || normalizedAssociations;
       setReady(true);
       setDraft(null);
       setSave({ kind: 'dirty' });

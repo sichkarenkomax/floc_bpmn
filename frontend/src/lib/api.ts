@@ -1162,7 +1162,10 @@ export function fetchAbout(signal?: AbortSignal): Promise<AboutInfo> {
 export interface DocSummary {
   slug: string;
   title: string;
+  /** Раздел: `guide` — руководство, `releases` — релизы. */
   group: string;
+  /** Язык документа: `ru` или `en`. */
+  language: string;
 }
 
 export interface DocRead extends DocSummary {

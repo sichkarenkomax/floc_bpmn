@@ -291,8 +291,91 @@ export function sendPoolsBehindElements(modeler: Modeler): void {
 }
 
 /**
+ * Типы подпроцесса, внутрь которых bpmn-js кладёт фигуры.
+ */
+const SUBPROCESS_CONTAINER_TYPES = ['bpmn:SubProcess', 'bpmn:Transaction', 'bpmn:AdHocSubProcess'];
+
+function isSubProcessContainer(element: DiagramElement): boolean {
+  return SUBPROCESS_CONTAINER_TYPES.includes(element.type);
+}
+
+/** Точка внутри рамки фигуры. */
+function containsPoint(element: DiagramElement, point: { x: number; y: number }): boolean {
+  const { x, y, width, height } = element;
+  if (x === undefined || y === undefined || width === undefined || height === undefined) {
+    return false;
+  }
+  return point.x >= x && point.x <= x + width && point.y >= y && point.y <= y + height;
+}
+
+/** `child` лежит внутри `parent` по модели. */
+function isInside(child: DiagramElement, parent: DiagramElement): boolean {
+  let node: DiagramElement | undefined = child.parent;
+  while (node) {
+    if (node === parent) {
+      return true;
+    }
+    node = node.parent;
+  }
+  return false;
+}
+
+/**
+ * Возвращает вставленные фигуры в подпроцесс, если они туда положены.
+ * bpmn-js иногда оставляет их в плоскости: тогда фигура рисуется под рамкой
+ * подпроцесса («уходит на задний план») и меняет место после перезагрузки.
+ */
+export function reparentPastedShapes(
+  modeler: Modeler,
+  canvas: CanvasLike,
+  elements: Iterable<DiagramElement> | undefined,
+): boolean {
+  const root = canvas.getRootElement();
+  const registry = modeler.get<ElementRegistryLike>('elementRegistry');
+  const modeling = modeler.get<ModelingLike>('modeling');
+  const containers = registry
+    .getAll()
+    .filter(
+      (element) =>
+        element !== root &&
+        isSubProcessContainer(element) &&
+        element.di?.isExpanded !== false &&
+        isInRoot(element, root),
+    )
+    .sort((a, b) => (a.width ?? 0) * (a.height ?? 0) - (b.width ?? 0) * (b.height ?? 0));
+
+  let changed = false;
+  for (const element of elements ?? []) {
+    if (!element || element.waypoints || element.labelTarget) {
+      continue;
+    }
+    if (element.x === undefined || element.y === undefined) {
+      continue;
+    }
+    const width = element.width ?? 0;
+    const height = element.height ?? 0;
+    const center = { x: element.x + width / 2, y: element.y + height / 2 };
+    const target = containers.find(
+      (container) =>
+        container !== element &&
+        !isInside(container, element) &&
+        !isInside(element, container) &&
+        containsPoint(container, center),
+    );
+    if (!target) {
+      continue;
+    }
+    modeling.moveElements([element], { x: 0, y: 0 }, target);
+    changed = true;
+  }
+  return changed;
+}
+
+/**
  * Контейнер для вставки под курсором. Корень коллаборации для этого не
  * подходит: его ребёнок-задача не попадает в процесс и теряется при сохранении.
+ * Подпроцесс берём при любом корне: иначе в схеме без пулов вставка уходит в
+ * процесс и оказывается за подпроцессом, а не внутри него.
  */
 export function pasteTargetAt(
   modeler: Modeler,
@@ -300,36 +383,38 @@ export function pasteTargetAt(
   point: { x: number; y: number } | undefined,
 ): DiagramElement {
   const root = canvas.getRootElement();
-  if (root.type !== 'bpmn:Collaboration') {
-    return root;
-  }
   const registry = modeler.get<ElementRegistryLike>('elementRegistry');
   const containers = registry
     .getAll()
     .filter(
       (element) =>
-        ['bpmn:Participant', 'bpmn:Lane', 'bpmn:SubProcess'].includes(element.type) &&
-        !(element.type === 'bpmn:SubProcess' && element.di?.isExpanded === false),
+        element !== root &&
+        ['bpmn:Participant', 'bpmn:Lane', ...SUBPROCESS_CONTAINER_TYPES].includes(element.type) &&
+        !(isSubProcessContainer(element) && element.di?.isExpanded === false) &&
+        isInRoot(element, root),
     );
   const inside = point
     ? containers
-        .filter((element) => {
-          const { x, y, width, height } = element;
-          return (
-            x !== undefined &&
-            y !== undefined &&
-            width !== undefined &&
-            height !== undefined &&
-            point.x >= x &&
-            point.x <= x + width &&
-            point.y >= y &&
-            point.y <= y + height
-          );
-        })
+        .filter((element) => containsPoint(element, point))
         .sort((a, b) => (a.width ?? 0) * (a.height ?? 0) - (b.width ?? 0) * (b.height ?? 0))[0]
     : undefined;
+  if (inside) {
+    return inside;
+  }
   // Вне пулов вставляем в первый пул: так элемент остаётся частью процесса.
-  return inside ?? containers.find((element) => element.type === 'bpmn:Participant') ?? root;
+  return containers.find((element) => element.type === 'bpmn:Participant') ?? root;
+}
+
+/** Элемент принадлежит текущей плоскости: другой корень (вложенный подпроцесс) не подойдёт. */
+function isInRoot(element: DiagramElement, root: DiagramElement): boolean {
+  let node: DiagramElement | undefined = element.parent;
+  while (node) {
+    if (node === root) {
+      return true;
+    }
+    node = node.parent;
+  }
+  return false;
 }
 
 /** Чинит старые ассоциации с диагональными сегментами при открытии схемы. */
