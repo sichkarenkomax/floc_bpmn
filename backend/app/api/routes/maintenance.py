@@ -251,6 +251,14 @@ def _updater_configured(settings: Settings) -> bool:
     return bool(settings.update_updater_url and settings.update_updater_token)
 
 
+def _parse_progress(value: object) -> int:
+    try:
+        progress = int(value) if isinstance(value, (int, float, str)) else 0
+    except (TypeError, ValueError):
+        return 0
+    return max(0, min(100, progress))
+
+
 def _status_from_payload(payload: dict[str, object]) -> UpdateStatusRead:
     state = str(payload.get("state") or "idle")
     return UpdateStatusRead(
@@ -259,7 +267,7 @@ def _status_from_payload(payload: dict[str, object]) -> UpdateStatusRead:
         state=state,
         version=str(payload.get("version") or "") or None,
         message=str(payload.get("message") or "") or None,
-        progress=max(0, min(100, int(payload.get("progress") or 0))),
+        progress=_parse_progress(payload.get("progress")),
         started_at=_parse_dt(payload.get("started_at")),
         finished_at=_parse_dt(payload.get("finished_at")),
         log=str(payload.get("log") or "")[:8000],
