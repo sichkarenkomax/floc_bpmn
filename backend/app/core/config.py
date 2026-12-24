@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "bpmn-studio"
-    app_version: str = "0.6.3.1"
+    app_version: str = "0.6.3.2"
     environment: Literal["local", "test", "staging", "production"] = "local"
     debug: bool = False
     api_prefix: str = "/api/v1"
@@ -57,6 +57,8 @@ class Settings(BaseSettings):
     update_updater_token: str = ""
     #: Резервные копии БД: каталог файлов (pg_dump).
     backup_dir: str = "/backups"
+    #: Документация проекта для просмотра в интерфейсе (docs/*.md).
+    docs_dir: str = "docs"
 
     rate_limit_enabled: bool = True
     rate_limit_per_minute: int = 600

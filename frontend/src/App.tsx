@@ -28,6 +28,9 @@ const AdminPage = lazy(() =>
 const AboutPage = lazy(() =>
   import('./pages/AboutPage').then((module) => ({ default: module.AboutPage })),
 );
+const DocsPage = lazy(() =>
+  import('./pages/DocsPage').then((module) => ({ default: module.DocsPage })),
+);
 
 function ModuleRoute({ module }: { module: FrontendModule }) {
   const Page = useMemo(() => lazy(module.load), [module]);
@@ -95,6 +98,20 @@ export function App() {
         <Route element={<Layout />}>
           <Route path="/" element={<DiagramListPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route
+            path="/docs"
+            element={
+              <Suspense
+                fallback={
+                  <section className="page page--centered">
+                    <p className="empty-state__text">{t('Загружаю документацию…')}</p>
+                  </section>
+                }
+              >
+                <DocsPage />
+              </Suspense>
+            }
+          />
           <Route path="/profile" element={<ProfilePage />} />
           <Route
             path="/admin"

@@ -2029,6 +2029,15 @@ self-hosted через Docker; целевые пользователи — би�
   этого `latest` указывал на `v0.2`, так как у `v0.3` не было release-объекта).
   Проверки: CI PR (backend, frontend, миграции, образы, CodeQL),
   `docker compose config` production-профиля, `bash -n scripts/*.sh`.
+- **24.12.2026 (выпуск `v0.6.3.2`)** — версия поднята до 0.6.3.2
+  (`pyproject.toml`, `uv.lock`, `package.json`, `package-lock.json`,
+  `config.py`, `.env.example`, бейдж рельса), релиз-ноты —
+  `docs/releases/v0.6.3.2.md`. Добавлен раздел «Документация» (`/docs`):
+  список проектных Markdown-файлов по группам и просмотр в режиме Markdown.
+  API `GET /docs` и `GET /docs/{slug}` только для вошедших и только на чтение;
+  поиск идёт по найденным файлам, подмена пути не открывает чужие файлы.
+  В compose каталог `docs` и `README.md` смонтированы в backend только для
+  чтения. Новых миграций нет.
 - **24.12.2026 (выпуск `v0.6.3.1`)** — версия поднята до 0.6.3.1
   (`pyproject.toml`, `uv.lock`, `package.json`, `package-lock.json`,
   `config.py`, `.env.example`, бейдж рельса), релиз-ноты —

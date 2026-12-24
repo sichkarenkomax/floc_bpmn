@@ -7831,3 +7831,101 @@ input[type='checkbox']:disabled {
 .dialog--update-confirm {
   width: min(480px, 100%);
 }
+
+/* --- Просмотр документации проекта (v0.6.3.2) --- */
+
+.docs-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  min-height: 0;
+}
+
+.docs-browser {
+  display: grid;
+  grid-template-columns: minmax(230px, 290px) minmax(0, 1fr);
+  gap: var(--space-4);
+  flex: 1 1 auto;
+  min-height: 0;
+  align-items: start;
+}
+
+.docs-browser__nav {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: calc(100vh - 220px);
+  padding: 12px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.docs-browser__group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.docs-browser__group-title {
+  padding: 0 8px 4px;
+  color: var(--text-subtle);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.docs-browser__item {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+
+.docs-browser__item:hover {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+
+.docs-browser__item.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.docs-browser__content {
+  min-width: 0;
+  max-height: calc(100vh - 220px);
+  padding: 18px 22px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+@media (max-width: 860px) {
+  .docs-browser {
+    grid-template-columns: 1fr;
+  }
+
+  .docs-browser__nav {
+    max-height: 240px;
+  }
+
+  .docs-browser__content {
+    max-height: none;
+  }
+}

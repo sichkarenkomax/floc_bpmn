@@ -47,6 +47,15 @@ function ModuleIcon() {
   );
 }
 
+function DocsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+      <path d="M4.5 5.5A2.5 2.5 0 0 1 7 3h5v16H7a2.5 2.5 0 0 0-2.5 2.5z" />
+      <path d="M19.5 5.5A2.5 2.5 0 0 0 17 3h-5v16h5a2.5 2.5 0 0 1 2.5 2.5z" />
+    </svg>
+  );
+}
+
 function AdminIcon() {
   return (
     <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
@@ -296,6 +305,9 @@ function sectionName(pathname: string): string {
   if (pathname === '/admin') {
     return t('Администрирование');
   }
+  if (pathname === '/docs') {
+    return t('Документация');
+  }
   if (pathname.startsWith('/modules/')) {
     const name = pathname.split('/')[2] ?? '';
     return FRONTEND_MODULES.find((module) => module.name === name)?.title ?? t('Модуль');
@@ -338,6 +350,7 @@ export function Layout() {
   const settingsActive = pathname === '/settings';
   const profileActive = pathname === '/profile';
   const adminActive = pathname === '/admin';
+  const docsActive = pathname === '/docs';
   // В локальном режиме без входа бэкенд считает пользователя администратором
   // (анонимный principal), поэтому раздел не скрываем при отсутствии профиля.
   const storedUser = user;
@@ -396,6 +409,16 @@ export function Layout() {
               </Link>
             );
           })}
+          <Link
+            className={`app-rail__link${docsActive ? ' is-active' : ''}`}
+            to="/docs"
+            aria-current={docsActive ? 'page' : undefined}
+          >
+            <span className="app-rail__icon" aria-hidden="true">
+              <DocsIcon />
+            </span>
+            <span className="app-rail__label">{t('Документация')}</span>
+          </Link>
           {isAdmin ? (
             <Link
               className={`app-rail__link${adminActive ? ' is-active' : ''}`}
@@ -435,7 +458,7 @@ export function Layout() {
 
         <div className="app-rail__footer">
           <Link className="app-rail__version" to="/about" title={t('О программе')}>
-            v0.6.3.1
+            v0.6.3.2
           </Link>
         </div>
       </aside>

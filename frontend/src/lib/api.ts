@@ -1159,6 +1159,28 @@ export function fetchAbout(signal?: AbortSignal): Promise<AboutInfo> {
   return request<AboutInfo>('/about', { signal });
 }
 
+export interface DocSummary {
+  slug: string;
+  title: string;
+  group: string;
+}
+
+export interface DocRead extends DocSummary {
+  content: string;
+}
+
+export function fetchDocs(signal?: AbortSignal): Promise<DocSummary[]> {
+  return request<DocSummary[]>('/docs', { signal });
+}
+
+export function fetchDoc(slug: string, signal?: AbortSignal): Promise<DocRead> {
+  const path = slug
+    .split('/')
+    .map((part) => encodeURIComponent(part))
+    .join('/');
+  return request<DocRead>(`/docs/${path}`, { signal });
+}
+
 export interface UpdateInfo {
   current_version: string;
   latest_version: string;

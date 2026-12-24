@@ -134,6 +134,16 @@ export const EN: Record<string, string> = {
   до: 'up to',
   'Добавить этап': 'Add stage',
   Документация: 'Documentation',
+  'Документация — FLOC': 'Documentation — FLOC',
+  'Документация проекта в режиме просмотра Markdown, без редактирования.':
+    'Project documentation in Markdown view mode, without editing.',
+  'Документация пока недоступна.': 'Documentation is not available yet.',
+  'Загружаю документацию…': 'Loading documentation…',
+  'Не удалось загрузить документацию': 'Could not load documentation',
+  'Загружаю документ…': 'Loading the document…',
+  'Не удалось загрузить документ': 'Could not load the document',
+  'Выберите документ.': 'Select a document.',
+  Справка: 'Reference',
   'Документация этапа «{0}»': 'Documentation of stage "{0}"',
   'Доступ к схемам': 'Access to diagrams',
   'Доступ к схеме': 'Access to the diagram',
@@ -1328,4 +1338,9 @@ export const EN: Record<string, string> = {
   'Шлюз нужен для ветвления или слияния. Если у него меньше двух входящих и меньше двух исходящих потоков, это лишний элемент.':
     'A gateway is needed for branching or merging. If it has less than two incoming and less than two outgoing flows, it is an extra element.',
   'Элементы не накладываются': 'Elements do not overlap',
+  Руководство: 'Guide',
+  Проект: 'Project',
+  Релизы: 'Releases',
+  Архитектура: 'Architecture',
+  'Идеи модулей': 'Module ideas',
 };
