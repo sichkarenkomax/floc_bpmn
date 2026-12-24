@@ -65,7 +65,7 @@ export function readAnnotationMarkdown(carrier: AnnotationCarrier | undefined): 
 
 /** Плоский текст без Markdown-разметки — fallback для `bpmn:text`. */
 export function markdownToPlainText(markdown: string): string {
-  return buildLines(markdown)
+  return buildLines(markdown, false)
     .map((line) => line.runs.map((run) => run.text).join(''))
     .join('\n')
     .trim();
@@ -79,7 +79,7 @@ export function layoutAnnotationMarkdown(
 ): AnnotationLine[] {
   const maxChars = Math.max(8, Math.floor(Math.max(1, width) / Math.max(1, fontSize * 0.55)));
   const result: AnnotationLine[] = [];
-  for (const line of buildLines(markdown)) {
+  for (const line of buildLines(markdown, true)) {
     const wrapped = wrapLine(line, maxChars);
     if (wrapped.length === 0) {
       result.push({ runs: [{ text: '' }], heading: line.heading });
@@ -90,9 +90,9 @@ export function layoutAnnotationMarkdown(
   return result;
 }
 
-function buildLines(markdown: string): AnnotationLine[] {
+function buildLines(markdown: string, preserveLineBreaks: boolean): AnnotationLine[] {
   const lines: AnnotationLine[] = [];
-  for (const block of parseMarkdown(markdown)) {
+  for (const block of parseMarkdown(markdown, { preserveLineBreaks })) {
     lines.push(...blockLines(block));
   }
   return lines;

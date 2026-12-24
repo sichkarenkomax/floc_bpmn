@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from app.bpmn import BpmnDocument, parse_bpmn, serialize_bpmn
 from app.bpmn.model import TimerDefinition, TimerKind
+from app.schemas.simulation import SimulationEventOutcome
 from app.simulation import ExpressionError, SimulationError, evaluate_condition, simulate
 from app.simulation.expressions import ExpressionError as ExpressionErrorDirect
 from app.simulation.expressions import evaluate_value
@@ -721,6 +722,93 @@ def test_inclusive_join_waits_only_for_started_branches() -> None:
     assert single.counts["A"] == 1 and "B" not in single.counts
     assert single.counts["Join"] == 1
     assert not any(step.action == "waiting" for step in single.steps)
+
+
+def test_parallel_join_uses_smallest_token_number_even_if_it_arrives_last() -> None:
+    body = """
+  <bpmn:process id="P" isExecutable="true">
+    <bpmn:startEvent id="Start"><bpmn:outgoing>F1</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:parallelGateway id="Split"><bpmn:incoming>F1</bpmn:incoming>
+      <bpmn:outgoing>FA</bpmn:outgoing>
+      <bpmn:outgoing>FB</bpmn:outgoing></bpmn:parallelGateway>
+    <bpmn:task id="A1"><bpmn:incoming>FA</bpmn:incoming>
+      <bpmn:outgoing>FA1</bpmn:outgoing></bpmn:task>
+    <bpmn:task id="A2"><bpmn:incoming>FA1</bpmn:incoming>
+      <bpmn:outgoing>FA2</bpmn:outgoing></bpmn:task>
+    <bpmn:task id="B"><bpmn:incoming>FB</bpmn:incoming>
+      <bpmn:outgoing>FB2</bpmn:outgoing></bpmn:task>
+    <bpmn:parallelGateway id="Join"><bpmn:incoming>FA2</bpmn:incoming>
+      <bpmn:incoming>FB2</bpmn:incoming>
+      <bpmn:outgoing>F2</bpmn:outgoing></bpmn:parallelGateway>
+    <bpmn:endEvent id="End"><bpmn:incoming>F2</bpmn:incoming></bpmn:endEvent>
+    <bpmn:sequenceFlow id="F1" sourceRef="Start" targetRef="Split" />
+    <bpmn:sequenceFlow id="FA" sourceRef="Split" targetRef="A1" />
+    <bpmn:sequenceFlow id="FA1" sourceRef="A1" targetRef="A2" />
+    <bpmn:sequenceFlow id="FA2" sourceRef="A2" targetRef="Join" />
+    <bpmn:sequenceFlow id="FB" sourceRef="Split" targetRef="B" />
+    <bpmn:sequenceFlow id="FB2" sourceRef="B" targetRef="Join" />
+    <bpmn:sequenceFlow id="F2" sourceRef="Join" targetRef="End" />
+  </bpmn:process>"""
+    report = simulate(document(body))
+
+    assert report.completed
+    assert report.tokens_completed == 1
+    join_steps = [step for step in report.steps if step.node_id == "Join"]
+    assert any(step.token == 2 and step.action == "merged" for step in join_steps)
+    end_step = next(step for step in report.steps if step.node_id == "End")
+    assert end_step.token == 1
+    assert all(step.token == 1 for step in report.steps if step.node_id in {"A1", "A2", "End"})
+
+
+def test_event_outcome_blocks_token_and_terminate_clears_blocked_branch() -> None:
+    body = """
+  <bpmn:process id="P" isExecutable="true">
+    <bpmn:startEvent id="Start"><bpmn:outgoing>F1</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:intermediateCatchEvent id="Wait" name="Отказ клиента">
+      <bpmn:incoming>F1</bpmn:incoming><bpmn:outgoing>F2</bpmn:outgoing>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:endEvent id="End"><bpmn:incoming>F2</bpmn:incoming></bpmn:endEvent>
+    <bpmn:sequenceFlow id="F1" sourceRef="Start" targetRef="Wait" />
+    <bpmn:sequenceFlow id="F2" sourceRef="Wait" targetRef="End" />
+  </bpmn:process>"""
+    doc = document(body)
+    blocked = simulate(doc, events={"Wait": SimulationEventOutcome(occurred=False)})
+    assert not blocked.completed
+    assert blocked.counts["Wait"] == 1
+    assert "End" not in blocked.counts
+    assert blocked.steps[-1].message == "событие не наступило"
+
+    waited = simulate(doc, events={"Wait": SimulationEventOutcome(occurred=True, wait_ms=500)})
+    assert waited.completed
+    assert next(step for step in waited.steps if step.node_id == "Wait").wait_ms == 500
+
+    parallel = """
+  <bpmn:process id="P" isExecutable="true">
+    <bpmn:startEvent id="Start"><bpmn:outgoing>F1</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:parallelGateway id="Split"><bpmn:incoming>F1</bpmn:incoming>
+      <bpmn:outgoing>FA</bpmn:outgoing>
+      <bpmn:outgoing>FB</bpmn:outgoing></bpmn:parallelGateway>
+    <bpmn:intermediateCatchEvent id="Wait" name="Отказ клиента">
+      <bpmn:incoming>FA</bpmn:incoming><bpmn:outgoing>FA2</bpmn:outgoing>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:task id="B"><bpmn:incoming>FB</bpmn:incoming>
+      <bpmn:outgoing>FB2</bpmn:outgoing></bpmn:task>
+    <bpmn:endEvent id="Stop"><bpmn:incoming>FB2</bpmn:incoming>
+      <bpmn:terminateEventDefinition /></bpmn:endEvent>
+    <bpmn:sequenceFlow id="F1" sourceRef="Start" targetRef="Split" />
+    <bpmn:sequenceFlow id="FA" sourceRef="Split" targetRef="Wait" />
+    <bpmn:sequenceFlow id="FA2" sourceRef="Wait" targetRef="Stop" />
+    <bpmn:sequenceFlow id="FB" sourceRef="Split" targetRef="B" />
+    <bpmn:sequenceFlow id="FB2" sourceRef="B" targetRef="Stop" />
+  </bpmn:process>"""
+    terminated = simulate(
+        document(parallel),
+        events={"Wait": SimulationEventOutcome(occurred=False)},
+    )
+    assert terminated.completed
+    assert "Wait" in terminated.counts
+    assert terminated.counts["Stop"] == 1
+    assert "B" in terminated.counts
 
 
 def test_isolated_start_event_does_not_break_simulation() -> None:

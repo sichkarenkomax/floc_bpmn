@@ -194,6 +194,7 @@ backend/app/export/ JSON, CSV, XLSX, DOCX and PDF
 backend/migrations/ Alembic migrations
 frontend/           React + TypeScript + bpmn-js: editor, export, themes, i18n
 docs/ROADMAP.md     roadmap and the single source of task statuses
+docs/SIMULATION.md  token simulation: events, branches, cycles and limits
 docs/module-ideas/  postponed module ideas: users, wiki, tasks, chats, import/export, API, SSO, audit, plugins, CLI
 docs/adr/           accepted architecture decisions
 infra/              Postgres initialization, then nginx/Helm
@@ -504,6 +505,7 @@ backend/app/export/ JSON, CSV, XLSX, DOCX и PDF
 backend/migrations/ миграции Alembic
 frontend/           React + TypeScript + bpmn-js: редактор, экспорт, темы, i18n
 docs/ROADMAP.md     дорожная карта и единственный источник статусов задач
+docs/SIMULATION.md  симуляция токенов: события, ветки, циклы и ограничения
 docs/module-ideas/  отложенные идеи модулей: пользователи, wiki, задачи, чаты, импорт/экспорт, API, SSO, аудит, плагины, CLI
 docs/adr/           принятые архитектурные решения
 infra/              инициализация Postgres, далее — nginx/Helm

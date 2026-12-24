@@ -134,10 +134,10 @@ function AccountBadge({ user }: { user: AuthUser }) {
     }
   };
   return (
-    <div className="app-rail__account" title={user.email ?? user.display_name}>
+    <div className="app-topbar__account" title={user.email ?? user.display_name}>
       <button
         type="button"
-        className="app-rail__account-button"
+        className="app-topbar__account-button"
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={(event) => {
@@ -146,7 +146,7 @@ function AccountBadge({ user }: { user: AuthUser }) {
         }}
       >
         <UserAvatar user={user} size={34} />
-        <span className="app-rail__account-name" title={user.display_name}>
+        <span className="app-topbar__account-name" title={user.display_name}>
           {user.display_name}
         </span>
       </button>
@@ -434,9 +434,8 @@ export function Layout() {
         </nav>
 
         <div className="app-rail__footer">
-          <AccountBadge user={storedUser} />
           <Link className="app-rail__version" to="/about" title={t('О программе')}>
-            v0.6.3
+            v0.6.3.1
           </Link>
         </div>
       </aside>
@@ -461,6 +460,7 @@ export function Layout() {
             <NotificationsBell />
             <BackendBadge />
             <ThemeToggle initial={loadTheme()} />
+            <AccountBadge user={storedUser} />
           </div>
         </header>
 

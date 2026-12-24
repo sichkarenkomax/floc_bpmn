@@ -7,6 +7,27 @@ import { Select } from '../Select';
 import { AlignIcon, DirectionIcon, FillColorIcon, StrokeColorIcon } from './editor-modules';
 import { t } from '../../lib/i18n';
 
+function VerticalAlignIcon({ value }: { value: '' | 'top' | 'bottom' }) {
+  const ys = value === 'top' ? [2.5, 5, 7.5] : value === 'bottom' ? [6.5, 9, 11.5] : [4.5, 7, 9.5];
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+      <line x1="1.5" x2="1.5" y1="2" y2="14" stroke="currentColor" strokeWidth="1.2" />
+      {ys.map((y, index) => (
+        <line
+          key={index}
+          x1="4"
+          x2={index === 1 ? 13 : 11}
+          y1={y}
+          y2={y}
+          stroke="currentColor"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+        />
+      ))}
+    </svg>
+  );
+}
+
 /** Показывает аватар только после декодирования проверенного data URL в blob. */
 function ParticipantAvatar({ src, name }: { src?: string | null; name: string }) {
   const [url, setUrl] = useState<string | null>(null);
@@ -410,6 +431,30 @@ export function EditorFormatToolbar({ selectedInspector, applyPatch }: EditorFor
             onClick={() => applyPatch({ textAlign: value })}
           >
             <AlignIcon align={value} />
+          </button>
+        ))}
+        {(
+          [
+            ['', t('По вертикали: по центру')],
+            ['top', t('По вертикали: сверху')],
+            ['bottom', t('По вертикали: снизу')],
+          ] as const
+        ).map(([value, title]) => (
+          <button
+            key={value || 'middle'}
+            type="button"
+            className={
+              (selectedInspector?.textVerticalAlign || '') === value
+                ? 'ghost-button ghost-button--small ghost-button--active'
+                : 'ghost-button ghost-button--small'
+            }
+            disabled={!selectedInspector}
+            title={title}
+            aria-label={title}
+            aria-pressed={(selectedInspector?.textVerticalAlign || '') === value}
+            onClick={() => applyPatch({ textVerticalAlign: value })}
+          >
+            <VerticalAlignIcon value={value} />
           </button>
         ))}
         <span className="editor-toolbar__divider" aria-hidden="true" />

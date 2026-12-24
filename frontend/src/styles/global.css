@@ -5809,25 +5809,6 @@ code {
   font-size: 11px;
 }
 
-.simulation-panel__cycles {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-
-.simulation-panel__cycles input {
-  width: 48px;
-  padding: 2px 4px;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-}
-
 .simulation-panel__heatmap {
   display: inline-flex;
   align-items: center;
@@ -7552,6 +7533,50 @@ input[type='checkbox']:disabled {
 .app-rail__account-button:hover .app-rail__account-name,
 .app-rail__account-button:focus-visible .app-rail__account-name {
   opacity: 1;
+}
+
+.app-topbar__account {
+  position: relative;
+  min-width: 0;
+  max-width: 220px;
+}
+
+.app-topbar__account-button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 3px 7px 3px 4px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.app-topbar__account-button:hover,
+.app-topbar__account-button:focus-visible {
+  border-color: var(--border);
+  background: var(--surface-strong);
+}
+
+.app-topbar__account-name {
+  min-width: 0;
+  max-width: 140px;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-topbar__account .account-menu {
+  top: calc(100% + 8px);
+  right: 0;
+  bottom: auto;
+  left: auto;
 }
 
 .account-menu {

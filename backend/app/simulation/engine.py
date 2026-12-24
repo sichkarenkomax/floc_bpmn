@@ -148,6 +148,7 @@ class _Runner:
         self._next_token = 1
         self._completed = 0
         self._started = 0
+        self._blocked_events = 0
         self._decision: SimulationDecision | None = None
 
     # --- запуск -----------------------------------------------------------
@@ -184,7 +185,11 @@ class _Runner:
 
         return SimulationReport(
             completed=(
-                not truncated and self._decision is None and self._completed > 0 and not self._queue
+                not truncated
+                and self._decision is None
+                and self._completed > 0
+                and not self._queue
+                and self._blocked_events == 0
             ),
             steps=self._steps,
             counts=dict(sorted(self._counts.items())),
@@ -215,6 +220,7 @@ class _Runner:
             return False
         self._log(token, node, "waiting", message="событие не наступило")
         self._counts[node.id] += 1
+        self._blocked_events += 1
         return True
 
     def _event_wait_ms(self, node: Node) -> int | None:
@@ -274,6 +280,7 @@ class _Runner:
                 self._queue.clear()
                 self._waiting.clear()
                 self._arrivals.clear()
+                self._blocked_events = 0
             else:
                 self._queue = deque(item for item in self._queue if item.scope != token.scope)
                 self._waiting.clear()
@@ -300,6 +307,7 @@ class _Runner:
                     changed=changed,
                 )
                 return
+            token = self._merge_token_number(node, token)
             self._log(token, node, "completed", message="ветки синхронизированы", changed=changed)
             self._merge_waiting_tokens(node, token)
             self._arrivals[node.id] = set()
@@ -319,6 +327,7 @@ class _Runner:
                     changed=changed,
                 )
                 return
+            token = self._merge_token_number(node, token)
             self._log(
                 token,
                 node,
@@ -411,8 +420,7 @@ class _Runner:
                     if self._handle_script_error(token, node, exc):
                         return index or 1
                     raise
-            message = f"выполнение {index + 1} из {limit}" if limit > 1 else None
-            self._log(token, node, "completed", message=message, changed=changed)
+            self._log(token, node, "completed", changed=changed)
             executed += 1
             if node.loop_type is LoopType.STANDARD and node.loop_condition:
                 try:
@@ -700,6 +708,14 @@ class _Runner:
             if name not in changed:
                 changed.append(name)
         return tuple(changed)
+
+    def _merge_token_number(self, node: Node, current: _Token) -> _Token:
+        """После слияния веток токен всегда получает наименьший номер."""
+        numbers = [current.token, *self._waiting.get(node.id, {}).values()]
+        smallest = min(numbers)
+        if smallest == current.token:
+            return current
+        return _Token(current.node_id, smallest, current.from_flow, current.scope)
 
     def _merge_waiting_tokens(self, node: Node, current: _Token) -> None:
         """Помечает ожидавшие токены слитыми в текущий: на холсте они исчезают."""

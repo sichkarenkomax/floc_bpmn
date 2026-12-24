@@ -47,7 +47,18 @@ describe('layoutAnnotationMarkdown', () => {
   it('помечает заголовки и списки', () => {
     const lines = layoutAnnotationMarkdown('# Итог\n\n- пункт', 400, 11);
     expect(lines[0]).toMatchObject({ heading: true });
-    expect(lines[1]?.runs.map((run) => run.text).join('')).toBe('• пункт');
+    expect(lines[1]?.runs.map((run) => run.text).join('')).toBe('');
+    expect(lines[2]?.runs.map((run) => run.text).join('')).toBe('• пункт');
+  });
+
+  it('сохраняет переносы строк и пустую строку в заметке', () => {
+    const lines = layoutAnnotationMarkdown('Текст текст\nТест\n\nСлово', 400, 11);
+    expect(lines.map((line) => line.runs.map((run) => run.text).join(''))).toEqual([
+      'Текст текст',
+      'Тест',
+      '',
+      'Слово',
+    ]);
   });
 
   it('не теряет инлайн-код и ссылки', () => {

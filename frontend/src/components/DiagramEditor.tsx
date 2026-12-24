@@ -208,7 +208,6 @@ import {
   associationRoutingModule,
   associationRoutingBehaviorModule,
   boundaryEventSettings,
-  laneResizeBehaviorModule,
   defaultShapeSize,
   isTaskShape,
   lockModule,
@@ -475,7 +474,6 @@ export function DiagramEditor({
   const [simulationEventsText, setSimulationEventsText] = useState('');
   const [simulationHeatmap, setSimulationHeatmap] = useState(false);
   const [simulationManual, setSimulationManual] = useState(() => loadSimulationManual());
-  const [simulationCycles, setSimulationCycles] = useState(1);
   const simulationAbortRef = useRef<AbortController | null>(null);
   const [viewbox, setViewbox] = useState({ x: 0, y: 0, width: 0, height: 0, scale: 1 });
   const stageDragRef = useRef<StageDragState | null>(null);
@@ -1137,7 +1135,7 @@ export function DiagramEditor({
           choices,
           controller.signal,
           simulationManual,
-          simulationCycles,
+          1,
           simulationEvents.events,
         );
         setSimulation(report);
@@ -1167,7 +1165,7 @@ export function DiagramEditor({
         }
       }
     },
-    [diagramId, simulationCycles, simulationEvents.events, simulationManual],
+    [diagramId, simulationEvents.events, simulationManual],
   );
 
   // Переменные процесса задаются по строке «имя = значение» перед прогоном.
@@ -2035,7 +2033,6 @@ export function DiagramEditor({
         lockModule,
         associationRoutingModule,
         associationRoutingBehaviorModule,
-        laneResizeBehaviorModule,
         customTypesModule,
         choreographyModule,
         choreographyRestrictionsModule,
@@ -2300,14 +2297,18 @@ export function DiagramEditor({
       content.style.fontFamily = style.fontFamily || '';
       content.style.fontWeight = style.isBold ? '700' : '';
       content.style.fontStyle = style.isItalic ? 'italic' : '';
-      // У заметки поле правки с белым фоном: без явного цвета тёмный текст
-      // терялся на тёмной теме; при заданном цвете шрифта используем его.
-      const color =
-        style.fontColor || (owner.businessObject?.$type === 'bpmn:TextAnnotation' ? '#0f172a' : '');
-      if (color) {
-        content.style.setProperty('color', color, 'important');
+      // Цвет из стиля важнее темы; без него поле наследует цвет темы, иначе
+      // тёмный текст пропадал на тёмной панели редактирования.
+      if (style.fontColor) {
+        content.style.setProperty('color', style.fontColor, 'important');
       } else {
         content.style.removeProperty('color');
+      }
+      if (owner.businessObject?.$type === 'bpmn:TextAnnotation') {
+        // Текст заметки на холсте рисуется 11 px; поле правки подгоняем под
+        // тот же размер с учётом масштаба, чтобы шрифт не «прыгал» при вводе.
+        content.style.fontSize = `${(Number.isFinite(fontSize) ? fontSize : 11) * zoom}px`;
+        content.style.lineHeight = '1.35';
       }
     };
     eventBus.on('directEditing.activate', (event) => {
@@ -4526,8 +4527,6 @@ export function DiagramEditor({
                 onHeatmapChange={setSimulationHeatmap}
                 manual={simulationManual}
                 onManualChange={setSimulationManual}
-                manualCycles={simulationCycles}
-                onManualCyclesChange={setSimulationCycles}
                 onRun={() => void runSimulation({}, simulationVariables.variables)}
                 onChooseBranch={chooseSimulationBranch}
                 onStep={(next) => {

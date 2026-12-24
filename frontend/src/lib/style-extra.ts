@@ -367,14 +367,12 @@ export function applyExternalLabelLayout(
       : Math.min(EXTERNAL_LABEL_PADDING, host.width / 4);
   // Фрейм расширяем только в DOM: ширину самого элемента не меняем, иначе
   // bpmn-js при следующей отрисовке переразобьёт строки под новую ширину.
-  if (textBox) {
-    expandLabelFrame(gfx, element, textBox, padding, align);
-  }
+  const frame = textBox ? expandLabelFrame(gfx, element, textBox, padding) : null;
 
   if (host.waypoints) {
     // Подпись связи живёт в собственном фрейме на линии потока: не двигаем её
     // к фигуре, но центрируем строки внутри фрейма.
-    layoutLabelText(gfx, element, label, align, textBox, valign);
+    layoutLabelText(gfx, element, label, align, textBox, valign, frame);
     return;
   }
 
@@ -411,7 +409,7 @@ export function applyExternalLabelLayout(
     }
   }
 
-  layoutLabelText(gfx, element, label, align, textBox, valign);
+  layoutLabelText(gfx, element, label, align, textBox, valign, frame);
 }
 
 /** Раскладывает строки подписи внутри её фрейма. */
@@ -422,8 +420,10 @@ function layoutLabelText(
   align: string,
   textBox?: { x: number; y: number; width: number; height: number } | null,
   valign = '',
+  frame?: { width: number; height: number } | null,
 ): void {
-  const frameWidth = element.width;
+  const frameWidth = frame?.width ?? element.width;
+  const frameHeight = frame?.height ?? element.height;
   if (typeof frameWidth !== 'number' || frameWidth <= 0) {
     return;
   }
@@ -440,19 +440,39 @@ function layoutLabelText(
   const anchor =
     effectiveAlign === 'left' ? 'start' : effectiveAlign === 'right' ? 'end' : 'middle';
   label.setAttribute('text-anchor', anchor);
+  // Снимаем прошлый вертикальный сдвиг: иначе при каждом обновлении стиля
+  // текст уезжал бы всё дальше, а переключение «сверху → снизу» считалось бы
+  // от уже сдвинутой позиции.
+  const previous = Number.parseFloat(label.dataset['bsValignShift'] || '0');
+  delete label.dataset['bsValignShift'];
+  const lines = [...label.querySelectorAll<SVGTextElement>('tspan')];
+  if (Number.isFinite(previous) && previous !== 0) {
+    for (const line of lines) {
+      const y = Number.parseFloat(line.getAttribute('y') || '0');
+      if (Number.isFinite(y)) {
+        line.setAttribute('y', String(y - previous));
+      }
+    }
+  }
+  const baseBox = textBox
+    ? {
+        ...textBox,
+        y: textBox.y - (Number.isFinite(previous) ? previous : 0),
+      }
+    : null;
   let verticalShift =
-    textBox && typeof element.height === 'number'
-      ? element.height / 2 - (textBox.y + textBox.height / 2)
+    baseBox && typeof frameHeight === 'number'
+      ? frameHeight / 2 - (baseBox.y + baseBox.height / 2)
       : 0;
-  if (textBox && typeof element.height === 'number' && (valign === 'top' || valign === 'bottom')) {
-    const padding = Math.min(EXTERNAL_LABEL_PADDING, element.height / 4);
+  if (baseBox && typeof frameHeight === 'number' && (valign === 'top' || valign === 'bottom')) {
+    const verticalPadding = Math.min(EXTERNAL_LABEL_PADDING, frameHeight / 4);
     const targetTop =
       valign === 'top'
-        ? padding
-        : element.height - padding - Math.min(textBox.height, element.height);
-    verticalShift = targetTop - textBox.y;
+        ? verticalPadding
+        : frameHeight - verticalPadding - Math.min(baseBox.height, frameHeight);
+    verticalShift = targetTop - baseBox.y;
   }
-  for (const line of label.querySelectorAll<SVGTextElement>('tspan')) {
+  for (const line of lines) {
     line.setAttribute('x', String(target));
     if (Math.abs(verticalShift) > 0.1) {
       const y = Number.parseFloat(line.getAttribute('y') ?? '0');
@@ -460,6 +480,9 @@ function layoutLabelText(
         line.setAttribute('y', String(y + verticalShift));
       }
     }
+  }
+  if (Number.isFinite(verticalShift) && Math.abs(verticalShift) > 0.1) {
+    label.dataset['bsValignShift'] = String(verticalShift);
   }
 }
 
@@ -475,31 +498,20 @@ function expandLabelFrame(
   element: ExternalLabelElement,
   textBox: { x: number; y: number; width: number; height: number },
   padding: number,
-  align: string,
-): void {
+): { width: number; height: number } | null {
   if (
     textBox.width <= 0 ||
     textBox.height <= 0 ||
     typeof element.width !== 'number' ||
     typeof element.height !== 'number'
   ) {
-    return;
+    return null;
   }
   const width = Math.max(element.width, Math.ceil(textBox.width + padding * 2));
   const height = Math.max(element.height, Math.ceil(textBox.height + 4));
-  const extraX = width - element.width;
-  // При выравнивании влево/вправо текст прижат к своему краю: расширяем
-  // фрейм в ту же сторону, иначе левый/правый край длинной подписи остаётся
-  // за рамкой выделения и обрезается.
-  // Слева и справа строку прижимает к своему краю: расширяем фрейм только в
-  // сторону свободного места, чтобы текст остался с отступом от обеих границ.
-  let leftExtra = extraX / 2;
-  if (align === 'left') {
-    leftExtra = 0;
-  } else if (align === 'right') {
-    leftExtra = extraX;
-  }
-  const offsetX = leftExtra;
+  // Фрейм растёт только вправо и не зависит от выравнивания: при смене
+  // «слева / по центру / справа» его левая граница остаётся на месте.
+  const offsetX = 0;
   const offsetY = (height - element.height) / 2;
 
   // Расширяем hit-область вокруг центра, не меняя transform элемента: так
@@ -520,6 +532,7 @@ function expandLabelFrame(
     outline.setAttribute('width', String(width));
     outline.setAttribute('height', String(height));
   }
+  return { width, height };
 }
 
 function safeTextBox(

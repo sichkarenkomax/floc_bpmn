@@ -93,9 +93,14 @@ export function parseInline(line: string): MdInline[] {
   return tokens;
 }
 
+export interface ParseMarkdownOptions {
+  /** Сохранять переносы строк внутри абзаца и пустые строки (для заметок). */
+  preserveLineBreaks?: boolean;
+}
+
 /** Разбирает документ в блоки: заголовки, списки, таблицы, код и цитаты. */
-export function parseMarkdown(text: string): MdBlock[] {
-  const lines = text.split('\n');
+export function parseMarkdown(text: string, options: ParseMarkdownOptions = {}): MdBlock[] {
+  const lines = text.replace(/\r\n?/g, '\n').split('\n');
   const blocks: MdBlock[] = [];
   let index = 0;
 
@@ -103,6 +108,18 @@ export function parseMarkdown(text: string): MdBlock[] {
     const line = lines[index] ?? '';
 
     if (line.trim() === '') {
+      if (
+        options.preserveLineBreaks &&
+        blocks.length > 0 &&
+        index + 1 < lines.length &&
+        lines.slice(index + 1).some((next) => next.trim() !== '') &&
+        !(
+          blocks[blocks.length - 1]?.kind === 'paragraph' &&
+          (blocks[blocks.length - 1] as { inlines: unknown[] }).inlines.length === 0
+        )
+      ) {
+        blocks.push({ kind: 'paragraph', inlines: [] });
+      }
       index += 1;
       continue;
     }
@@ -148,7 +165,7 @@ export function parseMarkdown(text: string): MdBlock[] {
         quoteLines.push(quote[1] ?? '');
         index += 1;
       }
-      blocks.push({ kind: 'blockquote', blocks: parseMarkdown(quoteLines.join('\n')) });
+      blocks.push({ kind: 'blockquote', blocks: parseMarkdown(quoteLines.join('\n'), options) });
       continue;
     }
 
@@ -192,7 +209,13 @@ export function parseMarkdown(text: string): MdBlock[] {
       paragraph.push(next);
       index += 1;
     }
-    blocks.push({ kind: 'paragraph', inlines: parseInline(paragraph.join('\n')) });
+    if (options.preserveLineBreaks) {
+      for (const paragraphLine of paragraph) {
+        blocks.push({ kind: 'paragraph', inlines: parseInline(paragraphLine) });
+      }
+    } else {
+      blocks.push({ kind: 'paragraph', inlines: parseInline(paragraph.join('\n')) });
+    }
   }
 
   return blocks;
