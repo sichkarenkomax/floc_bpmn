@@ -63,7 +63,11 @@ import {
 import { clearAllPanelLayouts } from '../lib/panel-layout';
 import { loadAutosaveSeconds } from '../lib/autosave';
 import { loadMarkdownToolbarEnabled } from '../lib/markdown-settings';
-import { markdownToPlainText, readAnnotationMarkdown } from '../lib/annotation-markdown';
+import {
+  isAnnotationNote,
+  markdownToPlainText,
+  readAnnotationMarkdown,
+} from '../lib/annotation-markdown';
 import { isSafeUrl } from '../lib/url';
 import { renderAnnotationMarkdown } from '../lib/annotation-render';
 import { diagramPointFromClient, overlayPointFromDiagram } from '../lib/presence';
@@ -215,6 +219,7 @@ import {
   squareResizeBounds,
   syncRotatedOutline,
   syncRotatedResizers,
+  syncLaneResizeBands,
   boundaryEventPosition,
   resizeRawBounds,
   AUTOSAVE_DEBOUNCE_MS,
@@ -268,6 +273,7 @@ import {
   type SelectionLike,
 } from './editor/editor-types';
 import { t } from '../lib/i18n';
+import { bpmnI18nModule } from '../lib/bpmn-i18n';
 
 export function DiagramEditor({
   diagramId,
@@ -487,6 +493,11 @@ export function DiagramEditor({
       const gfx = registry.getGraphics(element);
       if (gfx) {
         gfx.dataset['locked'] = isElementLocked(element.di) ? 'true' : '';
+        if (element.businessObject.$type === 'bpmn:TextAnnotation') {
+          gfx.classList.toggle('bs-note', isAnnotationNote(element.businessObject));
+        } else {
+          gfx.classList.remove('bs-note');
+        }
       }
       applyStyleToGfx(gfx, element.di, element.type, {
         boundaryInterrupting:
@@ -535,8 +546,19 @@ export function DiagramEditor({
           // У аннотации красим фон и скобку отдельно, не превращая её в квадрат.
           applyAnnotationStyle(gfx, { fill, stroke });
         } else {
+          const isSendTask = element.businessObject.$type === 'bpmn:SendTask';
           for (const child of gfx?.querySelectorAll<SVGElement>('.djs-visual > *') ?? []) {
             if (child.tagName === 'text' || child.hasAttribute('data-bs-choreo')) {
+              continue;
+            }
+            if (isSendTask && child.tagName === 'path') {
+              // Конверт send task инвертирован относительно рамки задачи.
+              if (fill) {
+                child.style.stroke = fill;
+              }
+              if (stroke) {
+                child.style.fill = stroke;
+              }
               continue;
             }
             if (fill) {
@@ -555,8 +577,11 @@ export function DiagramEditor({
     }
     sendPoolsBehindElements(modeler);
     syncFrameBackgrounds(modeler);
-    syncRotatedResizers(
-      modeler.get<SelectionLike>('selection').get()[0],
+    const selectedElement = modeler.get<SelectionLike>('selection').get()[0];
+    syncRotatedResizers(selectedElement, modeler.get<CanvasLike>('canvas').getLayer('resizers'));
+    syncLaneResizeBands(
+      modeler,
+      selectedElement,
       modeler.get<CanvasLike>('canvas').getLayer('resizers'),
     );
   };
@@ -1980,6 +2005,7 @@ export function DiagramEditor({
     const modeler = new Modeler({
       container,
       additionalModules: [
+        bpmnI18nModule,
         minimapModule,
         DrilldownModule,
         lockModule,
@@ -2013,11 +2039,17 @@ export function DiagramEditor({
       // Ручки ресайза пересоздаются на это же событие: разворачиваем их
       // под повёрнутый фрейм уже после bpmn-js.
       syncRotatedResizers(element, modeler.get<CanvasLike>('canvas').getLayer('resizers'));
+      syncLaneResizeBands(modeler, element, modeler.get<CanvasLike>('canvas').getLayer('resizers'));
     });
 
     eventBus.on('shape.changed', (event) => {
       syncRotatedResizers(
         event.element ?? selectedRef.current,
+        modeler.get<CanvasLike>('canvas').getLayer('resizers'),
+      );
+      syncLaneResizeBands(
+        modeler,
+        selectedRef.current,
         modeler.get<CanvasLike>('canvas').getLayer('resizers'),
       );
     });
@@ -2187,9 +2219,11 @@ export function DiagramEditor({
         styleChoreographyConnection(changedGfx, changed.businessObject);
       }
       if (changed?.businessObject?.$type === 'bpmn:TextAnnotation') {
+        const changedGfx = event.gfx ?? elementRegistry.getGraphics(changed);
+        changedGfx?.classList.toggle('bs-note', isAnnotationNote(changed.businessObject));
         const style = readExtendedStyle(changed.di);
         renderAnnotationMarkdown(
-          event.gfx ?? elementRegistry.getGraphics(changed),
+          changedGfx,
           readAnnotationMarkdown(changed.businessObject),
           changed.x === undefined ||
             changed.y === undefined ||
@@ -3630,6 +3664,7 @@ export function DiagramEditor({
                 isBold: false,
                 isItalic: false,
                 textAlign: '',
+                textVerticalAlign: '',
                 textDirection: '',
                 opacity: '',
                 strokeWidth: '',
@@ -3879,6 +3914,11 @@ export function DiagramEditor({
       width: 160,
       height: 40,
     });
+    // Маркер заметки FLOC: без него TextAnnotation считается обычным
+    // комментарием BPMN со скобкой.
+    if (shape.businessObject.$attrs) {
+      shape.businessObject.$attrs['bs:markdown'] = '';
+    }
     const source = selectedRef.current;
     let created: DiagramElement;
     try {

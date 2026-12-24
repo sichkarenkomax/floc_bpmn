@@ -22,7 +22,12 @@ import { proportionalAnchor, type Bounds, type Point } from '../../lib/resize-an
 import type { StagePool, StageResizeResult } from '../../lib/stages';
 import { readExtendedStyle } from '../../lib/style-extra';
 import type { ReplaceEntry } from '../ReplaceMenu';
-import type { DiagramElement, ElementRegistryLike, SelectionLike } from './editor-types';
+import type {
+  CanvasLike,
+  DiagramElement,
+  ElementRegistryLike,
+  SelectionLike,
+} from './editor-types';
 import { t } from '../../lib/i18n';
 
 export interface LockEventBus {
@@ -478,7 +483,12 @@ export interface BpmnReplaceLike {
 }
 
 export interface ResizeRuleContext {
-  shape?: DiagramElement;
+  shape?: {
+    type?: string;
+    $type?: string;
+    di?: unknown;
+  };
+  direction?: string;
   newBounds?: { width: number; height: number };
 }
 
@@ -538,16 +548,25 @@ export class ResizeAllShapesRules extends RuleProvider {
     // Выше BpmnRules: иначе его запрет для событий/задач сработает раньше.
     this.addRule('shape.resize', 1500, (context: ResizeRuleContext) => {
       const shape = context.shape;
-      if (!shape || shape.type === 'label') {
+      // BpmnReplace проверяет правило с businessObject нового типа (`$type`),
+      // а ручки ресайза — с полноценным shape (`type`). Без поддержки `$type`
+      // правило не срабатывало и смена типа сбрасывала размер к стандартному.
+      const type = shape?.type ?? shape?.$type;
+      if (!shape || !type || type === 'label') {
         return undefined;
       }
-      if (!mayResizeShape(shape.type)) {
+      if (!context.direction) {
+        // Запрос без направления — проверка из BpmnReplace: сохраняем размер
+        // независимо от настройки ручного ресайза.
+        return type.startsWith('bpmn:') ? true : undefined;
+      }
+      if (!mayResizeShape(type)) {
         return false;
       }
       if (context.newBounds && (context.newBounds.width < 12 || context.newBounds.height < 12)) {
         return false;
       }
-      return shape.type?.startsWith('bpmn:') ? true : undefined;
+      return type.startsWith('bpmn:') ? true : undefined;
     });
   }
 }
@@ -559,6 +578,135 @@ export function refreshResizeHandles(modeler: Modeler): void {
   selection.select([]);
   if (current.length > 0) {
     selection.select(current);
+  }
+}
+
+interface LaneResizeLike {
+  canResize: (context: { shape: DiagramElement; direction: string }) => boolean;
+  activate: (event: MouseEvent | TouchEvent, shape: DiagramElement, direction: string) => void;
+}
+
+/**
+ * Дорожка — широкая фигура, и штатные ручки bpmn-js стоят только в 8 точках.
+ * Добавляем прозрачные полосы по всей длине каждой границы выбранной дорожки
+ * (и уголки), чтобы тянуть её можно было за любую точку контура.
+ */
+export function syncLaneResizeBands(
+  modeler: Modeler,
+  element: DiagramElement | null | undefined,
+  layer: SVGGElement | null | undefined,
+): void {
+  if (!layer) {
+    return;
+  }
+  for (const band of layer.querySelectorAll<SVGElement>('.lane-resize-band')) {
+    band.remove();
+  }
+  if (!element || element.type !== 'bpmn:Lane') {
+    return;
+  }
+  const x = element.x;
+  const y = element.y;
+  const width = element.width;
+  const height = element.height;
+  if (
+    typeof x !== 'number' ||
+    typeof y !== 'number' ||
+    typeof width !== 'number' ||
+    typeof height !== 'number' ||
+    width <= 0 ||
+    height <= 0
+  ) {
+    return;
+  }
+  const resize = modeler.get<LaneResizeLike>('resize');
+  if (!resize) {
+    return;
+  }
+  const zoom = modeler.get<CanvasLike>('canvas').viewbox().scale || 1;
+  // Полоса остаётся удобной на любом масштабе: ~10 px на экране.
+  const thickness = 10 / zoom;
+  const corner = 18 / zoom;
+  const half = thickness / 2;
+  const halfCorner = corner / 2;
+  const innerWidth = width - corner;
+  const innerHeight = height - corner;
+  const bands: { direction: string; x: number; y: number; width: number; height: number }[] = [];
+  if (innerWidth > 0) {
+    bands.push(
+      { direction: 'n', x: x + halfCorner, y: y - half, width: innerWidth, height: thickness },
+      {
+        direction: 's',
+        x: x + halfCorner,
+        y: y + height - half,
+        width: innerWidth,
+        height: thickness,
+      },
+    );
+  }
+  if (innerHeight > 0) {
+    bands.push(
+      { direction: 'w', x: x - half, y: y + halfCorner, width: thickness, height: innerHeight },
+      {
+        direction: 'e',
+        x: x + width - half,
+        y: y + halfCorner,
+        width: thickness,
+        height: innerHeight,
+      },
+    );
+  }
+  bands.push(
+    {
+      direction: 'nw',
+      x: x - halfCorner,
+      y: y - halfCorner,
+      width: corner,
+      height: corner,
+    },
+    {
+      direction: 'ne',
+      x: x + width - halfCorner,
+      y: y - halfCorner,
+      width: corner,
+      height: corner,
+    },
+    {
+      direction: 'se',
+      x: x + width - halfCorner,
+      y: y + height - halfCorner,
+      width: corner,
+      height: corner,
+    },
+    {
+      direction: 'sw',
+      x: x - halfCorner,
+      y: y + height - halfCorner,
+      width: corner,
+      height: corner,
+    },
+  );
+
+  for (const spec of bands) {
+    if (!resize.canResize({ shape: element, direction: spec.direction })) {
+      continue;
+    }
+    const band = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    band.setAttribute('class', `lane-resize-band lane-resize-band--${spec.direction}`);
+    band.setAttribute('x', String(spec.x));
+    band.setAttribute('y', String(spec.y));
+    band.setAttribute('width', String(spec.width));
+    band.setAttribute('height', String(spec.height));
+    band.setAttribute('fill', 'transparent');
+    const start = (event: Event) => {
+      if (event.type === 'mousedown' && (event as MouseEvent).button !== 0) {
+        return;
+      }
+      resize.activate(event as MouseEvent | TouchEvent, element, spec.direction);
+    };
+    band.addEventListener('mousedown', start);
+    band.addEventListener('touchstart', start, { passive: true });
+    layer.appendChild(band);
   }
 }
 

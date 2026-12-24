@@ -36,6 +36,7 @@ from app.schemas.admin import (
     SecurityRead,
     SecurityUpdate,
 )
+from app.schemas.auth import compose_display_name, normalize_name_part, split_display_name
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import Delete, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -128,6 +129,9 @@ async def list_users(
                 func.lower(User.email).contains(term),
                 func.lower(User.username).contains(term),
                 func.lower(User.display_name).contains(term),
+                func.lower(User.last_name).contains(term),
+                func.lower(User.first_name).contains(term),
+                func.lower(User.middle_name).contains(term),
                 func.lower(User.position).contains(term),
             )
         )
@@ -161,6 +165,9 @@ async def list_users(
             email=user.email,
             username=user.username,
             display_name=user.display_name,
+            last_name=user.last_name or "",
+            first_name=user.first_name or "",
+            middle_name=user.middle_name or "",
             position=user.position,
             avatar=user.avatar,
             is_admin=user.is_admin,
@@ -235,8 +242,20 @@ async def update_user(
                     detail={"code": "EmailTaken", "message": "пользователь с таким email уже есть"},
                 )
         user.email = payload.email
-    if "display_name" in fields and payload.display_name is not None:
+    name_fields = {"last_name", "first_name", "middle_name"} & fields
+    if name_fields:
+        if "last_name" in fields:
+            user.last_name = normalize_name_part(payload.last_name)
+        if "first_name" in fields:
+            user.first_name = normalize_name_part(payload.first_name)
+        if "middle_name" in fields:
+            user.middle_name = normalize_name_part(payload.middle_name)
+        assembled = compose_display_name(user.last_name, user.first_name, user.middle_name)
+        if assembled:
+            user.display_name = assembled
+    elif "display_name" in fields and payload.display_name is not None:
         user.display_name = payload.display_name.strip()
+        user.last_name, user.first_name, user.middle_name = split_display_name(user.display_name)
     if "position" in fields:
         user.position = payload.position
     if "avatar" in fields:
@@ -255,6 +274,9 @@ async def update_user(
         email=user.email,
         username=user.username,
         display_name=user.display_name,
+        last_name=user.last_name or "",
+        first_name=user.first_name or "",
+        middle_name=user.middle_name or "",
         position=user.position,
         avatar=user.avatar,
         is_admin=user.is_admin,

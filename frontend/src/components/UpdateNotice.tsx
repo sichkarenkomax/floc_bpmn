@@ -77,7 +77,7 @@ export function UpdateNotice() {
       {open ? (
         <div className="dialog-backdrop" role="presentation" onMouseDown={() => setOpen(false)}>
           <section
-            className="dialog dialog--wide"
+            className="dialog dialog--wide dialog--update"
             role="dialog"
             aria-modal="true"
             aria-label={t('Обновление {0}', { 0: update.latest_version })}

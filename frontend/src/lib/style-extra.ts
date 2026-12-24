@@ -7,6 +7,7 @@ export const BS_ATTR = {
   fontBold: 'bs:font-bold',
   fontItalic: 'bs:font-italic',
   textAlign: 'bs:text-align',
+  textVerticalAlign: 'bs:text-valign',
   textDirection: 'bs:text-direction',
   opacity: 'bs:opacity',
   strokeWidth: 'bs:stroke-width',
@@ -21,6 +22,7 @@ export type ExtendedStyleCarrier = {
   fontBold?: boolean | string;
   fontItalic?: boolean | string;
   textAlign?: string;
+  textVerticalAlign?: string;
   textDirection?: string;
   opacity?: string;
   strokeWidth?: string;
@@ -60,6 +62,7 @@ export function readExtendedStyle(carrier: ExtendedStyleCarrier | undefined): {
   isBold: boolean;
   isItalic: boolean;
   textAlign: string;
+  textVerticalAlign: string;
   textDirection: string;
   opacity: string;
   strokeWidth: string;
@@ -73,6 +76,10 @@ export function readExtendedStyle(carrier: ExtendedStyleCarrier | undefined): {
     isBold: pick(source, 'fontBold') === 'true',
     isItalic: pick(source, 'fontItalic') === 'true',
     textAlign: pick(source, 'textAlign'),
+    textVerticalAlign:
+      pick(source, 'textVerticalAlign') === 'top' || pick(source, 'textVerticalAlign') === 'bottom'
+        ? pick(source, 'textVerticalAlign')
+        : '',
     textDirection:
       pick(source, 'textDirection') === 'vertical' || pick(source, 'textDirection') === 'rotate'
         ? pick(source, 'textDirection')
@@ -91,6 +98,7 @@ export function toStyleAttributes(patch: {
   isBold?: boolean;
   isItalic?: boolean;
   textAlign?: string;
+  textVerticalAlign?: string;
   textDirection?: string;
   opacity?: string;
   strokeWidth?: string;
@@ -114,6 +122,9 @@ export function toStyleAttributes(patch: {
   }
   if (patch.textAlign !== undefined) {
     attrs[BS_ATTR.textAlign] = sanitizeTextAlign(patch.textAlign);
+  }
+  if (patch.textVerticalAlign !== undefined) {
+    attrs[BS_ATTR.textVerticalAlign] = sanitizeTextVerticalAlign(patch.textVerticalAlign);
   }
   if (patch.textDirection !== undefined) {
     attrs[BS_ATTR.textDirection] = sanitizeTextDirection(patch.textDirection);
@@ -148,6 +159,10 @@ function sanitizeFontSize(value: string): string {
 
 function sanitizeTextAlign(value: string): string {
   return value === 'left' || value === 'center' || value === 'right' ? value : '';
+}
+
+function sanitizeTextVerticalAlign(value: string): string {
+  return value === 'top' || value === 'bottom' ? value : '';
 }
 
 function sanitizeTextDirection(value: string): string {
@@ -228,6 +243,61 @@ function applyTextAlign(gfx: SVGGElement, align: string): void {
     for (const line of label.querySelectorAll<SVGTextElement>('tspan')) {
       line.setAttribute('x', String(x));
     }
+  }
+}
+
+/**
+ * Выравнивает подпись по вертикали внутри фигуры. По умолчанию bpmn-js
+ * центрирует текст, поэтому явный сдвиг нужен только для top/bottom.
+ * Ранее применённый сдвиг снимается перед расчётом нового, чтобы переключение
+ * «сверху → по центру» возвращало исходное положение.
+ */
+function applyTextVerticalAlign(gfx: SVGGElement, align: string): void {
+  const shape = gfx.querySelector<SVGGraphicsElement>(
+    '.djs-visual > rect, .djs-visual > circle, .djs-visual > polygon, .djs-visual > ellipse',
+  );
+  const labels = gfx.querySelectorAll<SVGTextElement>('.djs-visual > .djs-label');
+  if (labels.length === 0) {
+    return;
+  }
+  for (const label of labels) {
+    const previous = Number.parseFloat(label.dataset['bsValignShift'] || '0');
+    if (Number.isFinite(previous) && previous !== 0) {
+      for (const line of label.querySelectorAll<SVGTextElement>('tspan')) {
+        const y = Number.parseFloat(line.getAttribute('y') || '0');
+        if (Number.isFinite(y)) {
+          line.setAttribute('y', String(y - previous));
+        }
+      }
+    }
+    delete label.dataset['bsValignShift'];
+  }
+  if (!shape || (align !== 'top' && align !== 'bottom')) {
+    return;
+  }
+  const shapeBox = shape.getBBox();
+  if (!Number.isFinite(shapeBox.height) || shapeBox.height <= 0) {
+    return;
+  }
+  const padding = Math.min(7, shapeBox.height / 4);
+  for (const label of labels) {
+    const box = label.getBBox();
+    if (!Number.isFinite(box.height) || box.height <= 0) {
+      continue;
+    }
+    const targetTop =
+      align === 'top' ? shapeBox.y + padding : shapeBox.y + shapeBox.height - padding - box.height;
+    const shift = targetTop - box.y;
+    if (!Number.isFinite(shift) || Math.abs(shift) < 0.05) {
+      continue;
+    }
+    for (const line of label.querySelectorAll<SVGTextElement>('tspan')) {
+      const y = Number.parseFloat(line.getAttribute('y') || '0');
+      if (Number.isFinite(y)) {
+        line.setAttribute('y', String(y + shift));
+      }
+    }
+    label.dataset['bsValignShift'] = String(shift);
   }
 }
 
@@ -493,6 +563,7 @@ export function applyStyleToGfx(
   }
 
   applyTextAlign(gfx, style.textAlign);
+  applyTextVerticalAlign(gfx, style.textVerticalAlign);
 
   const dash = style.strokeStyle === 'solid' ? 'none' : DASH[style.strokeStyle];
   for (const child of gfx.querySelectorAll<SVGElement>('.djs-visual > *')) {

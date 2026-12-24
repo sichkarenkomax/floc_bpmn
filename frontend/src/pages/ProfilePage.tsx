@@ -7,7 +7,9 @@ import { t } from '../lib/i18n';
 
 export function ProfilePage() {
   const [user, setUser] = useState<AuthUser | null>(() => getStoredUser());
-  const [displayName, setDisplayName] = useState(user?.display_name ?? '');
+  const [lastName, setLastName] = useState(user?.last_name ?? '');
+  const [firstName, setFirstName] = useState(user?.first_name ?? '');
+  const [middleName, setMiddleName] = useState(user?.middle_name ?? '');
   const [position, setPosition] = useState(user?.position ?? '');
   const [username, setUsername] = useState(user?.username ?? '');
   const [email, setEmail] = useState(user?.email ?? '');
@@ -23,10 +25,18 @@ export function ProfilePage() {
   const [passwordBusy, setPasswordBusy] = useState(false);
 
   useEffect(() => {
+    const onUserChange = () => setUser(getStoredUser());
+    window.addEventListener('bpmn-studio.user-change', onUserChange);
+    return () => window.removeEventListener('bpmn-studio.user-change', onUserChange);
+  }, []);
+
+  useEffect(() => {
     if (!user) {
       return;
     }
-    setDisplayName(user.display_name);
+    setLastName(user.last_name ?? '');
+    setFirstName(user.first_name ?? '');
+    setMiddleName(user.middle_name ?? '');
     setPosition(user.position ?? '');
     setUsername(user.username ?? '');
     setEmail(user.email ?? '');
@@ -48,7 +58,9 @@ export function ProfilePage() {
     setProfileMessage(null);
     try {
       const updated = await updateMyProfile({
-        display_name: displayName.trim(),
+        last_name: lastName.trim() || null,
+        first_name: firstName.trim() || null,
+        middle_name: middleName.trim() || null,
         position: position.trim() || null,
         username: username.trim() || null,
         email: email.trim() || null,
@@ -179,15 +191,35 @@ export function ProfilePage() {
       <div className="settings-card">
         <h2 className="settings-card__title">{t('Данные профиля')}</h2>
         <form className="settings-section profile-form" onSubmit={saveProfile}>
-          <label className="settings-field">
-            <span>{t('ФИО')}</span>
-            <input
-              required
-              maxLength={255}
-              value={displayName}
-              onChange={(event) => setDisplayName(event.target.value)}
-            />
-          </label>
+          <div className="profile-name-fields">
+            <label className="settings-field">
+              <span>{t('Фамилия')}</span>
+              <input
+                maxLength={255}
+                value={lastName}
+                autoComplete="family-name"
+                onChange={(event) => setLastName(event.target.value)}
+              />
+            </label>
+            <label className="settings-field">
+              <span>{t('Имя')}</span>
+              <input
+                maxLength={255}
+                value={firstName}
+                autoComplete="given-name"
+                onChange={(event) => setFirstName(event.target.value)}
+              />
+            </label>
+            <label className="settings-field">
+              <span>{t('Отчество')}</span>
+              <input
+                maxLength={255}
+                value={middleName}
+                autoComplete="additional-name"
+                onChange={(event) => setMiddleName(event.target.value)}
+              />
+            </label>
+          </div>
           <label className="settings-field">
             <span>{t('Должность')}</span>
             <input

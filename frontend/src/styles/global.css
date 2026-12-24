@@ -293,6 +293,47 @@ code {
   text-overflow: ellipsis;
 }
 
+.app-topbar__diagram-title-button {
+  display: block;
+  max-width: 100%;
+  padding: 2px 4px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: text;
+}
+
+.app-topbar__diagram-title-button:hover,
+.app-topbar__diagram-title-button:focus-visible {
+  background: var(--surface-muted);
+  outline: none;
+}
+
+.app-topbar__diagram-title--editing {
+  overflow: visible;
+}
+
+.app-topbar__diagram-title-input {
+  width: min(340px, 42vw);
+  min-width: 120px;
+  max-width: 100%;
+  padding: 1px 4px;
+  border: 1px solid var(--accent);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  letter-spacing: inherit;
+  outline: none;
+}
+
 .app-topbar__diagram .diagram-card__status {
   flex: none;
 }
@@ -350,6 +391,10 @@ code {
 @media (max-width: 900px) {
   .app-topbar__diagram-title {
     max-width: 220px;
+  }
+
+  .app-topbar__diagram-title-input {
+    width: min(220px, 42vw);
   }
 }
 
@@ -1685,6 +1730,12 @@ code {
   height: 100%;
 }
 
+/* Палитра BPMN — HTML-слой внутри холста: поднимаем выше полос этапов,
+   иначе название этапа перекрывает её плитки. */
+.canvas .djs-palette {
+  z-index: 10;
+}
+
 /* bpmn-js на время перетаскивания из палитры красит корневой SVG в светлый
    цвет; на тёмном холсте это выглядело как «полотно светлеет». Фон даёт
    контейнер, поэтому фон SVG всегда прозрачный. */
@@ -1982,9 +2033,12 @@ code {
   opacity: 1;
 }
 
-/* Штатные 12 px крупнее, чем нужно для компактных фигур. */
+/* Шрифт и размер должны совпадать с textRenderer (Arial 11 px): иначе
+   подпись смещается от центра и «прыгает» при редактировании. */
 .canvas .djs-label {
+  font-family: Arial, sans-serif;
   font-size: 11px;
+  line-height: 1.2;
 }
 
 .canvas__overlay {
@@ -3936,6 +3990,10 @@ code {
   --bio-surface-subtle: #111a27;
   --bio-surface-medium: #1f2d40;
   --bio-surface-inverted: #eaf0f8;
+  /* Подсказка при наведении — светлая плашка, текст на ней тёмный. */
+  --bio-text-on-inverted: #0f172a;
+  --hover-tooltip-background-color: #eaf0f8;
+  --hover-tooltip-color: #0f172a;
   --bio-text: #eaf0f8;
   --bio-text-subtle: #9aabbf;
   --bio-text-subtlest: #71839a;
@@ -7350,6 +7408,33 @@ input[type='checkbox']:disabled {
   white-space: pre-wrap;
 }
 
+/* Окно «Что нового»: скроллится только список изменений, у самого окна
+   внешней полосы прокрутки нет. */
+.dialog--update {
+  height: min(720px, 92vh);
+  max-height: 92vh;
+  overflow: hidden;
+}
+
+.dialog--update .dialog__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.dialog--update .update-notes {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+}
+
+.dialog--update .dialog__footer {
+  flex: none;
+}
+
 /* --- Профиль и меню пользователя --- */
 
 .user-avatar {
@@ -7370,6 +7455,8 @@ input[type='checkbox']:disabled {
 
 .app-rail__account {
   position: relative;
+  width: 100%;
+  min-width: 0;
 }
 
 .app-rail__account-button {
@@ -7377,6 +7464,8 @@ input[type='checkbox']:disabled {
   flex-direction: column;
   align-items: center;
   gap: 4px;
+  width: 100%;
+  min-width: 0;
   max-width: 100%;
   padding: 0;
   border: none;
@@ -7384,6 +7473,12 @@ input[type='checkbox']:disabled {
   color: inherit;
   font: inherit;
   cursor: pointer;
+}
+
+.app-rail__account-name {
+  display: block;
+  width: 100%;
+  text-align: center;
 }
 
 .app-rail__account-button:hover .app-rail__account-name,
@@ -7564,4 +7659,82 @@ input[type='checkbox']:disabled {
 
 .admin-user-edit {
   width: min(560px, 100%);
+}
+
+/* Полосы ресайза дорожки по всей длине границы. */
+.lane-resize-band {
+  fill: transparent;
+  pointer-events: all;
+}
+
+.lane-resize-band--n,
+.lane-resize-band--s {
+  cursor: ns-resize;
+}
+
+.lane-resize-band--e,
+.lane-resize-band--w {
+  cursor: ew-resize;
+}
+
+.lane-resize-band--nw,
+.lane-resize-band--ne,
+.lane-resize-band--se,
+.lane-resize-band--sw {
+  cursor: nwse-resize;
+}
+
+/* Заметка FLOC: рамка вместо скобки комментария BPMN. */
+.bs-note .djs-visual > path {
+  display: none;
+}
+
+.bs-note .djs-visual > rect {
+  stroke: #64748b;
+  stroke-width: 1px;
+}
+
+.profile-name-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .profile-name-fields {
+    grid-template-columns: 1fr;
+  }
+}
+
+.admin-update-status {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-update-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-muted);
+}
+
+.admin-update-progress__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.admin-update-progress progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--accent);
+}
+
+.dialog--update-confirm {
+  width: min(480px, 100%);
 }

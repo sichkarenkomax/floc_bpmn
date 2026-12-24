@@ -58,6 +58,14 @@
           }
         },
         {
+          "name": "textVerticalAlign",
+          "type": "String",
+          "isAttr": true,
+          "xml": {
+            "alias": "text-valign"
+          }
+        },
+        {
           "name": "textDirection",
           "isAttr": true,
           "type": "String"
@@ -145,6 +153,14 @@
           "isAttr": true,
           "xml": {
             "alias": "text-align"
+          }
+        },
+        {
+          "name": "textVerticalAlign",
+          "type": "String",
+          "isAttr": true,
+          "xml": {
+            "alias": "text-valign"
           }
         },
         {

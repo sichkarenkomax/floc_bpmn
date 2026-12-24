@@ -40,6 +40,10 @@ class User(Base):
     #: Email необязателен: администратор при установке может входить только по логину.
     email: Mapped[str | None] = mapped_column(String(320), unique=True, index=True)
     display_name: Mapped[str] = mapped_column(String(255))
+    #: Части ФИО (необязательны): из них собирается display_name.
+    last_name: Mapped[str | None] = mapped_column(String(255), default=None)
+    first_name: Mapped[str | None] = mapped_column(String(255), default=None)
+    middle_name: Mapped[str | None] = mapped_column(String(255), default=None)
     #: Должность в организации (необязательно).
     position: Mapped[str | None] = mapped_column(String(255), default=None)
     #: Аватар как data URL (data:image/...;base64,...); NULL — без аватара.

@@ -28,6 +28,24 @@ export interface AnnotationLine {
   heading?: boolean;
 }
 
+/**
+ * Заметка FLOC отличается от BPMN-комментария маркером `bs:markdown` в
+ * `$attrs` (он появляется при создании заметки и хранится даже при пустом
+ * тексте). Обычный `bpmn:TextAnnotation` остаётся комментарием со скобкой.
+ */
+export function isAnnotationNote(carrier: AnnotationCarrier | undefined): boolean {
+  if (!carrier) {
+    return false;
+  }
+  if (
+    carrier.$attrs &&
+    Object.prototype.hasOwnProperty.call(carrier.$attrs, ANNOTATION_MARKDOWN_ATTR)
+  ) {
+    return true;
+  }
+  return typeof carrier.markdown === 'string';
+}
+
 /** Достаёт Markdown из businessObject, включая атрибут, прочитанный как `$attrs`. */
 export function readAnnotationMarkdown(carrier: AnnotationCarrier | undefined): string {
   if (!carrier) {

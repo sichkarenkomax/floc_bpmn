@@ -76,6 +76,9 @@ class AdminUserRead(BaseModel):
     email: str | None
     username: str | None = None
     display_name: str
+    last_name: str = ""
+    first_name: str = ""
+    middle_name: str = ""
     position: str | None = None
     avatar: str | None = None
     is_admin: bool
@@ -91,6 +94,9 @@ class AdminUserUpdate(BaseModel):
     username: str | None = Field(default=None, max_length=64)
     email: str | None = Field(default=None, max_length=320)
     display_name: str | None = Field(default=None, min_length=1, max_length=255)
+    last_name: str | None = Field(default=None, max_length=255)
+    first_name: str | None = Field(default=None, max_length=255)
+    middle_name: str | None = Field(default=None, max_length=255)
     position: str | None = Field(default=None, max_length=255)
     avatar: str | None = None
     password: str | None = Field(default=None, min_length=8, max_length=256)

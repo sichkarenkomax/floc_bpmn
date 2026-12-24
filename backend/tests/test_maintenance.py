@@ -127,6 +127,7 @@ async def test_update_proxy_calls_updater(monkeypatch: Any) -> None:
             "state": "idle",
             "version": None,
             "message": None,
+            "progress": 0,
             "started_at": None,
             "finished_at": None,
             "log": "",

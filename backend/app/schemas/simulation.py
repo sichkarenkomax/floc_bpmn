@@ -13,7 +13,7 @@ SIMULATION_SCHEMA_VERSION = "1.0"
 
 type VariableValue = bool | int | float | str
 
-SimulationStepAction = Literal["completed", "waiting"]
+SimulationStepAction = Literal["completed", "waiting", "merged"]
 
 SimulationDecisionReason = Literal["manual", "no_conditions", "variables_missing", "no_match"]
 

@@ -25,7 +25,10 @@ from app.schemas.auth import (
     RegisterRequest,
     TokenRead,
     UserRead,
+    compose_display_name,
+    normalize_name_part,
     normalize_position,
+    split_display_name,
 )
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import func, select
@@ -42,6 +45,9 @@ def _user_read(user: User) -> UserRead:
         email=user.email,
         username=user.username,
         display_name=user.display_name,
+        last_name=user.last_name or "",
+        first_name=user.first_name or "",
+        middle_name=user.middle_name or "",
         position=user.position,
         avatar=user.avatar,
         is_admin=user.is_admin,
@@ -55,6 +61,9 @@ def _principal_read(principal: Principal, user: User | None = None) -> UserRead:
         email=principal.email,
         username=principal.username,
         display_name=principal.display_name,
+        last_name=(user.last_name if user is not None else None) or "",
+        first_name=(user.first_name if user is not None else None) or "",
+        middle_name=(user.middle_name if user is not None else None) or "",
         position=user.position if user is not None else None,
         avatar=user.avatar if user is not None else None,
         is_admin=principal.is_admin,
@@ -108,10 +117,15 @@ async def register(
     # Первый зарегистрировавшийся становится администратором: иначе в чистой
     # установке некому выдать первую роль.
     is_first = (await session.scalar(select(func.count()).select_from(User))) == 0
+    display_name = payload.display_name or payload.username or payload.email.split("@")[0]
+    last_name, first_name, middle_name = split_display_name(display_name)
     user = User(
         email=payload.email,
         username=payload.username,
-        display_name=payload.display_name or payload.username or payload.email.split("@")[0],
+        display_name=display_name,
+        last_name=last_name,
+        first_name=first_name,
+        middle_name=middle_name,
         password_hash=hash_password(payload.password),
         is_admin=is_first,
     )
@@ -205,8 +219,20 @@ async def update_me(
     if user is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="пользователь не найден")
     fields = payload.model_fields_set
-    if "display_name" in fields and payload.display_name is not None:
+    name_fields = {"last_name", "first_name", "middle_name"} & fields
+    if name_fields:
+        if "last_name" in fields:
+            user.last_name = normalize_name_part(payload.last_name)
+        if "first_name" in fields:
+            user.first_name = normalize_name_part(payload.first_name)
+        if "middle_name" in fields:
+            user.middle_name = normalize_name_part(payload.middle_name)
+        assembled = compose_display_name(user.last_name, user.first_name, user.middle_name)
+        if assembled:
+            user.display_name = assembled
+    elif "display_name" in fields and payload.display_name is not None:
         user.display_name = payload.display_name.strip()
+        user.last_name, user.first_name, user.middle_name = split_display_name(user.display_name)
     if "position" in fields:
         user.position = normalize_position(payload.position)
     if "username" in fields:

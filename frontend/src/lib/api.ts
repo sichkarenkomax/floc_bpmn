@@ -140,6 +140,9 @@ export interface AuthUser {
   email: string | null;
   username?: string | null;
   display_name: string;
+  last_name?: string | null;
+  first_name?: string | null;
+  middle_name?: string | null;
   position?: string | null;
   avatar?: string | null;
   is_admin: boolean;
@@ -283,6 +286,9 @@ export function fetchMe(signal?: AbortSignal): Promise<AuthUser> {
 
 export function updateMyProfile(patch: {
   display_name?: string;
+  last_name?: string | null;
+  first_name?: string | null;
+  middle_name?: string | null;
   position?: string | null;
   username?: string | null;
   email?: string | null;
@@ -550,7 +556,7 @@ export interface SimulationStep {
   node_id: string;
   node_name: string | null;
   node_type: string;
-  action: 'completed' | 'waiting';
+  action: 'completed' | 'waiting' | 'merged';
   flow_id: string | null;
   message: string | null;
   wait_ms: number | null;
@@ -1189,6 +1195,7 @@ export interface UpdateStatus {
   state: string;
   version: string | null;
   message: string | null;
+  progress?: number;
   started_at: string | null;
   finished_at: string | null;
   log: string;
@@ -1387,6 +1394,9 @@ export interface AdminUser {
   email: string | null;
   username?: string | null;
   display_name: string;
+  last_name?: string | null;
+  first_name?: string | null;
+  middle_name?: string | null;
   position?: string | null;
   avatar?: string | null;
   is_admin: boolean;
@@ -1443,6 +1453,9 @@ export function updateAdminUser(
     username?: string | null;
     email?: string | null;
     display_name?: string;
+    last_name?: string | null;
+    first_name?: string | null;
+    middle_name?: string | null;
     position?: string | null;
     avatar?: string | null;
     password?: string;

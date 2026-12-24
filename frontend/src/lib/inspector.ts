@@ -43,6 +43,7 @@ export interface InspectorElement {
   isBold: boolean;
   isItalic: boolean;
   textAlign: string;
+  textVerticalAlign: string;
   textDirection: string;
   opacity: string;
   strokeWidth: string;
