@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type { InspectorElement, InspectorPatch } from '../../lib/inspector';
 import { isSequenceFlowType } from '../../lib/inspector';
 import { participantInitials, type PresenceParticipant } from '../../lib/presence';
@@ -5,6 +6,34 @@ import { formatCombo, type ShortcutAction, type ShortcutMap } from '../../lib/sh
 import { Select } from '../Select';
 import { AlignIcon, DirectionIcon, FillColorIcon, StrokeColorIcon } from './editor-modules';
 import { t } from '../../lib/i18n';
+
+/** Показывает аватар только после декодирования проверенного data URL в blob. */
+function ParticipantAvatar({ src, name }: { src?: string | null; name: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!src) {
+      setUrl(null);
+      return;
+    }
+    const match = /^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/.exec(src.trim());
+    const mime = match?.[1];
+    const encoded = match?.[2];
+    if (!mime || !encoded || typeof URL.createObjectURL !== 'function') {
+      setUrl(null);
+      return;
+    }
+    try {
+      const binary = atob(encoded);
+      const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+      const objectUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
+      setUrl(objectUrl);
+      return () => URL.revokeObjectURL(objectUrl);
+    } catch {
+      setUrl(null);
+    }
+  }, [src]);
+  return url ? <img src={url} alt="" /> : <>{participantInitials(name)}</>;
+}
 
 export interface EditorToolbarProps {
   canUndo: boolean;
@@ -207,11 +236,7 @@ export function EditorToolbar({
                 aria-label={participant.name}
                 style={{ background: participant.color }}
               >
-                {participant.avatar ? (
-                  <img src={participant.avatar} alt="" />
-                ) : (
-                  participantInitials(participant.name)
-                )}
+                <ParticipantAvatar src={participant.avatar} name={participant.name} />
               </span>
             ))}
           </div>
