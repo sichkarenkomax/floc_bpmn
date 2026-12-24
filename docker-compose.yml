@@ -61,6 +61,9 @@ services:
       - ./backend/migrations:/app/migrations
       # Реестр миграций ядра и модулей должен совпадать с кодом без пересборки.
       - ./backend/alembic.ini:/app/alembic.ini:ro
+      # Документация проекта для просмотра в интерфейсе.
+      - ./docs:/app/docs:ro
+      - ./README.md:/app/README.md:ro
     env_file:
       - path: .env
         required: false

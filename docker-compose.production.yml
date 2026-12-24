@@ -72,6 +72,9 @@ services:
       UPDATE_UPDATER_TOKEN: ${UPDATE_TOKEN:-}
     volumes:
       - backupdata:/backups
+      # Документация проекта для просмотра в интерфейсе.
+      - ./docs:/app/docs:ro
+      - ./README.md:/app/README.md:ro
     expose:
       - '8000'
     depends_on:

@@ -19,6 +19,7 @@ from app.api.routes import (
     comments,
     diagrams,
     directory,
+    docs,
     exports,
     folders,
     health,
@@ -116,6 +117,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health.router, prefix=settings.api_prefix)
     app.include_router(about.router, prefix=settings.api_prefix)
     app.include_router(updates.router, prefix=settings.api_prefix)
+    app.include_router(docs.router, prefix=settings.api_prefix)
     app.include_router(auth.router, prefix=settings.api_prefix)
     app.include_router(diagrams.router, prefix=settings.api_prefix)
     app.include_router(attachments.router, prefix=settings.api_prefix)
