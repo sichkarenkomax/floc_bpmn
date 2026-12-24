@@ -56,6 +56,33 @@ describe('applyTextDirection', () => {
   });
 });
 
+describe('applyStyleToGfx: вертикальное выравнивание', () => {
+  it('двигает встроенную подпись к верху и низу и возвращает по центру', () => {
+    const { gfx, visual, label, line, cleanup } = makeGfx('Задача');
+    const rect = document.createElementNS(SVG_NS, 'rect');
+    rect.getBBox = () => ({ x: 0, y: 0, width: 100, height: 80 }) as DOMRect;
+    visual.prepend(rect);
+    line.setAttribute('y', '40');
+    label.getBBox = () =>
+      ({
+        x: 0,
+        y: Number.parseFloat(line.getAttribute('y') ?? '0') - 10,
+        width: 50,
+        height: 12,
+      }) as DOMRect;
+
+    applyStyleToGfx(gfx, { $attrs: { 'bs:text-valign': 'top' } }, 'bpmn:Task');
+    expect(Number.parseFloat(line.getAttribute('y') ?? '')).toBeCloseTo(17);
+
+    applyStyleToGfx(gfx, { $attrs: { 'bs:text-valign': 'bottom' } }, 'bpmn:Task');
+    expect(Number.parseFloat(line.getAttribute('y') ?? '')).toBeCloseTo(71);
+
+    applyStyleToGfx(gfx, { $attrs: {} }, 'bpmn:Task');
+    expect(Number.parseFloat(line.getAttribute('y') ?? '')).toBeCloseTo(40);
+    cleanup();
+  });
+});
+
 describe('applyExternalLabelLayout', () => {
   it('добавляет зазор подписью, прижатой к нижней границе фигуры', () => {
     const { gfx, visual, cleanup } = makeGfx();
@@ -103,10 +130,10 @@ describe('applyExternalLabelLayout', () => {
     expect(element.x).toBe(100);
     expect(element.height).toBe(20);
     expect(gfx.getAttribute('transform')).toBeNull();
-    expect(gfx.querySelector('.djs-hit')?.getAttribute('x')).toBe('-37');
+    expect(gfx.querySelector('.djs-hit')?.getAttribute('x')).toBe('0');
     expect(gfx.querySelector('.djs-hit')?.getAttribute('width')).toBe('174');
     expect(label.getAttribute('text-anchor')).toBe('middle');
-    expect(line.getAttribute('x')).toBe('50');
+    expect(line.getAttribute('x')).toBe('87');
     cleanup();
   });
 
@@ -140,6 +167,27 @@ describe('applyExternalLabelLayout', () => {
     expect(center.label.getAttribute('text-anchor')).toBe('middle');
     expect(center.line.getAttribute('x')).toBe('50');
     center.cleanup();
+  });
+
+  it('выравнивает вынесенную подпись по вертикали без накопления сдвига', () => {
+    const { gfx, label, line, cleanup } = makeGfx('Событие');
+    label.getBBox = () => {
+      const y = Number.parseFloat(line.getAttribute('y') || '0') - 10;
+      return { x: 0, y, width: 50, height: 12 } as DOMRect;
+    };
+    const element = labelElement(HOST, 100, 180, 100, 36);
+
+    applyExternalLabelLayout(gfx, element, '', '', 'top');
+    expect(Number.parseFloat(line.getAttribute('y') ?? '')).toBeCloseTo(17);
+    applyExternalLabelLayout(gfx, element, '', '', 'top');
+    expect(Number.parseFloat(line.getAttribute('y') ?? '')).toBeCloseTo(17);
+
+    applyExternalLabelLayout(gfx, element, '', '', 'bottom');
+    expect(Number.parseFloat(line.getAttribute('y') ?? '')).toBeCloseTo(27);
+
+    applyExternalLabelLayout(gfx, element, '', '', '');
+    expect(Number.parseFloat(line.getAttribute('y') ?? '')).toBeCloseTo(22);
+    cleanup();
   });
 
   it('расширяет тесный фрейм и не сужает широкий', () => {

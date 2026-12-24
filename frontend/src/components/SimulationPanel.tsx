@@ -46,8 +46,6 @@ export function SimulationPanel({
   onHeatmapChange,
   manual,
   onManualChange,
-  manualCycles,
-  onManualCyclesChange,
   onRun,
   onChooseBranch,
   onStep,
@@ -79,8 +77,6 @@ export function SimulationPanel({
   onHeatmapChange: (value: boolean) => void;
   manual: boolean;
   onManualChange: (value: boolean) => void;
-  manualCycles: number;
-  onManualCyclesChange: (value: number) => void;
   onRun: () => void;
   onChooseBranch: (flowIds: string[]) => void;
   onStep: (index: number) => void;
@@ -182,27 +178,6 @@ export function SimulationPanel({
           />
           <span>{t('Выбирать ветку вручную')}</span>
         </label>
-        <label
-          className="simulation-panel__cycles"
-          title={t(
-            'Сколько раз подряд провести токен по выбранной ветке, прежде чем снова спросить',
-          )}
-        >
-          <span>{t('Циклов')}</span>
-          <input
-            type="number"
-            min={1}
-            max={100}
-            value={manualCycles}
-            disabled={!manual}
-            aria-label={t('Циклов до нового выбора ветки')}
-            onChange={(event) =>
-              onManualCyclesChange(
-                Math.min(100, Math.max(1, Math.trunc(Number(event.currentTarget.value) || 1))),
-              )
-            }
-          />
-        </label>
         <label className="simulation-panel__speed">
           <span>{t('Скорость')}</span>
           <Select value={speed} onChange={(event) => onSpeedChange(Number(event.target.value))}>
@@ -215,7 +190,7 @@ export function SimulationPanel({
         </label>
       </div>
 
-      <details className="simulation-panel__variables">
+      <details className="simulation-panel__variables" open>
         <summary>{t('Переменные')}</summary>
         <textarea
           value={variablesText}
@@ -238,7 +213,7 @@ export function SimulationPanel({
         )}
       </details>
 
-      <details className="simulation-panel__variables">
+      <details className="simulation-panel__variables" open>
         <summary>{t('События')}</summary>
         <textarea
           value={eventsText}
@@ -500,7 +475,6 @@ export function SimulationPanel({
         choices={choices}
         events={events}
         manual={manual}
-        manualCycles={manualCycles}
       />
 
       {autoLayout ? null : (
@@ -593,7 +567,6 @@ function SimulationLibrary({
   choices,
   events,
   manual,
-  manualCycles,
 }: {
   diagramId: string;
   report: SimulationReport | null;
@@ -601,7 +574,6 @@ function SimulationLibrary({
   choices: SimulationChoices;
   events: SimulationEvents;
   manual: boolean;
-  manualCycles: number;
 }) {
   const [runs, setRuns] = useState<SimulationRun[]>([]);
   const [cases, setCases] = useState<SimulationTestCase[]>([]);
@@ -652,7 +624,7 @@ function SimulationLibrary({
       if (!report) {
         return;
       }
-      await saveSimulationRun(diagramId, variables, choices, manual, manualCycles, events);
+      await saveSimulationRun(diagramId, variables, choices, manual, 1, events);
       await refresh();
     });
 
