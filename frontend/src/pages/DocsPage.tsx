@@ -3,14 +3,11 @@ import { useSearchParams } from 'react-router-dom';
 
 import { MarkdownView } from '../components/MarkdownView';
 import { fetchDoc, fetchDocs, type DocRead, type DocSummary } from '../lib/api';
-import { t } from '../lib/i18n';
+import { getLocale, t } from '../lib/i18n';
 
 const GROUP_LABELS: Record<string, string> = {
   guide: 'Руководство',
-  project: 'Проект',
   releases: 'Релизы',
-  adr: 'Архитектура',
-  ideas: 'Идеи модулей',
 };
 
 function groupLabel(group: string): string {
@@ -26,8 +23,7 @@ export function DocsPage() {
   const [docError, setDocError] = useState<string | null>(null);
   const [docLoading, setDocLoading] = useState(false);
   const contentRef = useRef<HTMLElement | null>(null);
-
-  const selected = searchParams.get('doc') ?? docs?.[0]?.slug ?? null;
+  const locale = getLocale();
 
   useEffect(() => {
     document.title = t('Документация — FLOC');
@@ -48,6 +44,26 @@ export function DocsPage() {
       });
     return () => controller.abort();
   }, []);
+
+  /** Показываем документы на языке интерфейса. */
+  const visible = useMemo(
+    () => (docs ? docs.filter((item) => item.language === locale) : null),
+    [docs, locale],
+  );
+  // Переводов пока нет: вместо пустого списка показываем исходные документы.
+  const usesFallback = visible !== null && visible.length === 0 && (docs?.length ?? 0) > 0;
+  const shown = useMemo(
+    () => (usesFallback ? (docs ?? []) : visible),
+    [usesFallback, docs, visible],
+  );
+
+  const docParam = searchParams.get('doc');
+  const selected = useMemo(() => {
+    if (!shown || shown.length === 0) {
+      return null;
+    }
+    return shown.some((item) => item.slug === docParam) ? docParam : (shown[0]?.slug ?? null);
+  }, [shown, docParam]);
 
   useEffect(() => {
     if (!selected) {
@@ -78,13 +94,13 @@ export function DocsPage() {
 
   const groups = useMemo(() => {
     const map = new Map<string, DocSummary[]>();
-    for (const item of docs ?? []) {
+    for (const item of shown ?? []) {
       const bucket = map.get(item.group) ?? [];
       bucket.push(item);
       map.set(item.group, bucket);
     }
     return [...map.entries()];
-  }, [docs]);
+  }, [shown]);
 
   return (
     <section className="page page--list docs-page">
@@ -109,24 +125,34 @@ export function DocsPage() {
       ) : (
         <div className="docs-browser">
           <nav className="docs-browser__nav" aria-label={t('Документация')}>
+            {usesFallback ? (
+              <p className="docs-browser__hint">
+                {t('На этом языке документации пока нет — показаны документы на русском.')}
+              </p>
+            ) : null}
             {groups.map(([group, items]) => (
-              <div key={group} className="docs-browser__group">
-                <span className="docs-browser__group-title">{groupLabel(group)}</span>
-                {items.map((item) => {
-                  const active = item.slug === selected;
-                  return (
-                    <button
-                      key={item.slug}
-                      type="button"
-                      className={`docs-browser__item${active ? ' is-active' : ''}`}
-                      aria-current={active ? 'page' : undefined}
-                      onClick={() => setSearchParams({ doc: item.slug })}
-                    >
-                      {item.title}
-                    </button>
-                  );
-                })}
-              </div>
+              <details key={group} className="docs-browser__group" open>
+                <summary className="docs-browser__group-title">
+                  <span>{groupLabel(group)}</span>
+                  <span className="docs-browser__count">{items.length}</span>
+                </summary>
+                <div className="docs-browser__items">
+                  {items.map((item) => {
+                    const active = item.slug === selected;
+                    return (
+                      <button
+                        key={item.slug}
+                        type="button"
+                        className={`docs-browser__item${active ? ' is-active' : ''}`}
+                        aria-current={active ? 'page' : undefined}
+                        onClick={() => setSearchParams({ doc: item.slug })}
+                      >
+                        {item.title}
+                      </button>
+                    );
+                  })}
+                </div>
+              </details>
             ))}
           </nav>
           <article ref={contentRef} className="docs-browser__content">

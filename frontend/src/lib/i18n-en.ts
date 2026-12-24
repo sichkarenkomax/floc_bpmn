@@ -1343,4 +1343,6 @@ export const EN: Record<string, string> = {
   Релизы: 'Releases',
   Архитектура: 'Architecture',
   'Идеи модулей': 'Module ideas',
+  'На этом языке документации пока нет — показаны документы на русском.':
+    'There is no documentation in this language yet — showing Russian documents.',
 };

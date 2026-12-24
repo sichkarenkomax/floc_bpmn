@@ -34,7 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 router = APIRouter(prefix="/admin", tags=["maintenance"])
 
 _BACKUP_NAME_RE = re.compile(r"^floc-db-\d{8}-\d{6}\.sql\.gz$")
-_TAG_RE = re.compile(r"^v?\d+\.\d+(?:\.\d+)?(?:[-+][0-9A-Za-z.-]+)?$")
+_TAG_RE = re.compile(r"^v?\d+(?:\.\d+)*(?:[-+][0-9A-Za-z.-]+)?$")
 _UPDATER_TIMEOUT_SECONDS = 10.0
 
 

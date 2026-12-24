@@ -1095,11 +1095,14 @@ export interface EditorActionsLike {
 }
 
 export interface CopyPasteLike {
-  paste: (context?: { element?: DiagramElement; point?: { x: number; y: number } }) => void;
+  paste: (context?: {
+    element?: DiagramElement;
+    point?: { x: number; y: number };
+  }) => DiagramElement[] | undefined;
   duplicate: (
     elements: DiagramElement[],
     context?: { element?: DiagramElement; point?: { x: number; y: number } },
-  ) => void;
+  ) => DiagramElement[] | undefined;
 }
 
 export interface ClipboardLike {

@@ -114,7 +114,11 @@ export interface ModelingLike {
     minBounds?: { width: number; height: number },
     hints?: { autoResize?: boolean },
   ) => void;
-  moveElements: (elements: DiagramElement[], delta: { x: number; y: number }) => void;
+  moveElements: (
+    elements: DiagramElement[],
+    delta: { x: number; y: number },
+    target?: DiagramElement,
+  ) => void;
   updateAttachment: (shape: DiagramElement, newHost?: DiagramElement) => void;
   createShape: (
     shape: { type: string; host?: DiagramElement; width?: number; height?: number },

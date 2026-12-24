@@ -128,9 +128,10 @@ the next tag.
 The About page (`/about`) is available without signing in and lists open-source
 dependencies, licenses and compatibility with Bizagi and StormBPMN.
 
-The Documentation page (`/docs`) shows the project Markdown files — the guide,
-releases, ADRs and module ideas — in read-only mode. Signed-in users can open it
-from the left menu.
+The Documentation page (`/docs`) shows two collapsible sections — the guide and
+the releases — in read-only mode. The page shows documents in the interface
+language: Russian text has no suffix, English text is a separate file with the
+`.en.md` suffix. Signed-in users can open it from the left menu.
 
 ## Full uninstall
 
@@ -445,9 +446,10 @@ curl -fsSL https://raw.githubusercontent.com/sichkarenkomax/floc_bpmn/main/scrip
 Страница «О программе» (`/about`) доступна без входа и перечисляет открытые
 зависимости, лицензии и совместимость с Bizagi и StormBPMN.
 
-Страница «Документация» (`/docs`) показывает Markdown-файлы проекта — руководство,
-релизы, ADR и идеи модулей — только для чтения. Вошедший пользователь открывает
-её из левого меню.
+Страница «Документация» (`/docs`) показывает два сворачиваемых раздела —
+руководство и релизы — только для чтения. Страница показывает документы на
+языке интерфейса: русский текст лежит без суффикса, английский — отдельным
+файлом с суффиксом `.en.md`. Вошедший пользователь открывает её из левого меню.
 
 ### Полное удаление
 

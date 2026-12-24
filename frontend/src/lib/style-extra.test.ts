@@ -130,10 +130,12 @@ describe('applyExternalLabelLayout', () => {
     expect(element.x).toBe(100);
     expect(element.height).toBe(20);
     expect(gfx.getAttribute('transform')).toBeNull();
-    expect(gfx.querySelector('.djs-hit')?.getAttribute('x')).toBe('0');
+    // Фрейм растёт симметрично: 174 − 100 = 74, по 37 px с каждой стороны.
+    expect(gfx.querySelector('.djs-hit')?.getAttribute('x')).toBe('-37');
     expect(gfx.querySelector('.djs-hit')?.getAttribute('width')).toBe('174');
     expect(label.getAttribute('text-anchor')).toBe('middle');
-    expect(line.getAttribute('x')).toBe('87');
+    // Текст центрируется по самому элементу (100 / 2), а не по фрейму.
+    expect(line.getAttribute('x')).toBe('50');
     cleanup();
   });
 
@@ -202,7 +204,8 @@ describe('applyExternalLabelLayout', () => {
     expect(element.width).toBe(40);
     expect(element.height).toBe(16);
     expect(tight.gfx.getAttribute('transform')).toBeNull();
-    expect(tight.gfx.querySelector('.djs-hit')?.getAttribute('x')).toBe('0');
+    // 74 − 40 = 34, по 17 px с каждой стороны.
+    expect(tight.gfx.querySelector('.djs-hit')?.getAttribute('x')).toBe('-17');
     expect(tight.gfx.querySelector('.djs-hit')?.getAttribute('y')).toBe('-1');
     expect(tight.gfx.querySelector('.djs-hit')?.getAttribute('width')).toBe('74');
     expect(tight.gfx.querySelector('.djs-hit')?.getAttribute('height')).toBe('18');
@@ -255,6 +258,21 @@ describe('applyExternalLabelLayout', () => {
     expect(icon.style.strokeDasharray).toBe('');
     applyStyleToGfx(gfx, undefined, 'bpmn:BoundaryEvent', { boundaryInterrupting: true });
     expect(circle.style.strokeDasharray).toBe('');
+    cleanup();
+  });
+
+  it('центрирует подпись события на элементе, а не на увеличенном фрейме', () => {
+    const { gfx, label, line, cleanup } = makeGfx('Старт');
+    // У события подпись по ширине равна тексту: рамка расширяется на 7 px
+    // с каждой стороны, но текст должен остаться по центру круга.
+    label.getBBox = () => ({ x: 1, y: 0, width: 30, height: 12 }) as DOMRect;
+    applyExternalLabelLayout(gfx, labelElement(HOST, 100, 180, 32, 12), '');
+
+    expect(line.getAttribute('x')).toBe('16');
+    const hit = gfx.querySelector('.djs-hit') as SVGRectElement;
+    // 44 − 32 = 12, по 6 px с каждой стороны: ручки ресайза остаются на frame.
+    expect(hit.getAttribute('x')).toBe('-6');
+    expect(hit.getAttribute('width')).toBe('44');
     cleanup();
   });
 
