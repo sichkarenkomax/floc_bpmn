@@ -2029,7 +2029,7 @@ self-hosted через Docker; целевые пользователи — би�
   этого `latest` указывал на `v0.2`, так как у `v0.3` не было release-объекта).
   Проверки: CI PR (backend, frontend, миграции, образы, CodeQL),
   `docker compose config` production-профиля, `bash -n scripts/*.sh`.
-- **23.12.2026 (подготовка `v0.6.2`)** — версия поднята до 0.6.2 (`pyproject.toml`,
+- **23.12.2026 (выпуск `v0.6.2`)** — версия поднята до 0.6.2 (`pyproject.toml`,
   `uv.lock`, `package.json`, `package-lock.json`, `config.py`, `.env.example`,
   бейдж рельса), релиз-ноты — `docs/releases/v0.6.2.md`. Закрыты 17 замечаний
   пользователя по заметкам, ФИО (миграция `0023_user_name_parts`), шапке,
