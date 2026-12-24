@@ -1,7 +1,16 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type MouseEvent as ReactMouseEvent,
+} from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { BulkAccessDialog } from '../components/BulkAccessDialog';
+import { ContextMenu, type ContextMenuItem } from '../components/ContextMenu';
 import { DiagramTypePicker } from '../components/DiagramTypePicker';
 import { FolderDialog } from '../components/FolderDialog';
 import { OwnerBadge } from '../components/OwnerBadge';
@@ -17,6 +26,8 @@ import {
   fetchFolders,
   moveFolder,
   renameFolder,
+  updateDiagram,
+  type DiagramSummary,
   type FolderSummary,
 } from '../lib/api';
 import {
@@ -138,6 +149,18 @@ export function DiagramListPage() {
   const [draggedFolder, setDraggedFolder] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const [accessIds, setAccessIds] = useState<string[] | null>(null);
+  const [diagramMenu, setDiagramMenu] = useState<{
+    x: number;
+    y: number;
+    items: ContextMenuItem[];
+  } | null>(null);
+  const [diagramDialog, setDiagramDialog] = useState<{
+    kind: 'rename' | 'status' | 'move';
+    diagram: DiagramSummary;
+  } | null>(null);
+  const [diagramDialogValue, setDiagramDialogValue] = useState('');
+  const [diagramDialogBusy, setDiagramDialogBusy] = useState(false);
+  const [diagramDialogError, setDiagramDialogError] = useState<string | null>(null);
   const storedUser = getStoredUser();
   const canManageAccess = storedUser === null || storedUser.is_admin;
 
@@ -382,6 +405,163 @@ export function DiagramListPage() {
       reload();
     } catch (reason) {
       setError(errorMessage(reason));
+    }
+  };
+
+  const openDiagramMenu = (event: ReactMouseEvent, diagram: DiagramSummary) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const ids = selected.has(diagram.id) && selected.size > 0 ? [...selected] : [diagram.id];
+    const items: ContextMenuItem[] = trashed
+      ? [
+          {
+            id: 'restore',
+            label: t('Восстановить'),
+            icon: '↩',
+            onSelect: () =>
+              void (async () => {
+                setBulkBusy(true);
+                try {
+                  await bulkDiagrams('restore', ids);
+                  setSelected(new Set());
+                  reload();
+                } catch (reason) {
+                  setError(errorMessage(reason));
+                } finally {
+                  setBulkBusy(false);
+                }
+              })(),
+          },
+          { id: 'sep-trash', label: '', separator: true },
+          {
+            id: 'delete',
+            label: t('Удалить'),
+            icon: '×',
+            danger: true,
+            onSelect: () => void deleteDiagramIds(ids),
+          },
+        ]
+      : [
+          {
+            id: 'rename',
+            label: t('Переименовать'),
+            icon: '✎',
+            onSelect: () => {
+              setDiagramDialog({ kind: 'rename', diagram });
+              setDiagramDialogValue(diagram.title);
+              setDiagramDialogError(null);
+            },
+          },
+          {
+            id: 'status',
+            label: t('Изменить статус'),
+            icon: '◉',
+            onSelect: () => {
+              setDiagramDialog({ kind: 'status', diagram });
+              setDiagramDialogValue(statusClass(diagram.status));
+              setDiagramDialogError(null);
+            },
+          },
+          {
+            id: 'move',
+            label: t('Переместить'),
+            icon: '↪',
+            onSelect: () => {
+              setDiagramDialog({ kind: 'move', diagram });
+              setDiagramDialogValue(diagram.folder_id ?? '');
+              setDiagramDialogError(null);
+            },
+          },
+          ...(canManageAccess
+            ? [
+                {
+                  id: 'access',
+                  label: t('Дать доступ'),
+                  icon: '👥',
+                  onSelect: () => setAccessIds(ids),
+                },
+              ]
+            : []),
+          {
+            id: 'export',
+            label: t('Экспортировать'),
+            icon: '⇩',
+            onSelect: () => navigate(`/d/${diagram.id}?export=1`),
+          },
+          {
+            id: 'multi',
+            label: t('Выбрать несколько'),
+            icon: '☑',
+            onSelect: () => {
+              setMultiSelect(true);
+              setSelected((current) => new Set(current).add(diagram.id));
+            },
+          },
+          { id: 'sep-actions', label: '', separator: true },
+          {
+            id: 'delete',
+            label: t('Удалить'),
+            icon: '×',
+            danger: true,
+            onSelect: () => void deleteDiagramIds(ids),
+          },
+        ];
+    setDiagramMenu({ x: event.clientX, y: event.clientY, items });
+  };
+
+  const deleteDiagramIds = async (ids: string[]) => {
+    if (ids.length === 0) {
+      return;
+    }
+    if (
+      !window.confirm(
+        t('Удалить выбранные схемы ({0})? Они попадут в корзину на {1} дней.', {
+          0: ids.length,
+          1: TRASH_RETENTION_DAYS,
+        }),
+      )
+    ) {
+      return;
+    }
+    setBulkBusy(true);
+    setError(null);
+    try {
+      await bulkDiagrams('delete', ids);
+      setSelected(new Set());
+      reload();
+    } catch (reason) {
+      setError(errorMessage(reason));
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const submitDiagramDialog = async () => {
+    if (!diagramDialog) {
+      return;
+    }
+    const value = diagramDialogValue.trim();
+    if (diagramDialog.kind !== 'move' && !value) {
+      return;
+    }
+    setDiagramDialogBusy(true);
+    setDiagramDialogError(null);
+    try {
+      if (diagramDialog.kind === 'rename') {
+        await updateDiagram(diagramDialog.diagram.id, { title: value });
+      } else if (diagramDialog.kind === 'status') {
+        await updateDiagram(diagramDialog.diagram.id, {
+          status: value as 'draft' | 'approved' | 'archived',
+        });
+      } else {
+        await bulkDiagrams('move', [diagramDialog.diagram.id], value || null);
+      }
+      setDiagramDialog(null);
+      reload();
+    } catch (reason) {
+      setDiagramDialogError(errorMessage(reason));
+    } finally {
+      setDiagramDialogBusy(false);
     }
   };
 
@@ -873,6 +1053,7 @@ export function DiagramListPage() {
                   draggable
                   onDragStart={(event) => startDiagramDrag(event, diagram.id)}
                   onDragEnd={clearDrag}
+                  onContextMenu={(event) => openDiagramMenu(event, diagram)}
                   onClick={
                     multiSelect
                       ? () => toggleSelected(diagram.id, !selected.has(diagram.id))
@@ -916,7 +1097,11 @@ export function DiagramListPage() {
                       : formatDate(diagram.updated_at)}
                   </td>
                   <td>
-                    <OwnerBadge name={diagram.owner_name} deleted={diagram.owner_deleted} />
+                    <OwnerBadge
+                      name={diagram.owner_name}
+                      avatar={diagram.owner_avatar}
+                      deleted={diagram.owner_deleted}
+                    />
                   </td>
                   <td>
                     {trashed || !canManageAccess ? (
@@ -1031,7 +1216,11 @@ export function DiagramListPage() {
                   </span>
                 </footer>
                 <footer className="diagram-card__owner">
-                  <OwnerBadge name={diagram.owner_name} deleted={diagram.owner_deleted} />
+                  <OwnerBadge
+                    name={diagram.owner_name}
+                    avatar={diagram.owner_avatar}
+                    deleted={diagram.owner_deleted}
+                  />
                 </footer>
               </>
             );
@@ -1044,6 +1233,7 @@ export function DiagramListPage() {
                 draggable
                 onDragStart={(event) => startDiagramDrag(event, diagram.id)}
                 onDragEnd={clearDrag}
+                onContextMenu={(event) => openDiagramMenu(event, diagram)}
               >
                 {multiSelect ? (
                   <label
@@ -1070,21 +1260,6 @@ export function DiagramListPage() {
                     {card}
                   </Link>
                 )}
-                {!trashed && canManageAccess && !multiSelect ? (
-                  <button
-                    type="button"
-                    className="diagram-card__access"
-                    title={t('Выдать доступ группе')}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      setAccessIds([diagram.id]);
-                    }}
-                    draggable={false}
-                  >
-                    {t('Доступ')}{' '}
-                  </button>
-                ) : null}
               </li>
             );
           })}
@@ -1097,6 +1272,113 @@ export function DiagramListPage() {
         onClose={() => setAccessIds(null)}
         onApplied={reload}
       />
+
+      <ContextMenu menu={diagramMenu} onClose={() => setDiagramMenu(null)} />
+
+      {diagramDialog ? (
+        <div
+          className="dialog-backdrop"
+          role="presentation"
+          onMouseDown={() => !diagramDialogBusy && setDiagramDialog(null)}
+        >
+          <section
+            className="dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label={
+              diagramDialog.kind === 'rename'
+                ? t('Переименовать диаграмму')
+                : diagramDialog.kind === 'status'
+                  ? t('Изменить статус')
+                  : t('Переместить диаграмму')
+            }
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <header className="dialog__header">
+              <h2 className="dialog__title">
+                {diagramDialog.kind === 'rename'
+                  ? t('Переименовать диаграмму')
+                  : diagramDialog.kind === 'status'
+                    ? t('Изменить статус')
+                    : t('Переместить диаграмму')}
+              </h2>
+              <button
+                type="button"
+                className="ghost-button"
+                onClick={() => setDiagramDialog(null)}
+                disabled={diagramDialogBusy}
+              >
+                {t('Закрыть')}{' '}
+              </button>
+            </header>
+            <div className="dialog-form">
+              {diagramDialog.kind === 'rename' ? (
+                <label>
+                  <span>{t('Название диаграммы')}</span>
+                  <input
+                    autoFocus
+                    value={diagramDialogValue}
+                    maxLength={255}
+                    onChange={(event) => setDiagramDialogValue(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        void submitDiagramDialog();
+                      }
+                    }}
+                  />
+                </label>
+              ) : diagramDialog.kind === 'status' ? (
+                <label>
+                  <span>{t('Статус')}</span>
+                  <SelectMenu
+                    ariaLabel={t('Статус')}
+                    value={diagramDialogValue}
+                    options={[
+                      { value: 'draft', label: t('Черновик') },
+                      { value: 'approved', label: t('Утверждена') },
+                      { value: 'archived', label: t('В архиве') },
+                    ]}
+                    onChange={setDiagramDialogValue}
+                  />
+                </label>
+              ) : (
+                <label>
+                  <span>{t('Папка назначения')}</span>
+                  <SelectMenu
+                    ariaLabel={t('Папка назначения')}
+                    value={diagramDialogValue}
+                    options={[
+                      { value: '', label: t('Без папки') },
+                      ...folders.map((folder) => ({ value: folder.id, label: folder.name })),
+                    ]}
+                    onChange={setDiagramDialogValue}
+                  />
+                </label>
+              )}
+              {diagramDialogError ? <p className="dialog__error">{diagramDialogError}</p> : null}
+              <footer className="dialog__footer">
+                <button
+                  type="button"
+                  className="ghost-button"
+                  onClick={() => setDiagramDialog(null)}
+                  disabled={diagramDialogBusy}
+                >
+                  {t('Отмена')}{' '}
+                </button>
+                <button
+                  type="button"
+                  className="ghost-button ghost-button--primary"
+                  onClick={() => void submitDiagramDialog()}
+                  disabled={diagramDialogBusy}
+                >
+                  {diagramDialogBusy ? t('Сохраняю…') : t('Сохранить')}
+                </button>
+              </footer>
+            </div>
+          </section>
+        </div>
+      ) : null}
 
       <FolderDialog
         open={folderDialog !== null}

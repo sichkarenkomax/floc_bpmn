@@ -133,6 +133,7 @@ async def _simulate_diagram(
             document,
             variables=payload.variables,
             choices=payload.choices,
+            events=payload.events,
             max_steps=payload.max_steps,
             manual_branches=payload.manual_branches,
             manual_cycles=payload.manual_cycles,

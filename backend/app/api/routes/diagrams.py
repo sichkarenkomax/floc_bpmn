@@ -194,11 +194,14 @@ async def _read_many_with_owner(
 ) -> list[DiagramRead]:
     owner_ids = {diagram.owner_id for diagram in diagrams if diagram.owner_id}
     names: dict[str, str] = {}
+    avatars: dict[str, str | None] = {}
     if owner_ids:
         rows = await session.execute(
-            select(User.id, User.display_name).where(User.id.in_(owner_ids))
+            select(User.id, User.display_name, User.avatar).where(User.id.in_(owner_ids))
         )
-        names = {user_id: display_name for user_id, display_name in rows.all()}
+        for user_id, display_name, avatar in rows.all():
+            names[user_id] = display_name
+            avatars[user_id] = avatar
     result: list[DiagramRead] = []
     for diagram in diagrams:
         read = DiagramRead.model_validate(diagram)
@@ -207,6 +210,7 @@ async def _read_many_with_owner(
             continue
         if diagram.owner_id in names:
             read.owner_name = names[diagram.owner_id]
+            read.owner_avatar = avatars.get(diagram.owner_id)
         elif diagram.owner_id == "local":
             read.owner_name = "Локальный пользователь"
         else:

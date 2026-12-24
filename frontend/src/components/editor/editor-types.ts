@@ -157,10 +157,14 @@ export interface EditorEvent {
   context?: {
     shape?: DiagramElement;
     connection?: DiagramElement;
+    element?: DiagramElement;
+    newLabel?: string | null;
     direction?: string;
     newBounds?: { x: number; y: number; width: number; height: number };
     frame?: SVGRectElement;
+    __bsOldMarkdown?: string;
   };
+  active?: { element?: DiagramElement };
   viewbox?: { x: number; y: number; width: number; height: number; scale: number };
   dx?: number;
   dy?: number;

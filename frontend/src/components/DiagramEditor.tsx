@@ -111,6 +111,7 @@ import {
   hasManualColor,
   manualFill,
   manualStroke,
+  primaryVisualShape,
   themeById,
   type ThemeId,
 } from '../lib/diagram-theme';
@@ -179,6 +180,8 @@ import {
 import { centerOf, type TokenPoint } from '../lib/simulation-token';
 import { loadSimulationManual } from '../lib/simulation-settings';
 import { parseSimulationVariables } from '../lib/simulation-variables';
+import { parseSimulationEvents } from '../lib/simulation-events';
+import { elementIdFromMessage } from '../lib/element-message';
 import { ContextMenu, type ContextMenuItem, type ContextMenuState } from './ContextMenu';
 import { ReplaceMenu, type ReplaceEntry, type ReplaceMenuState } from './ReplaceMenu';
 import { StageBands } from './StageBands';
@@ -205,6 +208,7 @@ import {
   associationRoutingModule,
   associationRoutingBehaviorModule,
   boundaryEventSettings,
+  laneResizeBehaviorModule,
   defaultShapeSize,
   isTaskShape,
   lockModule,
@@ -468,6 +472,7 @@ export function DiagramEditor({
   const [simulationBusy, setSimulationBusy] = useState(false);
   const [simulationError, setSimulationError] = useState<string | null>(null);
   const [simulationVariablesText, setSimulationVariablesText] = useState('');
+  const [simulationEventsText, setSimulationEventsText] = useState('');
   const [simulationHeatmap, setSimulationHeatmap] = useState(false);
   const [simulationManual, setSimulationManual] = useState(() => loadSimulationManual());
   const [simulationCycles, setSimulationCycles] = useState(1);
@@ -475,6 +480,7 @@ export function DiagramEditor({
   const [viewbox, setViewbox] = useState({ x: 0, y: 0, width: 0, height: 0, scale: 1 });
   const stageDragRef = useRef<StageDragState | null>(null);
   const frameBackgroundsRafRef = useRef<number | null>(null);
+  const annotationMarkdownSyncRef = useRef<string | null>(null);
 
   const scheduleFrameBackgrounds = (modeler: Modeler) => {
     if (frameBackgroundsRafRef.current !== null) {
@@ -532,11 +538,14 @@ export function DiagramEditor({
           },
         );
       }
+      const ownerStyle =
+        element.type === 'label' ? readExtendedStyle(element.labelTarget?.di) : undefined;
       applyExternalLabelLayout(
         gfx,
         element,
-        element.type === 'label' ? readExtendedStyle(element.labelTarget?.di).textAlign : '',
-        element.type === 'label' ? readExtendedStyle(element.labelTarget?.di).textDirection : '',
+        ownerStyle?.textAlign ?? '',
+        ownerStyle?.textDirection ?? '',
+        ownerStyle?.textVerticalAlign ?? '',
       );
       if (hasManualColor(element.di)) {
         // Ручной цвет важнее темы: переносим его в inline-стиль поверх возможного оверрайда.
@@ -546,26 +555,14 @@ export function DiagramEditor({
           // У аннотации красим фон и скобку отдельно, не превращая её в квадрат.
           applyAnnotationStyle(gfx, { fill, stroke });
         } else {
-          const isSendTask = element.businessObject.$type === 'bpmn:SendTask';
-          for (const child of gfx?.querySelectorAll<SVGElement>('.djs-visual > *') ?? []) {
-            if (child.tagName === 'text' || child.hasAttribute('data-bs-choreo')) {
-              continue;
-            }
-            if (isSendTask && child.tagName === 'path') {
-              // Конверт send task инвертирован относительно рамки задачи.
-              if (fill) {
-                child.style.stroke = fill;
-              }
-              if (stroke) {
-                child.style.fill = stroke;
-              }
-              continue;
-            }
+          const visual = gfx?.querySelector<SVGGElement>('.djs-visual');
+          const primary = visual ? primaryVisualShape(visual) : null;
+          if (primary) {
             if (fill) {
-              child.style.fill = fill;
+              primary.style.fill = fill;
             }
             if (stroke) {
-              child.style.stroke = stroke;
+              primary.style.stroke = stroke;
             }
           }
         }
@@ -603,7 +600,12 @@ export function DiagramEditor({
       modeler.get<ModelingLike>('modeling').setColor([element], style);
     }, 0);
   };
-  const [exportOpen, setExportOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(() => {
+    if (typeof window === 'undefined') {
+      return false;
+    }
+    return new URLSearchParams(window.location.search).get('export') === '1';
+  });
   const [historyOpen, setHistoryOpen] = useState(false);
   const [attachmentsOpen, setAttachmentsOpen] = useState(false);
   const [exportBusy, setExportBusy] = useState(false);
@@ -841,6 +843,22 @@ export function DiagramEditor({
     }
   }, [diagramId, notify]);
   persistRef.current = persist;
+
+  const closeExport = () => {
+    setExportOpen(false);
+    if (typeof window === 'undefined') {
+      return;
+    }
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('export')) {
+      url.searchParams.delete('export');
+      window.history.replaceState(
+        window.history.state,
+        '',
+        `${url.pathname}${url.search}${url.hash}`,
+      );
+    }
+  };
 
   const runExport = async (
     kind: ExportKind,
@@ -1091,6 +1109,11 @@ export function DiagramEditor({
     }
   };
 
+  const simulationEvents = useMemo(
+    () => parseSimulationEvents(simulationEventsText),
+    [simulationEventsText],
+  );
+
   const runSimulation = useCallback(
     async (
       choices: SimulationChoices = {},
@@ -1115,6 +1138,7 @@ export function DiagramEditor({
           controller.signal,
           simulationManual,
           simulationCycles,
+          simulationEvents.events,
         );
         setSimulation(report);
         if (keepPosition) {
@@ -1143,7 +1167,7 @@ export function DiagramEditor({
         }
       }
     },
-    [diagramId, simulationCycles, simulationManual],
+    [diagramId, simulationCycles, simulationEvents.events, simulationManual],
   );
 
   // Переменные процесса задаются по строке «имя = значение» перед прогоном.
@@ -2011,6 +2035,7 @@ export function DiagramEditor({
         lockModule,
         associationRoutingModule,
         associationRoutingBehaviorModule,
+        laneResizeBehaviorModule,
         customTypesModule,
         choreographyModule,
         choreographyRestrictionsModule,
@@ -2187,6 +2212,151 @@ export function DiagramEditor({
       const cx = bounds.x + bounds.width / 2;
       const cy = bounds.y + bounds.height / 2;
       frame.setAttribute('transform', `rotate(${angle} ${cx} ${cy})`);
+    });
+
+    // BpmnReplace копирует только цвета (fill/stroke). Остальные bs:*-стили
+    // (выравнивание, вертикаль, шрифт, thickness и т.п.) переносим сами,
+    // иначе смена типа события/задачи сбрасывает оформление текста.
+    eventBus.on('replace.end', (event) => {
+      const replaceEvent = event as unknown as {
+        element?: DiagramElement;
+        newElement?: DiagramElement;
+      };
+      const oldElement = replaceEvent.element;
+      const newElement = replaceEvent.newElement;
+      if (!oldElement || !newElement || !oldElement.di || !newElement.di) {
+        return;
+      }
+      const oldDi = oldElement.di as Record<string, unknown>;
+      const newDi = newElement.di as Record<string, unknown>;
+      const styleKeys = [
+        'fontFamily',
+        'fontSize',
+        'fontColor',
+        'fontBold',
+        'fontItalic',
+        'textAlign',
+        'textVerticalAlign',
+        'textDirection',
+        'opacity',
+        'strokeWidth',
+        'strokeStyle',
+      ];
+      for (const key of styleKeys) {
+        if (oldDi[key] !== undefined) {
+          newDi[key] = oldDi[key];
+        }
+      }
+      const oldDiAttrs = oldDi.$attrs as Record<string, string> | undefined;
+      const newDiAttrs = ((newDi.$attrs as Record<string, string> | undefined) ??= {});
+      for (const [key, value] of Object.entries(oldDiAttrs ?? {})) {
+        if (key.startsWith('bs:')) {
+          newDiAttrs[key] = value;
+        }
+      }
+      for (const [key, value] of Object.entries(oldDi)) {
+        if (key.startsWith('bs:')) {
+          newDiAttrs[key] = String(value);
+        }
+      }
+      const oldBoAttrs = oldElement.businessObject?.$attrs as Record<string, string> | undefined;
+      if (oldBoAttrs) {
+        const newBo = newElement.businessObject as { $attrs?: Record<string, string> } | undefined;
+        if (newBo) {
+          const newBoAttrs = (newBo.$attrs ??= {});
+          for (const [key, value] of Object.entries(oldBoAttrs)) {
+            if (key.startsWith('bs:')) {
+              newBoAttrs[key] = value;
+            }
+          }
+        }
+      }
+      applyAllStylesRef.current(modeler);
+    });
+
+    const annotationLabelTarget = (labelElement: DiagramElement | undefined) => {
+      const target = labelElement?.type === 'label' ? labelElement.labelTarget : labelElement;
+      if (target?.businessObject?.$type !== 'bpmn:TextAnnotation') {
+        return null;
+      }
+      return target;
+    };
+
+    const styleDirectEditing = (element: DiagramElement | undefined) => {
+      if (!element) {
+        return;
+      }
+      const owner = element.type === 'label' ? element.labelTarget : element;
+      const content = hostRef.current?.querySelector<HTMLElement>('.djs-direct-editing-content');
+      if (!owner || !content) {
+        return;
+      }
+      const style = readExtendedStyle(owner.di);
+      const zoom = modeler.get<CanvasLike>('canvas').viewbox().scale || 1;
+      const fontSize = Number.parseFloat(style.fontSize);
+      if (Number.isFinite(fontSize)) {
+        content.style.fontSize = `${fontSize * zoom}px`;
+      }
+      content.style.fontFamily = style.fontFamily || '';
+      content.style.fontWeight = style.isBold ? '700' : '';
+      content.style.fontStyle = style.isItalic ? 'italic' : '';
+      // У заметки поле правки с белым фоном: без явного цвета тёмный текст
+      // терялся на тёмной теме; при заданном цвете шрифта используем его.
+      const color =
+        style.fontColor || (owner.businessObject?.$type === 'bpmn:TextAnnotation' ? '#0f172a' : '');
+      if (color) {
+        content.style.setProperty('color', color, 'important');
+      } else {
+        content.style.removeProperty('color');
+      }
+    };
+    eventBus.on('directEditing.activate', (event) => {
+      styleDirectEditing(event.active?.element);
+    });
+    eventBus.on('directEditing.complete', () => {
+      window.setTimeout(() => {
+        if (!disposed) {
+          applyAllStylesRef.current(modeler);
+        }
+      }, 0);
+    });
+
+    // Прямое редактирование на холсте меняет только plain-text `text`.
+    // Синхронизируем `bs:markdown`, иначе заметка останется с прежним
+    // Markdown или опустеет; на undo возвращаем прежний Markdown.
+    eventBus.on('commandStack.element.updateLabel.preExecute', 1000, (event) => {
+      const context = event.context;
+      const target = annotationLabelTarget(context?.element);
+      const attrs = target?.businessObject.$attrs;
+      if (!context || !target || !attrs) {
+        return;
+      }
+      if (Object.prototype.hasOwnProperty.call(attrs, 'bs:markdown')) {
+        context.__bsOldMarkdown = attrs['bs:markdown'];
+      }
+    });
+    eventBus.on('commandStack.element.updateLabel.executed', 1000, (event) => {
+      const context = event.context;
+      const target = annotationLabelTarget(context?.element);
+      if (!context || !target || annotationMarkdownSyncRef.current === target.id) {
+        return;
+      }
+      const attrs = (target.businessObject.$attrs ??= {});
+      if (!Object.prototype.hasOwnProperty.call(attrs, 'bs:markdown')) {
+        return;
+      }
+      attrs['bs:markdown'] = target.businessObject.text ?? '';
+    });
+    eventBus.on('commandStack.element.updateLabel.reverted', 1000, (event) => {
+      const context = event.context;
+      const target = annotationLabelTarget(context?.element);
+      const attrs = target?.businessObject.$attrs;
+      if (!context || !target || !attrs) {
+        return;
+      }
+      if (Object.prototype.hasOwnProperty.call(attrs, 'bs:markdown')) {
+        attrs['bs:markdown'] = String(context.__bsOldMarkdown ?? '');
+      }
     });
 
     eventBus.on('commandStack.shape.create.postExecuted', (event) => {
@@ -2808,11 +2978,18 @@ export function DiagramEditor({
 
   const openFinding = (finding: ValidationFinding) => {
     const modeler = modelerRef.current;
-    if (!finding.element_id || !modeler) {
+    if (!modeler) {
       return;
     }
-    const element = modeler.get<ElementRegistryLike>('elementRegistry').get(finding.element_id);
+    const registry = modeler.get<ElementRegistryLike>('elementRegistry');
+    const messageId = elementIdFromMessage(finding.message);
+    const element =
+      (messageId ? registry.get(messageId) : undefined) ??
+      (finding.element_id ? registry.get(finding.element_id) : undefined);
     if (!element) {
+      if (messageId) {
+        notify('info', t('Элемент {0} не найден на схеме', { 0: messageId }));
+      }
       return;
     }
     if (!isDiagramWideFinding(element)) {
@@ -2820,6 +2997,22 @@ export function DiagramEditor({
     }
     setProblemsOpen(true);
     setHighlightedFinding(finding);
+  };
+
+  const openErrorElement = (message: string) => {
+    const modeler = modelerRef.current;
+    const id = elementIdFromMessage(message);
+    if (!modeler || !id) {
+      return;
+    }
+    const element = modeler.get<ElementRegistryLike>('elementRegistry').get(id);
+    if (!element) {
+      notify('info', t('Элемент {0} не найден на схеме', { 0: id }));
+      return;
+    }
+    if (!isDiagramWideFinding(element)) {
+      focusFindingElement(element);
+    }
   };
 
   const checkValidation = useCallback(() => {
@@ -3003,6 +3196,57 @@ export function DiagramEditor({
     });
   }, [getCanvas, pointAtPointer]);
 
+  const appendLoopEntries = (entries: ReplaceEntry[], element: DiagramElement): ReplaceEntry[] => {
+    if (!isTaskShape(element.type) || choreographyKind(element.businessObject)) {
+      return entries;
+    }
+    const setLoop = (loopType: 'parallel' | 'sequential' | 'loop') => {
+      const modeler = modelerRef.current;
+      if (!modeler) {
+        return;
+      }
+      const moddle = modeler.get<ModdleLike>('moddle');
+      const bo = element.businessObject as {
+        loopCharacteristics?: {
+          $type?: string;
+          collection?: string;
+          elementVariable?: string;
+        };
+      };
+      const current = bo.loopCharacteristics;
+      const keep = current?.$type === 'bpmn:MultiInstanceLoopCharacteristics' ? current : undefined;
+      const loop =
+        loopType === 'loop'
+          ? moddle.create('bpmn:StandardLoopCharacteristics', {})
+          : moddle.create('bpmn:MultiInstanceLoopCharacteristics', {
+              isSequential: loopType === 'sequential',
+              collection: keep?.collection || undefined,
+              elementVariable: keep?.elementVariable || undefined,
+            });
+      modeler
+        .get<ModelingLike>('modeling')
+        .updateProperties(element, { loopCharacteristics: loop });
+    };
+    return [
+      ...entries,
+      {
+        label: t('Параллельный мульти-экземпляр'),
+        className: 'bpmn-icon-parallel-mi-marker',
+        action: () => setLoop('parallel'),
+      },
+      {
+        label: t('Последовательный мульти-экземпляр'),
+        className: 'bpmn-icon-sequential-mi-marker',
+        action: () => setLoop('sequential'),
+      },
+      {
+        label: t('Цикл'),
+        className: 'bpmn-icon-loop-marker',
+        action: () => setLoop('loop'),
+      },
+    ];
+  };
+
   const executeAction = useCallback(
     (action: ShortcutAction) => {
       const modeler = modelerRef.current;
@@ -3081,7 +3325,10 @@ export function DiagramEditor({
             return;
           }
           try {
-            const entries = replaceEntryList(provider.getPopupMenuEntries(element), element);
+            const entries = appendLoopEntries(
+              replaceEntryList(provider.getPopupMenuEntries(element), element),
+              element,
+            );
             if (entries.length > 0) {
               const point = pointerRef.current ?? { x: 240, y: 160 };
               setMenu(null);
@@ -3229,6 +3476,10 @@ export function DiagramEditor({
             bo.text = typeof value === 'string' ? value : undefined;
             return;
           }
+          if (name === 'bs:markdown') {
+            attrs[name] = typeof value === 'string' ? value : '';
+            return;
+          }
           if (value === undefined || value === '') {
             delete attrs[name];
           } else {
@@ -3236,14 +3487,19 @@ export function DiagramEditor({
           }
         },
       };
-      modeler.get<CommandStackLike>('commandStack').execute('element.updateModdleProperties', {
-        element,
-        moddleElement: target,
-        properties: {
-          text: markdown ? markdownToPlainText(markdown) : '',
-          'bs:markdown': markdown || undefined,
-        },
-      });
+      annotationMarkdownSyncRef.current = element.id;
+      try {
+        modeler.get<CommandStackLike>('commandStack').execute('element.updateModdleProperties', {
+          element,
+          moddleElement: target,
+          properties: {
+            text: markdown ? markdownToPlainText(markdown) : '',
+            'bs:markdown': markdown || '',
+          },
+        });
+      } finally {
+        annotationMarkdownSyncRef.current = null;
+      }
     }
     if (choreographyKind(bo)) {
       const attrsPatch: Record<string, string | undefined> = {};
@@ -3313,6 +3569,22 @@ export function DiagramEditor({
         ? moddle.create('bpmn:Expression', { body: patch.condition })
         : undefined;
     }
+    if (patch.loopType !== undefined) {
+      const current = bo.loopCharacteristics;
+      const keepCollection =
+        current?.$type === 'bpmn:MultiInstanceLoopCharacteristics' ? current : undefined;
+      if (patch.loopType === 'none') {
+        props['loopCharacteristics'] = undefined;
+      } else if (patch.loopType === 'loop') {
+        props['loopCharacteristics'] = moddle.create('bpmn:StandardLoopCharacteristics', {});
+      } else {
+        props['loopCharacteristics'] = moddle.create('bpmn:MultiInstanceLoopCharacteristics', {
+          isSequential: patch.loopType === 'sequential',
+          collection: keepCollection?.collection || undefined,
+          elementVariable: keepCollection?.elementVariable || undefined,
+        });
+      }
+    }
     if (
       patch.isMultiInstance !== undefined ||
       patch.isSequential !== undefined ||
@@ -3320,13 +3592,15 @@ export function DiagramEditor({
       patch.elementVariable !== undefined
     ) {
       const current = bo.loopCharacteristics;
+      const currentMi =
+        current?.$type === 'bpmn:MultiInstanceLoopCharacteristics' ? current : undefined;
       if (patch.isMultiInstance === false) {
         props['loopCharacteristics'] = undefined;
       } else if (current || patch.isMultiInstance) {
         props['loopCharacteristics'] = moddle.create('bpmn:MultiInstanceLoopCharacteristics', {
-          isSequential: patch.isSequential ?? current?.isSequential ?? false,
-          collection: (patch.collection ?? current?.collection) || undefined,
-          elementVariable: (patch.elementVariable ?? current?.elementVariable) || undefined,
+          isSequential: patch.isSequential ?? currentMi?.isSequential ?? false,
+          collection: (patch.collection ?? currentMi?.collection) || undefined,
+          elementVariable: (patch.elementVariable ?? currentMi?.elementVariable) || undefined,
         });
       }
     }
@@ -3495,6 +3769,7 @@ export function DiagramEditor({
       if (choreographyKind(target.businessObject)) {
         replaceEntries = [];
       }
+      replaceEntries = appendLoopEntries(replaceEntries, target);
 
       items = [
         {
@@ -4145,6 +4420,7 @@ export function DiagramEditor({
             data-testid="diagram-editor"
             data-ready={ready}
             data-canvas={canvasTheme}
+            data-palette-theme={themeId}
             data-revision={revision}
             data-viewbox={`${viewbox.x} ${viewbox.y} ${viewbox.width} ${viewbox.height} ${viewbox.scale}`}
             onContextMenu={openContextMenu}
@@ -4239,9 +4515,13 @@ export function DiagramEditor({
                 speed={simulationSpeed}
                 busy={simulationBusy}
                 error={simulationError}
+                onOpenError={openErrorElement}
                 variablesText={simulationVariablesText}
                 variablesError={simulationVariables.error}
                 onVariablesChange={setSimulationVariablesText}
+                eventsText={simulationEventsText}
+                eventsError={simulationEvents.error}
+                onEventsChange={setSimulationEventsText}
                 heatmap={simulationHeatmap}
                 onHeatmapChange={setSimulationHeatmap}
                 manual={simulationManual}
@@ -4267,6 +4547,7 @@ export function DiagramEditor({
                 autoLayout={autoLayout}
                 variables={simulationVariables.variables}
                 choices={simulationChoices}
+                events={simulationEvents.events}
                 branchIndex={simulationBranchIndex}
               />
             ) : null}
@@ -4418,7 +4699,7 @@ export function DiagramEditor({
         progress={exportProgress}
         error={exportError}
         job={exportJob}
-        onClose={() => setExportOpen(false)}
+        onClose={closeExport}
         onExport={(kind, options) => void runExport(kind, options)}
         onDownloadJob={(item) => void downloadHistoryJob(item)}
       />

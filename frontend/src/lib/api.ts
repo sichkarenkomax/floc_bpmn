@@ -26,6 +26,7 @@ export interface DiagramSummary {
   owner_id: string | null;
   /** 4.16: имя владельца (снимок сохраняется при удалении учётной записи). */
   owner_name?: string | null;
+  owner_avatar?: string | null;
   owner_deleted?: boolean;
   etag: string | null;
   current_version_id: string | null;
@@ -587,6 +588,14 @@ export interface SimulationDecision {
 /** id шлюза → выбранный поток или несколько потоков. */
 export type SimulationChoices = Record<string, string | string[]>;
 
+export interface SimulationEventOutcome {
+  occurred: boolean;
+  wait_ms: number | null;
+}
+
+/** id события → наступило ли оно и сколько ждать, мс. */
+export type SimulationEvents = Record<string, SimulationEventOutcome>;
+
 export interface SimulationCycle {
   node_ids: string[];
   labels: string[];
@@ -614,6 +623,7 @@ export function simulateDiagram(
   signal?: AbortSignal,
   manualBranches = false,
   manualCycles = 1,
+  events: SimulationEvents = {},
 ): Promise<SimulationReport> {
   return request<SimulationReport>(`/diagrams/${id}/simulate`, {
     method: 'POST',
@@ -621,6 +631,7 @@ export function simulateDiagram(
     body: JSON.stringify({
       variables,
       choices,
+      events,
       manual_branches: manualBranches,
       manual_cycles: manualCycles,
     }),
@@ -676,6 +687,7 @@ export function saveSimulationRun(
   choices: SimulationChoices = {},
   manualBranches = false,
   manualCycles = 1,
+  events: SimulationEvents = {},
 ): Promise<SimulationRun> {
   return request<SimulationRun>(`/diagrams/${id}/simulation-runs`, {
     method: 'POST',
@@ -683,6 +695,7 @@ export function saveSimulationRun(
     body: JSON.stringify({
       variables,
       choices,
+      events,
       manual_branches: manualBranches,
       manual_cycles: manualCycles,
     }),

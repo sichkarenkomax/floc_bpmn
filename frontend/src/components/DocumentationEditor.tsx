@@ -17,7 +17,8 @@ export function DocumentationEditor({
   onChange: (next: string) => void;
 }) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const [preview, setPreview] = useState(false);
+  // По умолчанию документация открывается в режиме просмотра.
+  const [preview, setPreview] = useState(true);
   const [expanded, setExpanded] = useState(false);
   const previewText = useDeferredValue(value);
   // Выделение, которое нужно восстановить после обновления value из родителя.

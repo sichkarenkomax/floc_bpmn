@@ -70,6 +70,7 @@ async def diagram_presence(websocket: WebSocket, diagram_id: str) -> None:
         diagram_id,
         user_id=principal.id,
         name=principal.display_name,
+        avatar=principal.avatar,
         send=websocket.send_json,
     )
     try:

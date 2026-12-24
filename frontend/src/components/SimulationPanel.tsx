@@ -13,6 +13,7 @@ import {
   updateSimulationTestCase,
   type SimulationBranch,
   type SimulationChoices,
+  type SimulationEvents,
   type SimulationReport,
   type SimulationRun,
   type SimulationStep,
@@ -21,6 +22,7 @@ import {
   type SimulationVariable,
 } from '../lib/api';
 import { formatSimulationVariable, parseSimulationVariables } from '../lib/simulation-variables';
+import { elementIdFromMessage } from '../lib/element-message';
 import { t } from '../lib/i18n';
 
 const SPEEDS = [0.5, 1, 1.5, 2] as const;
@@ -33,9 +35,13 @@ export function SimulationPanel({
   speed,
   busy,
   error,
+  onOpenError,
   variablesText,
   variablesError,
   onVariablesChange,
+  eventsText,
+  eventsError,
+  onEventsChange,
   heatmap,
   onHeatmapChange,
   manual,
@@ -52,6 +58,7 @@ export function SimulationPanel({
   autoLayout,
   variables,
   choices,
+  events,
   branchIndex,
 }: {
   report: SimulationReport | null;
@@ -60,9 +67,14 @@ export function SimulationPanel({
   speed: number;
   busy: boolean;
   error: string | null;
+  onOpenError?: (message: string) => void;
   variablesText: string;
   variablesError: string | null;
   onVariablesChange: (text: string) => void;
+  eventsText: string;
+  eventsError: string | null;
+  onEventsChange: (text: string) => void;
+  events: SimulationEvents;
   heatmap: boolean;
   onHeatmapChange: (value: boolean) => void;
   manual: boolean;
@@ -116,7 +128,7 @@ export function SimulationPanel({
         <button
           type="button"
           className="ghost-button ghost-button--small ghost-button--primary"
-          disabled={busy || Boolean(variablesError)}
+          disabled={busy || Boolean(variablesError) || Boolean(eventsError)}
           onClick={onRun}
         >
           {report ? t('Перезапустить') : t('Запустить')}
@@ -226,11 +238,42 @@ export function SimulationPanel({
         )}
       </details>
 
+      <details className="simulation-panel__variables">
+        <summary>{t('События')}</summary>
+        <textarea
+          value={eventsText}
+          rows={3}
+          spellCheck={false}
+          aria-label={t('События симуляции')}
+          placeholder={'Wait = да\nTimeout = нет\nTask = 500'}
+          onChange={(event) => onEventsChange(event.currentTarget.value)}
+        />
+        {eventsError ? (
+          <p className="simulation-panel__error" role="alert">
+            {eventsError}
+          </p>
+        ) : (
+          <p className="simulation-panel__hint">
+            {t('По строке на событие:')} <code>{t('id = да | нет | мс')}</code>
+            {t('. «Нет» останавливает токен на событии, число задаёт ожидание в миллисекундах.')}
+          </p>
+        )}
+      </details>
+
       {busy ? <p className="simulation-panel__hint">{t('Считаем прогон…')}</p> : null}
       {error ? (
-        <p className="simulation-panel__error" role="alert">
-          {error}
-        </p>
+        <div className="simulation-panel__error" role="alert">
+          <p>{error}</p>
+          {elementIdFromMessage(error) && onOpenError ? (
+            <button
+              type="button"
+              className="ghost-button ghost-button--small"
+              onClick={() => onOpenError(error)}
+            >
+              {t('Перейти к элементу')}
+            </button>
+          ) : null}
+        </div>
       ) : null}
 
       {report?.decision ? (
@@ -455,6 +498,7 @@ export function SimulationPanel({
         report={report}
         variables={variables}
         choices={choices}
+        events={events}
         manual={manual}
         manualCycles={manualCycles}
       />
@@ -547,6 +591,7 @@ function SimulationLibrary({
   report,
   variables,
   choices,
+  events,
   manual,
   manualCycles,
 }: {
@@ -554,6 +599,7 @@ function SimulationLibrary({
   report: SimulationReport | null;
   variables: Record<string, SimulationVariable>;
   choices: SimulationChoices;
+  events: SimulationEvents;
   manual: boolean;
   manualCycles: number;
 }) {
@@ -606,7 +652,7 @@ function SimulationLibrary({
       if (!report) {
         return;
       }
-      await saveSimulationRun(diagramId, variables, choices, manual, manualCycles);
+      await saveSimulationRun(diagramId, variables, choices, manual, manualCycles, events);
       await refresh();
     });
 

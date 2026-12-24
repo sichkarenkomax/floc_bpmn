@@ -22,13 +22,16 @@ from app.bpmn.model import (
     Flow,
     FlowType,
     Lane,
+    LoopType,
     MessageDefinition,
     Node,
     NodeType,
     Participant,
     Process,
 )
-from app.bpmn.namespaces import BPMN, BPMNDI, DC, DI, NSMAP, q
+from app.bpmn.namespaces import BPMN, BPMNDI, CAMUNDA, DC, DI, NSMAP, q
+
+etree.register_namespace("camunda", CAMUNDA)
 
 _FLOW_ELEMENT_TYPES = {
     NodeType.START_EVENT,
@@ -41,11 +44,17 @@ _FLOW_ELEMENT_TYPES = {
     NodeType.SERVICE_TASK,
     NodeType.SCRIPT_TASK,
     NodeType.MANUAL_TASK,
+    NodeType.SEND_TASK,
+    NodeType.RECEIVE_TASK,
+    NodeType.BUSINESS_RULE_TASK,
+    NodeType.CALL_ACTIVITY,
     NodeType.EXCLUSIVE_GATEWAY,
     NodeType.PARALLEL_GATEWAY,
     NodeType.INCLUSIVE_GATEWAY,
     NodeType.EVENT_BASED_GATEWAY,
     NodeType.SUB_PROCESS,
+    NodeType.TRANSACTION,
+    NodeType.AD_HOC_SUB_PROCESS,
 }
 
 
@@ -246,17 +255,50 @@ def _emit_node(parent: etree._Element, node: Node) -> None:
         _sub(definition, node.timer.kind.value).text = node.timer.expression
     if node.error_ref is not None:
         _sub(element, "errorEventDefinition", errorRef=node.error_ref)
+    if node.terminate:
+        _sub(element, "terminateEventDefinition")
+    if node.link_name is not None:
+        _sub(element, "linkEventDefinition", name=node.link_name)
+    _emit_loop(element, node)
     if node.initiating_participant_ref:
         element.set("initiatingParticipantRef", node.initiating_participant_ref)
     for ref in node.participant_refs:
         _sub(element, "participantRef").text = ref
     for ref in node.message_flow_refs:
         _sub(element, "messageFlowRef").text = ref
-    if node.type in {NodeType.SUB_PROCESS, NodeType.SUB_CHOREOGRAPHY}:
+    if node.type in {
+        NodeType.SUB_PROCESS,
+        NodeType.TRANSACTION,
+        NodeType.AD_HOC_SUB_PROCESS,
+        NodeType.SUB_CHOREOGRAPHY,
+    }:
         for child in node.nodes:
             _emit_node(element, child)
         for flow in node.flows:
             _emit_flow(element, flow)
+
+
+def _emit_loop(element: etree._Element, node: Node) -> None:
+    if node.loop_type is None:
+        return
+    if node.loop_type is LoopType.STANDARD:
+        attrs: dict[str, str] = {}
+        if node.loop_maximum is not None:
+            attrs["loopMaximum"] = str(node.loop_maximum)
+        if node.test_before is not None:
+            attrs["testBefore"] = _bool(node.test_before)
+        loop = _sub(element, "standardLoopCharacteristics", **attrs)
+        if node.loop_condition:
+            _sub(loop, "loopCondition").text = node.loop_condition
+        return
+    attrs = {"isSequential": _bool(node.loop_type is LoopType.SEQUENTIAL)}
+    loop = _sub(element, "multiInstanceLoopCharacteristics", **attrs)
+    if node.loop_cardinality is not None:
+        _sub(loop, "loopCardinality").text = str(node.loop_cardinality)
+    if node.collection:
+        loop.set(q(CAMUNDA, "collection"), node.collection)
+    if node.element_variable:
+        loop.set(q(CAMUNDA, "elementVariable"), node.element_variable)
 
 
 def _emit_error(parent: etree._Element, error: ErrorDefinition) -> None:

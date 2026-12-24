@@ -39,6 +39,8 @@ class Principal:
     username: str | None = None
     #: Пароль ещё не задан: разрешены только /auth/me, set-password и logout.
     must_set_password: bool = False
+    #: Аватар для присутствия на схеме.
+    avatar: str | None = None
 
 
 def role_allows(actual: Role | None, minimum: Role) -> bool:

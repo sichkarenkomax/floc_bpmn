@@ -35,12 +35,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import NoReturn
 
-from app.bpmn.model import BpmnDocument, Flow, Node, NodeType
+from app.bpmn.model import BpmnDocument, Flow, LoopType, Node, NodeType
 from app.schemas.simulation import (
     SimulationBranch,
     SimulationCycle,
     SimulationDecision,
     SimulationDecisionReason,
+    SimulationEventOutcome,
     SimulationReport,
     SimulationStep,
     SimulationStepAction,
@@ -105,10 +106,12 @@ class _Runner:
         max_steps: int,
         manual_branches: bool = False,
         manual_cycles: int = 1,
+        events: Mapping[str, SimulationEventOutcome] | None = None,
     ) -> None:
         self._document = document
         self._variables = dict(variables)
         self._choices = dict(choices)
+        self._events = dict(events or {})
         self._max_steps = max_steps
         self._manual_branches = manual_branches
         self._manual_cycles = manual_cycles
@@ -195,10 +198,36 @@ class _Runner:
 
     # --- шаг токена -------------------------------------------------------
 
+    def _event_outcome(self, node: Node) -> SimulationEventOutcome | None:
+        return self._events.get(node.id)
+
+    def _blocked_event(self, token: _Token, node: Node) -> bool:
+        """Событие с исходом «не наступило» останавливает токен на нём."""
+        if node.type not in {
+            NodeType.START_EVENT,
+            NodeType.INTERMEDIATE_CATCH_EVENT,
+            NodeType.INTERMEDIATE_THROW_EVENT,
+            NodeType.BOUNDARY_EVENT,
+        }:
+            return False
+        outcome = self._event_outcome(node)
+        if outcome is None or outcome.occurred:
+            return False
+        self._log(token, node, "waiting", message="событие не наступило")
+        self._counts[node.id] += 1
+        return True
+
+    def _event_wait_ms(self, node: Node) -> int | None:
+        outcome = self._event_outcome(node)
+        return outcome.wait_ms if outcome is not None and outcome.occurred else None
+
     def _advance(self, token: _Token) -> None:
         node = self._nodes.get(token.node_id)
         if node is None:
             raise SimulationError(f"поток ведёт в неизвестный элемент {token.node_id!r}")
+
+        if self._blocked_event(token, node):
+            return
 
         changed: tuple[str, ...] = ()
         if node.type is NodeType.SCRIPT_TASK and node.script:
@@ -231,9 +260,31 @@ class _Runner:
             return
         non_interrupting = self._fired_non_interrupting(node, boundaries, fired)
 
+        if node.type is NodeType.END_EVENT and node.terminate:
+            self._log(
+                token,
+                node,
+                "completed",
+                message="процесс остановлен (terminate)",
+                changed=changed,
+            )
+            self._counts[node.id] += 1
+            if token.scope is None:
+                self._completed += 1
+                self._queue.clear()
+                self._waiting.clear()
+                self._arrivals.clear()
+            else:
+                self._queue = deque(item for item in self._queue if item.scope != token.scope)
+                self._waiting.clear()
+                self._arrivals.clear()
+                self._exit_subprocess(token, node)
+            return
+
         incoming = self._incoming.get(node.id, [])
         is_parallel_join = node.type is NodeType.PARALLEL_GATEWAY and len(incoming) > 1
         is_inclusive_join = node.type is NodeType.INCLUSIVE_GATEWAY and len(incoming) > 1
+        iterations = 1
         if is_parallel_join:
             arrived = self._arrivals[node.id]
             flow_id = token.from_flow or ""
@@ -249,10 +300,10 @@ class _Runner:
                     changed=changed,
                 )
                 return
+            self._log(token, node, "completed", message="ветки синхронизированы", changed=changed)
             self._merge_waiting_tokens(node, token)
             self._arrivals[node.id] = set()
             self._waiting.pop(node.id, None)
-            self._log(token, node, "completed", message="ветки синхронизированы", changed=changed)
         elif is_inclusive_join:
             # Инклюзивное слияние ждёт не все входы, а только те ветки, которые
             # реально запущены и ещё могут дойти: невыбранные условия и ветки,
@@ -268,13 +319,22 @@ class _Runner:
                     changed=changed,
                 )
                 return
-            self._merge_waiting_tokens(node, token)
-            self._waiting.pop(node.id, None)
             self._log(
                 token,
                 node,
                 "completed",
                 message="активные ветки сошлись",
+                changed=changed,
+            )
+            self._merge_waiting_tokens(node, token)
+            self._waiting.pop(node.id, None)
+        elif self._event_wait_ms(node) is not None:
+            self._log(
+                token,
+                node,
+                "waiting",
+                message="ожидание события",
+                wait_ms=self._event_wait_ms(node),
                 changed=changed,
             )
         elif node.timer is not None:
@@ -287,9 +347,8 @@ class _Runner:
                 changed=changed,
             )
         else:
-            self._log(token, node, "completed", changed=changed)
-
-        self._counts[node.id] += 1
+            iterations = self._log_loop_iterations(token, node, changed)
+        self._counts[node.id] += iterations
         outgoing = self._outgoing.get(node.id, [])
         # Промежуточное событие-выброс без исходящего потока пользователи часто
         # ставят последним элементом ветки. Считаем его завершением процесса,
@@ -319,6 +378,51 @@ class _Runner:
                 self._next_token += 1
                 self._started += 1
             self._queue.append(_Token(flow.target_ref, number, flow.id, token.scope))
+
+    def _loop_iterations(self, node: Node) -> int:
+        """Сколько раз исполнить активность с циклом/мультиэкземпляром."""
+        if node.loop_type is None:
+            return 1
+        if node.loop_type in {LoopType.PARALLEL, LoopType.SEQUENTIAL}:
+            count = node.loop_cardinality
+            if count is None and node.collection:
+                value = self._variables.get(node.collection)
+                if isinstance(value, (int, float)) and value >= 1:
+                    count = min(1000, int(value))
+                elif isinstance(value, str):
+                    count = len([part for part in value.split(",") if part.strip()]) or None
+            return max(1, count or 1)
+        if not node.loop_condition:
+            return max(1, node.loop_maximum or 1)
+        return max(1, node.loop_maximum or 20)
+
+    def _log_loop_iterations(self, token: _Token, node: Node, changed: tuple[str, ...]) -> int:
+        """Пишет шаги активности с учётом цикла; возвращает число исполнений."""
+        if node.loop_type is None:
+            self._log(token, node, "completed", changed=changed)
+            return 1
+        limit = self._loop_iterations(node)
+        executed = 0
+        for index in range(limit):
+            if index > 0 and node.type is NodeType.SCRIPT_TASK and node.script:
+                try:
+                    changed = self._run_script(node)
+                except SimulationError as exc:
+                    if self._handle_script_error(token, node, exc):
+                        return index or 1
+                    raise
+            message = f"выполнение {index + 1} из {limit}" if limit > 1 else None
+            self._log(token, node, "completed", message=message, changed=changed)
+            executed += 1
+            if node.loop_type is LoopType.STANDARD and node.loop_condition:
+                try:
+                    if not evaluate_condition(node.loop_condition, self._variables):
+                        break
+                except ExpressionError as exc:
+                    raise SimulationError(f"условие цикла у {_labelled(node)}: {exc}") from exc
+                except MissingVariableError:
+                    break
+        return executed
 
     # --- подпроцессы ------------------------------------------------------
 
@@ -434,7 +538,12 @@ class _Runner:
         прогон останавливается и ждёт выбора: какое событие сработало или
         «не сработало», если событий несколько.
         """
-        boundaries = [item for item in self._boundary.get(node.id, []) if item.error_ref is None]
+        boundaries = [
+            item
+            for item in self._boundary.get(node.id, [])
+            if item.error_ref is None
+            and not ((outcome := self._event_outcome(item)) is not None and not outcome.occurred)
+        ]
         if not boundaries:
             return boundaries, None
 
@@ -529,12 +638,14 @@ class _Runner:
             token_number = self._next_token
             self._next_token += 1
             self._started += 1
+        event_wait = self._event_wait_ms(boundary)
         if message is None:
-            message = (
-                f"ожидание таймера: {boundary.timer.expression}"
-                if boundary.timer is not None
-                else "сработало граничное событие"
-            )
+            if event_wait is not None:
+                message = "ожидание события"
+            elif boundary.timer is not None:
+                message = f"ожидание таймера: {boundary.timer.expression}"
+            else:
+                message = "сработало граничное событие"
         self._append_step(
             token,
             SimulationStep(
@@ -545,7 +656,7 @@ class _Runner:
                 node_type=boundary.type,
                 action=action,
                 message=message,
-                wait_ms=timer_wait_ms(boundary.timer),
+                wait_ms=event_wait if event_wait is not None else timer_wait_ms(boundary.timer),
                 variables=dict(self._variables),
             ),
         )
@@ -841,6 +952,7 @@ def simulate(
     max_steps: int = 500,
     manual_branches: bool = False,
     manual_cycles: int = 1,
+    events: Mapping[str, SimulationEventOutcome] | None = None,
 ) -> SimulationReport:
     """Выполняет схему и возвращает журнал шагов, счётчики и признак завершения.
 
@@ -856,6 +968,7 @@ def simulate(
         max_steps,
         manual_branches=manual_branches,
         manual_cycles=manual_cycles,
+        events=events,
     ).run()
 
 

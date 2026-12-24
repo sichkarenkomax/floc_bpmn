@@ -8,6 +8,7 @@ import {
   type ValidationRuleInfo,
 } from '../lib/api';
 import { t } from '../lib/i18n';
+import { elementIdFromMessage } from '../lib/element-message';
 
 const SEVERITIES = ['error', 'warning', 'info'] as const;
 type Severity = (typeof SEVERITIES)[number];
@@ -247,9 +248,9 @@ export function ProblemsPanel({
                 {collapsed[severity] ? null : (
                   <ul className="problems-panel__list">
                     {items.map((finding, index) => {
-                      const element = finding.element_id
-                        ? finding.element_name || finding.element_id
-                        : null;
+                      const messageElementId = elementIdFromMessage(finding.message);
+                      const linkedId = finding.element_id ?? messageElementId;
+                      const element = linkedId ? finding.element_name || linkedId : null;
                       const ruleInfo = rules[finding.rule_id];
                       const current = isHighlighted(finding);
                       return (
@@ -258,7 +259,7 @@ export function ProblemsPanel({
                             ref={current ? highlightedRef : undefined}
                             type="button"
                             className={current ? 'problem problem--highlighted' : 'problem'}
-                            disabled={!finding.element_id}
+                            disabled={!linkedId}
                             title={
                               element
                                 ? t('Перейти к {0}', { 0: element })

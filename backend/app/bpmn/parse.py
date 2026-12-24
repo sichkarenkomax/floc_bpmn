@@ -21,6 +21,7 @@ from app.bpmn.model import (
     Flow,
     FlowType,
     Lane,
+    LoopType,
     MessageDefinition,
     Node,
     NodeType,
@@ -326,7 +327,16 @@ def _parse_node(element: etree._Element, node_type: NodeType, di: _DiIndex) -> N
         bounds=di.bounds.get(node_id),
         attached_to=element.get("attachedToRef"),
         cancel_activity=_optional_bool(element.get("cancelActivity")),
-        is_expanded=(di.expanded.get(node_id) if node_type is NodeType.SUB_PROCESS else None),
+        is_expanded=(
+            di.expanded.get(node_id)
+            if node_type
+            in {
+                NodeType.SUB_PROCESS,
+                NodeType.TRANSACTION,
+                NodeType.AD_HOC_SUB_PROCESS,
+            }
+            else None
+        ),
         implementation=element.get("implementation"),
         script_format=element.get("scriptFormat"),
         script=script.text if script is not None and script.text else None,
@@ -344,8 +354,23 @@ def _parse_node(element: etree._Element, node_type: NodeType, di: _DiIndex) -> N
         ],
         timer=_parse_timer(element),
         error_ref=_parse_error_ref(element),
+        terminate=(
+            node_type is NodeType.END_EVENT
+            and element.find(q(BPMN, "terminateEventDefinition")) is not None
+        ),
+        link_name=(
+            _parse_link_name(element)
+            if node_type in {NodeType.INTERMEDIATE_CATCH_EVENT, NodeType.INTERMEDIATE_THROW_EVENT}
+            else None
+        ),
+        **_parse_loop(element),
     )
-    if node_type in {NodeType.SUB_PROCESS, NodeType.SUB_CHOREOGRAPHY}:
+    if node_type in {
+        NodeType.SUB_PROCESS,
+        NodeType.TRANSACTION,
+        NodeType.AD_HOC_SUB_PROCESS,
+        NodeType.SUB_CHOREOGRAPHY,
+    }:
         node.nodes, node.flows = _parse_inner(element, di)
     return node
 
@@ -369,6 +394,64 @@ def _parse_error_ref(element: etree._Element) -> str | None:
     if definition is None:
         return None
     return definition.get("errorRef")
+
+
+def _parse_link_name(element: etree._Element) -> str | None:
+    """Имя linkEventDefinition: по нему событие-источник связывается с приёмником."""
+    definition = element.find(q(BPMN, "linkEventDefinition"))
+    if definition is None:
+        return None
+    name = definition.get("name")
+    return name.strip() if name and name.strip() else None
+
+
+def _parse_loop(element: etree._Element) -> dict[str, object]:
+    """Цикл/мультиэкземпляр активности в поля Node."""
+    multi = element.find(q(BPMN, "multiInstanceLoopCharacteristics"))
+    if multi is not None:
+        cardinality_el = multi.find(q(BPMN, "loopCardinality"))
+        cardinality = _optional_positive_int(
+            cardinality_el.text if cardinality_el is not None else None
+        )
+        return {
+            "loop_type": (
+                LoopType.SEQUENTIAL if multi.get("isSequential") == "true" else LoopType.PARALLEL
+            ),
+            "loop_cardinality": cardinality,
+            "collection": _local_attr(multi, "collection"),
+            "element_variable": _local_attr(multi, "elementVariable"),
+        }
+    standard = element.find(q(BPMN, "standardLoopCharacteristics"))
+    if standard is not None:
+        condition = standard.find(q(BPMN, "loopCondition"))
+        return {
+            "loop_type": LoopType.STANDARD,
+            "loop_maximum": _optional_positive_int(standard.get("loopMaximum")),
+            "loop_condition": (
+                condition.text.strip() if condition is not None and condition.text else None
+            ),
+            "test_before": _optional_bool(standard.get("testBefore")),
+        }
+    return {}
+
+
+def _local_attr(element: etree._Element, name: str) -> str | None:
+    """Атрибут по локальному имени без привязки к префиксу (camunda:collection)."""
+    for key, value in element.attrib.items():
+        local = etree.QName(key).localname
+        if local == name and value.strip():
+            return str(value).strip()
+    return None
+
+
+def _optional_positive_int(value: str | None) -> int | None:
+    if not value:
+        return None
+    try:
+        number = int(value.strip())
+    except ValueError:
+        return None
+    return number if 1 <= number <= 1000 else None
 
 
 def _parse_flow(element: etree._Element, flow_type: FlowType, di: _DiIndex) -> Flow:

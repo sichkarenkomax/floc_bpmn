@@ -339,6 +339,7 @@ export function applyExternalLabelLayout(
   element: ExternalLabelElement,
   align: string,
   direction = '',
+  valign = '',
 ): void {
   if (!gfx || element.type !== 'label') {
     return;
@@ -367,13 +368,13 @@ export function applyExternalLabelLayout(
   // Фрейм расширяем только в DOM: ширину самого элемента не меняем, иначе
   // bpmn-js при следующей отрисовке переразобьёт строки под новую ширину.
   if (textBox) {
-    expandLabelFrame(gfx, element, textBox, padding);
+    expandLabelFrame(gfx, element, textBox, padding, align);
   }
 
   if (host.waypoints) {
     // Подпись связи живёт в собственном фрейме на линии потока: не двигаем её
     // к фигуре, но центрируем строки внутри фрейма.
-    layoutLabelText(gfx, element, label, align, textBox);
+    layoutLabelText(gfx, element, label, align, textBox, valign);
     return;
   }
 
@@ -410,7 +411,7 @@ export function applyExternalLabelLayout(
     }
   }
 
-  layoutLabelText(gfx, element, label, align, textBox);
+  layoutLabelText(gfx, element, label, align, textBox, valign);
 }
 
 /** Раскладывает строки подписи внутри её фрейма. */
@@ -420,6 +421,7 @@ function layoutLabelText(
   label: SVGTextElement,
   align: string,
   textBox?: { x: number; y: number; width: number; height: number } | null,
+  valign = '',
 ): void {
   const frameWidth = element.width;
   if (typeof frameWidth !== 'number' || frameWidth <= 0) {
@@ -438,10 +440,18 @@ function layoutLabelText(
   const anchor =
     effectiveAlign === 'left' ? 'start' : effectiveAlign === 'right' ? 'end' : 'middle';
   label.setAttribute('text-anchor', anchor);
-  const verticalShift =
+  let verticalShift =
     textBox && typeof element.height === 'number'
       ? element.height / 2 - (textBox.y + textBox.height / 2)
       : 0;
+  if (textBox && typeof element.height === 'number' && (valign === 'top' || valign === 'bottom')) {
+    const padding = Math.min(EXTERNAL_LABEL_PADDING, element.height / 4);
+    const targetTop =
+      valign === 'top'
+        ? padding
+        : element.height - padding - Math.min(textBox.height, element.height);
+    verticalShift = targetTop - textBox.y;
+  }
   for (const line of label.querySelectorAll<SVGTextElement>('tspan')) {
     line.setAttribute('x', String(target));
     if (Math.abs(verticalShift) > 0.1) {
@@ -465,6 +475,7 @@ function expandLabelFrame(
   element: ExternalLabelElement,
   textBox: { x: number; y: number; width: number; height: number },
   padding: number,
+  align: string,
 ): void {
   if (
     textBox.width <= 0 ||
@@ -476,7 +487,19 @@ function expandLabelFrame(
   }
   const width = Math.max(element.width, Math.ceil(textBox.width + padding * 2));
   const height = Math.max(element.height, Math.ceil(textBox.height + 4));
-  const offsetX = (width - element.width) / 2;
+  const extraX = width - element.width;
+  // При выравнивании влево/вправо текст прижат к своему краю: расширяем
+  // фрейм в ту же сторону, иначе левый/правый край длинной подписи остаётся
+  // за рамкой выделения и обрезается.
+  // Слева и справа строку прижимает к своему краю: расширяем фрейм только в
+  // сторону свободного места, чтобы текст остался с отступом от обеих границ.
+  let leftExtra = extraX / 2;
+  if (align === 'left') {
+    leftExtra = 0;
+  } else if (align === 'right') {
+    leftExtra = extraX;
+  }
+  const offsetX = leftExtra;
   const offsetY = (height - element.height) / 2;
 
   // Расширяем hit-область вокруг центра, не меняя transform элемента: так
@@ -487,6 +510,15 @@ function expandLabelFrame(
     hit.setAttribute('y', String(-offsetY));
     hit.setAttribute('width', String(width));
     hit.setAttribute('height', String(height));
+  }
+  // Рамка выделения тоже должна вмещать текст с боковыми отступами, иначе
+  // при выравнивании влево/вправо текст визуально вылезает за её границу.
+  const outline = gfx.querySelector<SVGRectElement>('.djs-outline');
+  if (outline) {
+    outline.setAttribute('x', String(-offsetX));
+    outline.setAttribute('y', String(-offsetY));
+    outline.setAttribute('width', String(width));
+    outline.setAttribute('height', String(height));
   }
 }
 

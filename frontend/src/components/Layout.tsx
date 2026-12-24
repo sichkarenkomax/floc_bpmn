@@ -146,7 +146,9 @@ function AccountBadge({ user }: { user: AuthUser }) {
         }}
       >
         <UserAvatar user={user} size={34} />
-        <span className="app-rail__account-name">{user.display_name}</span>
+        <span className="app-rail__account-name" title={user.display_name}>
+          {user.display_name}
+        </span>
       </button>
       {open ? (
         <div className="account-menu" role="menu" onClick={(event) => event.stopPropagation()}>
@@ -434,7 +436,7 @@ export function Layout() {
         <div className="app-rail__footer">
           <AccountBadge user={storedUser} />
           <Link className="app-rail__version" to="/about" title={t('О программе')}>
-            v0.6.2
+            v0.6.3
           </Link>
         </div>
       </aside>

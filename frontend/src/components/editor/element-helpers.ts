@@ -46,6 +46,14 @@ export function toInspector(
   const initiating = messages.find((message) => message.kind === 'initiating');
   const response = messages.find((message) => message.kind === 'response');
   const loop = bo.loopCharacteristics;
+  const loopType: InspectorElement['loopType'] =
+    loop?.$type === 'bpmn:MultiInstanceLoopCharacteristics'
+      ? loop.isSequential
+        ? 'sequential'
+        : 'parallel'
+      : loop?.$type === 'bpmn:StandardLoopCharacteristics'
+        ? 'loop'
+        : 'none';
   const isDefaultFlow =
     bo.$type === 'bpmn:SequenceFlow' && element.source?.businessObject.default?.id === bo.id;
 
@@ -74,8 +82,11 @@ export function toInspector(
     condition: bo.conditionExpression?.body ?? '',
     isDefaultFlow,
     isForCompensation: bo.isForCompensation ?? false,
-    isMultiInstance: loop?.$type === 'bpmn:MultiInstanceLoopCharacteristics',
+    isMultiInstance:
+      loop?.$type === 'bpmn:MultiInstanceLoopCharacteristics' ||
+      loop?.$type === 'bpmn:StandardLoopCharacteristics',
     isSequential: loop?.isSequential ?? false,
+    loopType,
     collection: loop?.collection ?? '',
     elementVariable: loop?.elementVariable ?? '',
     isExpanded: element.di?.isExpanded ?? true,

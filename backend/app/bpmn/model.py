@@ -30,13 +30,27 @@ class NodeType(StrEnum):
     SERVICE_TASK = "serviceTask"
     SCRIPT_TASK = "scriptTask"
     MANUAL_TASK = "manualTask"
+    SEND_TASK = "sendTask"
+    RECEIVE_TASK = "receiveTask"
+    BUSINESS_RULE_TASK = "businessRuleTask"
+    CALL_ACTIVITY = "callActivity"
     EXCLUSIVE_GATEWAY = "exclusiveGateway"
     PARALLEL_GATEWAY = "parallelGateway"
     INCLUSIVE_GATEWAY = "inclusiveGateway"
     EVENT_BASED_GATEWAY = "eventBasedGateway"
     SUB_PROCESS = "subProcess"
+    TRANSACTION = "transaction"
+    AD_HOC_SUB_PROCESS = "adHocSubProcess"
     CHOREOGRAPHY_TASK = "choreographyTask"
     SUB_CHOREOGRAPHY = "subChoreography"
+
+
+class LoopType(StrEnum):
+    """Вид цикла активности по BPMN."""
+
+    STANDARD = "standard"
+    PARALLEL = "parallel"
+    SEQUENTIAL = "sequential"
 
 
 class TimerKind(StrEnum):
@@ -142,6 +156,18 @@ class Node(DiagramElement):
     timer: TimerDefinition | None = None
     #: Ссылка на корневой `bpmn:error` у события-ошибки.
     error_ref: str | None = None
+    #: Завершающее событие с terminateEventDefinition останавливает процесс.
+    terminate: bool = False
+    #: Имя linkEventDefinition у события-ссылки.
+    link_name: str | None = None
+    #: Цикл/мультиэкземпляр активности.
+    loop_type: LoopType | None = None
+    loop_cardinality: int | None = Field(default=None, ge=1, le=1000)
+    loop_maximum: int | None = Field(default=None, ge=1, le=1000)
+    loop_condition: str | None = None
+    test_before: bool | None = None
+    collection: str | None = None
+    element_variable: str | None = None
     #: Участники задачи хореографии (`participantRef`).
     participant_refs: list[str] = Field(default_factory=list)
     #: Инициатор задачи хореографии (`initiatingParticipantRef`, обязателен).
@@ -171,12 +197,39 @@ class Node(DiagramElement):
         if (self.script or self.script_format) and self.type is not NodeType.SCRIPT_TASK:
             msg = "script допустим только для скрипт-задачи"
             raise ValueError(msg)
-        if self.is_expanded is not None and self.type not in {
+        subprocess_types = {
             NodeType.SUB_PROCESS,
+            NodeType.TRANSACTION,
+            NodeType.AD_HOC_SUB_PROCESS,
             NodeType.SUB_CHOREOGRAPHY,
-        }:
+        }
+        if self.is_expanded is not None and self.type not in subprocess_types:
             msg = "isExpanded допустим только для подпроцесса и подхореографии"
             raise ValueError(msg)
+        if self.terminate and self.type is not NodeType.END_EVENT:
+            msg = "terminateEventDefinition допустим только для завершающего события"
+            raise ValueError(msg)
+        if self.link_name and self.type not in {
+            NodeType.INTERMEDIATE_CATCH_EVENT,
+            NodeType.INTERMEDIATE_THROW_EVENT,
+        }:
+            msg = "linkEventDefinition допустим только для промежуточного события"
+            raise ValueError(msg)
+        if self.loop_type is not None and self.type not in {
+            NodeType.TASK,
+            NodeType.USER_TASK,
+            NodeType.SERVICE_TASK,
+            NodeType.SCRIPT_TASK,
+            NodeType.MANUAL_TASK,
+            NodeType.SEND_TASK,
+            NodeType.RECEIVE_TASK,
+            NodeType.BUSINESS_RULE_TASK,
+            NodeType.CALL_ACTIVITY,
+            NodeType.SUB_PROCESS,
+            NodeType.TRANSACTION,
+            NodeType.AD_HOC_SUB_PROCESS,
+        }:
+            msg = "loopCharacteristics допустим только для активности"
         choreography_types = {NodeType.CHOREOGRAPHY_TASK, NodeType.SUB_CHOREOGRAPHY}
         if self.participant_refs and self.type not in choreography_types:
             msg = "participantRef допустим только для элемента хореографии"

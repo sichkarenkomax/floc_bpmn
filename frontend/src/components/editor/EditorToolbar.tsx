@@ -207,7 +207,11 @@ export function EditorToolbar({
                 aria-label={participant.name}
                 style={{ background: participant.color }}
               >
-                {participantInitials(participant.name)}
+                {participant.avatar ? (
+                  <img src={participant.avatar} alt="" />
+                ) : (
+                  participantInitials(participant.name)
+                )}
               </span>
             ))}
           </div>

@@ -67,14 +67,18 @@ class PresenceClient:
     name: str
     color: str
     send: Send = field(repr=False)
+    avatar: str | None = None
 
     def as_dict(self) -> Message:
-        return {
+        payload: Message = {
             "connection_id": self.connection_id,
             "user_id": self.user_id,
             "name": self.name,
             "color": self.color,
         }
+        if self.avatar:
+            payload["avatar"] = self.avatar
+        return payload
 
 
 @dataclass
@@ -93,6 +97,7 @@ class PresenceHub:
         *,
         user_id: str,
         name: str,
+        avatar: str | None = None,
         send: Send,
         connection_id: str | None = None,
     ) -> PresenceClient:
@@ -102,6 +107,7 @@ class PresenceHub:
             user_id=user_id,
             name=name or "Без имени",
             color=cursor_color(user_id),
+            avatar=avatar,
             send=send,
         )
         async with self._lock:

@@ -403,30 +403,32 @@ export function applyThemeToGfx(
   // Толстая граница по нотации — только у внешнего круга события.
   // Иконка внутри (terminate, error, message…) рисуется следом и должна
   // оставаться обычной толщины.
-  let isBorder = isEndEvent;
+  // Красим только основную фигуру элемента. Значки событий, маркеры шлюзов,
+  // конверт send task, loop/MI-маркеры и «головы» задач bpmn-js рисует
+  // отдельными элементами: их заливка задаёт нотацию (throwing/catch,
+  // terminate, multi-instance), поэтому трогать их нельзя.
+  const primary = primaryVisualShape(visual);
+  if (primary) {
+    primary.style.fill = fill;
+    primary.style.stroke = colors.stroke;
+    if (isEndEvent && !options?.strokeWidth) {
+      primary.style.strokeWidth = '4px';
+    }
+  }
+}
+
+/** Основная (фоновая) фигура элемента — первый прямой графический слой. */
+export function primaryVisualShape(visual: SVGGElement): SVGElement | null {
   for (const child of visual.querySelectorAll<SVGElement>(':scope > *')) {
-    // Полосы, конверты и хит-зоны хореографии рисуются отдельным слоем и
-    // имеют собственные цвета; тема не должна заливать их белым.
-    if (child.hasAttribute('data-bs-choreo')) {
+    if (
+      child.hasAttribute('data-bs-choreo') ||
+      child.tagName.toLowerCase() === 'text' ||
+      child.classList.contains('djs-label') ||
+      child.tagName.toLowerCase() === 'defs'
+    ) {
       continue;
     }
-    if (child.tagName === 'text' || child.classList.contains('djs-label')) {
-      continue;
-    }
-    child.style.fill = fill;
-    child.style.stroke = colors.stroke;
-    if (isBorder && !options?.strokeWidth) {
-      child.style.strokeWidth = '4px';
-    }
-    isBorder = false;
+    return child;
   }
-  // У send task конверт по нотации инвертирован (залит цветом обводки),
-  // тогда как у receive task он остаётся контурным. Тема не должна делать
-  // эти два типа задач одинаковыми.
-  if (type === 'bpmn:SendTask') {
-    for (const marker of visual.querySelectorAll<SVGElement>(':scope > path')) {
-      marker.style.fill = colors.stroke;
-      marker.style.stroke = colors.fill;
-    }
-  }
+  return null;
 }
