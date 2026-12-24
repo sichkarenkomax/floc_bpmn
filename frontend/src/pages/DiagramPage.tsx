@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useParams } from 'react-router-dom';
 
@@ -50,24 +50,87 @@ function draftFromMeta(meta: DiagramSummary): MetaDraft {
 function DiagramHeader({
   meta,
   draft,
+  title,
   onOpenSettings,
   onShare,
+  onRename,
   canShare,
   actionsRef,
 }: {
   meta: DiagramSummary;
   draft: MetaDraft;
+  title: string;
   onOpenSettings: () => void;
   onShare: () => void;
+  onRename: (title: string) => void | Promise<void>;
   canShare: boolean;
   actionsRef: (node: HTMLDivElement | null) => void;
 }) {
+  const [renaming, setRenaming] = useState(false);
+  const [value, setValue] = useState(title);
+  const cancelled = useRef(false);
+
+  useEffect(() => {
+    if (!renaming) {
+      setValue(title);
+    }
+  }, [title, renaming]);
+
+  const finish = () => {
+    if (cancelled.current) {
+      cancelled.current = false;
+      setRenaming(false);
+      setValue(title);
+      return;
+    }
+    setRenaming(false);
+    const next = value.trim();
+    if (next && next !== title) {
+      void onRename(next);
+    } else {
+      setValue(title);
+    }
+  };
+
   return (
     <div className="app-topbar__diagram-inner">
       <div className="app-topbar__diagram-head">
-        <h1 className="app-topbar__diagram-title" title={draft.title}>
-          {draft.title}
-        </h1>
+        {renaming ? (
+          <h1 className="app-topbar__diagram-title app-topbar__diagram-title--editing">
+            <input
+              className="app-topbar__diagram-title-input"
+              aria-label={t('Название диаграммы')}
+              maxLength={255}
+              value={value}
+              autoFocus
+              onChange={(event) => setValue(event.target.value)}
+              onFocus={(event) => event.currentTarget.select()}
+              onBlur={finish}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  event.currentTarget.blur();
+                } else if (event.key === 'Escape') {
+                  cancelled.current = true;
+                  event.currentTarget.blur();
+                }
+              }}
+            />
+          </h1>
+        ) : (
+          <h1 className="app-topbar__diagram-title" title={t('Нажмите, чтобы переименовать')}>
+            <button
+              type="button"
+              className="app-topbar__diagram-title-button"
+              onClick={() => {
+                setValue(title);
+                setRenaming(true);
+              }}
+            >
+              {title}
+            </button>
+          </h1>
+        )}
         <span className={`diagram-card__status diagram-card__status--${draft.status}`}>
           {STATUS_LABELS[draft.status] ?? draft.status}
         </span>
@@ -121,6 +184,7 @@ function DiagramHeader({
 
 function DiagramWorkspace({ meta, xml }: { meta: DiagramSummary; xml: string }) {
   const [draft, setDraft] = useState<MetaDraft>(() => draftFromMeta(meta));
+  const [title, setTitle] = useState(meta.title);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -138,15 +202,34 @@ function DiagramWorkspace({ meta, xml }: { meta: DiagramSummary; xml: string }) 
 
   useEffect(() => {
     setDraft(draftFromMeta(meta));
+    setTitle(meta.title);
   }, [meta]);
 
   // Название схемы видно во вкладке браузера, а не только в шапке.
   useEffect(() => {
-    document.title = meta.title ? `${meta.title} — FLOC` : 'FLOC — Flow Composer';
+    document.title = title ? `${title} — FLOC` : 'FLOC — Flow Composer';
     return () => {
       document.title = 'FLOC — Flow Composer';
     };
-  }, [meta.title]);
+  }, [title]);
+
+  const renameDiagram = async (nextTitle: string) => {
+    const trimmed = nextTitle.trim();
+    if (!trimmed || trimmed === title) {
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      const updated = await updateDiagram(meta.id, { title: trimmed });
+      setTitle(updated.title);
+      setDraft((current) => ({ ...current, title: updated.title }));
+    } catch {
+      setError(t('не удалось переименовать диаграмму'));
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const save = async () => {
     const nextTitle = draft.title.trim();
@@ -190,6 +273,7 @@ function DiagramWorkspace({ meta, xml }: { meta: DiagramSummary; xml: string }) 
         version_limit: versionLimit,
       });
       setDraft(draftFromMeta(updated));
+      setTitle(updated.title);
       setSettingsOpen(false);
     } catch {
       setError(t('не удалось сохранить настройки'));
@@ -205,8 +289,10 @@ function DiagramWorkspace({ meta, xml }: { meta: DiagramSummary; xml: string }) 
             <DiagramHeader
               meta={meta}
               draft={draft}
+              title={title}
               onOpenSettings={() => setSettingsOpen(true)}
               onShare={() => setShareOpen(true)}
+              onRename={renameDiagram}
               canShare={
                 getStoredUser() === null ||
                 getStoredUser()?.is_admin === true ||

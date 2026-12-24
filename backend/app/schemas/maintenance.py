@@ -19,6 +19,7 @@ class UpdateStatusRead(BaseModel):
     state: str = "unavailable"
     version: str | None = None
     message: str | None = None
+    progress: int = 0
     started_at: datetime | None = None
     finished_at: datetime | None = None
     log: str = ""

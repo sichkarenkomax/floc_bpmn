@@ -281,13 +281,22 @@ export function applyAnnotationStyle(
   if (!visual) {
     return;
   }
+  const isNote = Boolean(gfx?.classList.contains('bs-note'));
   for (const child of visual.querySelectorAll<SVGElement>(':scope > *')) {
     if (child.tagName === 'rect') {
       child.style.fill = colors?.fill || '#f8fafc';
-      child.style.stroke = 'none';
+      // У заметки FLOC рамка вместо скобки; у BPMN-комментария прямоугольник
+      // остаётся без обводки, а границу рисует раскрытая скобка.
+      child.style.stroke = isNote ? colors?.stroke || '#64748b' : 'none';
+      child.style.strokeWidth = isNote ? '1px' : '';
     } else if (child.tagName === 'path') {
-      child.style.fill = 'none';
-      child.style.stroke = colors?.stroke || '#000000';
+      if (isNote) {
+        child.style.display = 'none';
+      } else {
+        child.style.display = '';
+        child.style.fill = 'none';
+        child.style.stroke = colors?.stroke || '#000000';
+      }
     }
   }
 }
@@ -329,9 +338,10 @@ export function applyThemeToGfx(
   // Аннотация по нотации — только раскрытая скобка: bpmn-js кладёт перед ней
   // прозрачный прямоугольник, который тема не должна закрашивать.
   if (type === 'bpmn:TextAnnotation') {
+    const isNote = gfx.classList.contains('bs-note');
     applyAnnotationStyle(gfx, {
       fill: theme.id === 'mono' ? '#ffffff' : '#f8fafc',
-      stroke: '#000000',
+      stroke: isNote ? '#64748b' : '#000000',
     });
     return;
   }
@@ -409,5 +419,14 @@ export function applyThemeToGfx(
       child.style.strokeWidth = '4px';
     }
     isBorder = false;
+  }
+  // У send task конверт по нотации инвертирован (залит цветом обводки),
+  // тогда как у receive task он остаётся контурным. Тема не должна делать
+  // эти два типа задач одинаковыми.
+  if (type === 'bpmn:SendTask') {
+    for (const marker of visual.querySelectorAll<SVGElement>(':scope > path')) {
+      marker.style.fill = colors.stroke;
+      marker.style.stroke = colors.fill;
+    }
   }
 }

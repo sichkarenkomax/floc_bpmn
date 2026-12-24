@@ -330,6 +330,9 @@ function SecurityTab() {
 interface UserEditDraft {
   user: AdminUser;
   display_name: string;
+  last_name: string;
+  first_name: string;
+  middle_name: string;
   position: string;
   username: string;
   email: string;
@@ -374,7 +377,11 @@ function UserEditDialog({
   };
 
   const save = async () => {
-    if (!draft.display_name.trim()) {
+    const fullName = [draft.last_name, draft.first_name, draft.middle_name]
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .join(' ');
+    if (!fullName) {
       setError(t('ФИО не должно быть пустым.'));
       return;
     }
@@ -386,7 +393,9 @@ function UserEditDialog({
     setError(null);
     try {
       const updated = await updateAdminUser(draft.user.id, {
-        display_name: draft.display_name.trim(),
+        last_name: draft.last_name.trim() || null,
+        first_name: draft.first_name.trim() || null,
+        middle_name: draft.middle_name.trim() || null,
         position: draft.position.trim() || null,
         username: draft.username.trim() || null,
         email: draft.email.trim() || null,
@@ -430,7 +439,7 @@ function UserEditDialog({
             <img className="profile-avatar" src={draft.avatar} alt="" />
           ) : (
             <span className="profile-avatar profile-avatar--letter">
-              {draft.display_name.slice(0, 1).toUpperCase() || '?'}
+              {(draft.last_name || draft.display_name).slice(0, 1).toUpperCase() || '?'}
             </span>
           )}
           <div className="profile-avatar-actions">
@@ -456,12 +465,30 @@ function UserEditDialog({
         </div>
         <div className="dialog-form">
           <label>
-            <span>{t('ФИО')}</span>
+            <span>{t('Фамилия')}</span>
             <input
-              required
               maxLength={255}
-              value={draft.display_name}
-              onChange={(event) => onChange({ ...draft, display_name: event.target.value })}
+              value={draft.last_name}
+              autoComplete="off"
+              onChange={(event) => onChange({ ...draft, last_name: event.target.value })}
+            />
+          </label>
+          <label>
+            <span>{t('Имя')}</span>
+            <input
+              maxLength={255}
+              value={draft.first_name}
+              autoComplete="off"
+              onChange={(event) => onChange({ ...draft, first_name: event.target.value })}
+            />
+          </label>
+          <label>
+            <span>{t('Отчество')}</span>
+            <input
+              maxLength={255}
+              value={draft.middle_name}
+              autoComplete="off"
+              onChange={(event) => onChange({ ...draft, middle_name: event.target.value })}
             />
           </label>
           <label>
@@ -611,6 +638,9 @@ function UsersTab() {
     setEditing({
       user,
       display_name: user.display_name,
+      last_name: user.last_name ?? '',
+      first_name: user.first_name ?? '',
+      middle_name: user.middle_name ?? '',
       position: user.position ?? '',
       username: user.username ?? '',
       email: user.email ?? '',

@@ -40,7 +40,7 @@ export function UpdateTab() {
   const [status, setStatus] = useState<UpdateStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const loadStatus = useCallback(async () => {
     try {
@@ -81,7 +81,7 @@ export function UpdateTab() {
   }, [running, loadStatus]);
 
   const startUpdate = async () => {
-    setConfirming(false);
+    setConfirmOpen(false);
     setBusy(true);
     setError(null);
     try {
@@ -135,30 +135,14 @@ export function UpdateTab() {
             {t('Проверить обновление')}
           </button>
           {status?.available && info?.update_available && !running ? (
-            confirming ? (
-              <>
-                <button
-                  type="button"
-                  className="btn btn--primary"
-                  disabled={busy}
-                  onClick={() => void startUpdate()}
-                >
-                  {t('Да, обновить до {0}', { 0: info.latest_version })}
-                </button>
-                <button type="button" className="ghost-button" onClick={() => setConfirming(false)}>
-                  {t('Отмена')}
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                className="btn btn--primary"
-                disabled={busy}
-                onClick={() => setConfirming(true)}
-              >
-                {t('Обновить до {0}', { 0: info.latest_version })}
-              </button>
-            )
+            <button
+              type="button"
+              className="btn btn--primary"
+              disabled={busy}
+              onClick={() => setConfirmOpen(true)}
+            >
+              {t('Обновить до {0}', { 0: info.latest_version })}
+            </button>
           ) : null}
         </div>
 
@@ -174,6 +158,37 @@ export function UpdateTab() {
 
         {status && status.state !== 'idle' && status.state !== 'unavailable' ? (
           <div className="admin-update-status">
+            <div className="admin-update-progress">
+              <div className="admin-update-progress__row">
+                <span>{t('Ход обновления')}</span>
+                <strong>
+                  {status.state === 'done'
+                    ? t('Готово')
+                    : status.state === 'failed'
+                      ? t('Ошибка')
+                      : status.state === 'starting'
+                        ? t('Запуск…')
+                        : t('Выполняется…')}
+                </strong>
+              </div>
+              <progress
+                max={100}
+                value={
+                  status.state === 'done'
+                    ? 100
+                    : status.state === 'starting'
+                      ? Math.max(3, status.progress ?? 0)
+                      : status.state === 'running'
+                        ? status.progress && status.progress > 0
+                          ? status.progress
+                          : undefined
+                        : status.state === 'failed' && status.progress && status.progress > 0
+                          ? status.progress
+                          : undefined
+                }
+                aria-label={t('Ход обновления')}
+              />
+            </div>
             <p className="dialog__hint">
               {t('Статус обновления:')} <strong>{status.state}</strong>
               {status.version ? ` · ${status.version}` : ''}
@@ -183,6 +198,56 @@ export function UpdateTab() {
           </div>
         ) : null}
       </section>
+
+      {confirmOpen && info ? (
+        <div
+          className="dialog-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !busy) {
+              setConfirmOpen(false);
+            }
+          }}
+        >
+          <section
+            className="dialog dialog--update-confirm"
+            role="alertdialog"
+            aria-modal="true"
+            aria-label={t('Подтвердите обновление')}
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <header className="dialog__header">
+              <h2 className="dialog__title">{t('Подтвердите обновление')}</h2>
+            </header>
+            <div className="dialog__body">
+              <p className="dialog__hint">
+                {t(
+                  'Обновить FLOC с версии {0} до {1}? Сервис будет пересобран и перезапущен, страница станет недоступна на время обновления. Данные в томах Docker сохранятся.',
+                  { 0: info.current_version, 1: info.latest_version },
+                )}
+              </p>
+            </div>
+            <footer className="dialog__footer">
+              <button
+                type="button"
+                className="ghost-button"
+                disabled={busy}
+                onClick={() => setConfirmOpen(false)}
+              >
+                {t('Отмена')}
+              </button>
+              <button
+                type="button"
+                className="btn btn--primary"
+                disabled={busy}
+                onClick={() => void startUpdate()}
+              >
+                {busy ? t('Запускаю…') : t('Да, обновить')}
+              </button>
+            </footer>
+          </section>
+        </div>
+      ) : null}
     </div>
   );
 }

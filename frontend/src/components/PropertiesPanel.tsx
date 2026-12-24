@@ -861,6 +861,17 @@ export function PropertiesPanel({
           </Select>
         </label>
         <label className="inspector__mini">
+          <span>{t('Выравнивание по вертикали')}</span>
+          <Select
+            value={element.textVerticalAlign || 'middle'}
+            onChange={(event) => onChange({ textVerticalAlign: event.target.value })}
+          >
+            <option value="middle">{t('по центру')}</option>
+            <option value="top">{t('сверху')}</option>
+            <option value="bottom">{t('снизу')}</option>
+          </Select>
+        </label>
+        <label className="inspector__mini">
           <span>{t('Направление текста')}</span>
           <Select
             aria-label={t('Направление текста')}

@@ -108,6 +108,7 @@ def start_job(version: str, install_dir: Path) -> dict[str, Any]:
             "version": version,
             "started_at": _now(),
             "message": "запуск обновления",
+            "progress": 0,
             "log": "",
         },
     )
@@ -149,6 +150,7 @@ def run_job() -> int:
         "version": version,
         "started_at": started,
         "message": f"установка {version}",
+        "progress": 5,
         "log": "",
     }
     write_state(root, state)
@@ -165,23 +167,49 @@ def run_job() -> int:
         return 1
     env = os.environ.copy()
     env["FLOC_DIR"] = str(root)
-    process = subprocess.run(  # noqa: S603
+    process = subprocess.Popen(  # noqa: S603
         ["bash", "-s", "--", version],
-        input=script_text,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
         cwd=root,
         env=env,
-        capture_output=True,
         text=True,
-        check=False,
+        bufsize=1,
     )
-    output = "\n".join(part for part in (process.stdout, process.stderr) if part).strip()
-    ok = process.returncode == 0
+    assert process.stdin is not None and process.stdout is not None
+    process.stdin.write(script_text)
+    process.stdin.close()
+    output_lines: list[str] = []
+    for raw_line in process.stdout:
+        line = raw_line.rstrip("\n")
+        output_lines.append(line)
+        lowered = line.lower()
+        if "сохраняю текущий код" in lowered:
+            state["progress"] = 15
+            state["message"] = "резервная копия кода"
+        elif "скачиваю floc" in lowered:
+            state["progress"] = 30
+            state["message"] = "скачивание релиза"
+        elif "пересобираю" in lowered or "перезапускаю" in lowered:
+            state["progress"] = 55
+            state["message"] = "сборка и перезапуск контейнеров"
+        elif "обновлено до" in lowered:
+            state["progress"] = 95
+            state["message"] = "завершение"
+        state["log"] = "\n".join(output_lines)[-_LOG_LIMIT:]
+        write_state(root, state)
+    returncode = process.wait()
+    output = "\n".join(output_lines).strip()
+    ok = returncode == 0
     state.update(
         state="done" if ok else "failed",
         finished_at=_now(),
-        message=f"обновлено до {version}" if ok else f"ошибка обновления (код {process.returncode})",
+        message=f"обновлено до {version}" if ok else f"ошибка обновления (код {returncode})",
         log=output[-_LOG_LIMIT:],
     )
+    if ok:
+        state["progress"] = 100
     write_state(root, state)
     return 0 if ok else 1
 

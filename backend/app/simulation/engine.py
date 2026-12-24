@@ -140,6 +140,8 @@ class _Runner:
         self._token_paths: dict[int, list[tuple[int, str]]] = defaultdict(list)
         self._counts: dict[str, int] = defaultdict(int)
         self._arrivals: dict[str, set[str]] = defaultdict(set)
+        #: токены, ожидающие слияния: узел → входящий поток → номер токена.
+        self._waiting: dict[str, dict[str, int]] = defaultdict(dict)
         self._next_token = 1
         self._completed = 0
         self._started = 0
@@ -234,7 +236,9 @@ class _Runner:
         is_inclusive_join = node.type is NodeType.INCLUSIVE_GATEWAY and len(incoming) > 1
         if is_parallel_join:
             arrived = self._arrivals[node.id]
-            arrived.add(token.from_flow or "")
+            flow_id = token.from_flow or ""
+            arrived.add(flow_id)
+            self._waiting[node.id][flow_id] = token.token
             expected = {flow.id for flow in incoming}
             if not expected.issubset(arrived):
                 self._log(
@@ -245,12 +249,16 @@ class _Runner:
                     changed=changed,
                 )
                 return
+            self._merge_waiting_tokens(node, token)
             self._arrivals[node.id] = set()
+            self._waiting.pop(node.id, None)
             self._log(token, node, "completed", message="ветки синхронизированы", changed=changed)
         elif is_inclusive_join:
             # Инклюзивное слияние ждёт не все входы, а только те ветки, которые
             # реально запущены и ещё могут дойти: невыбранные условия и ветки,
             # ушедшие в другой конец процесса, не должны блокировать токен.
+            flow_id = token.from_flow or ""
+            self._waiting[node.id][flow_id] = token.token
             if self._queued_tokens_can_reach(node.id):
                 self._log(
                     token,
@@ -260,6 +268,8 @@ class _Runner:
                     changed=changed,
                 )
                 return
+            self._merge_waiting_tokens(node, token)
+            self._waiting.pop(node.id, None)
             self._log(
                 token,
                 node,
@@ -579,6 +589,14 @@ class _Runner:
             if name not in changed:
                 changed.append(name)
         return tuple(changed)
+
+    def _merge_waiting_tokens(self, node: Node, current: _Token) -> None:
+        """Помечает ожидавшие токены слитыми в текущий: на холсте они исчезают."""
+        for flow_id, waiting_number in list(self._waiting.get(node.id, {}).items()):
+            if waiting_number == current.token:
+                continue
+            waiting = _Token(node.id, waiting_number, flow_id or None, current.scope)
+            self._log(waiting, node, "merged", message="ветка объединена")
 
     def _queued_tokens_can_reach(self, target_id: str) -> bool:
         """Есть ли в очереди токен, которому ещё предстоит дойти до слияния."""

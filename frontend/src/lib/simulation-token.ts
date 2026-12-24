@@ -6,13 +6,21 @@ export interface TokenPoint {
 }
 
 /** Текущий шаг каждого токена на отрезке журнала [0..index]. */
-export function latestTokenSteps<T extends { token: number }>(steps: T[], index: number): T[] {
+export function latestTokenSteps<T extends { token: number; action?: string }>(
+  steps: T[],
+  index: number,
+): T[] {
   const latest = new Map<number, T>();
   const limit = Math.min(Math.max(index, 0), steps.length - 1);
   for (let position = 0; position <= limit; position += 1) {
     const step = steps[position];
     if (step) {
-      latest.set(step.token, step);
+      if (step.action === 'merged') {
+        // Ветка слилась с другой: отдельного токена на холсте больше нет.
+        latest.delete(step.token);
+      } else {
+        latest.set(step.token, step);
+      }
     }
   }
   return [...latest.values()];

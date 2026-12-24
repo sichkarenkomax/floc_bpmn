@@ -29,22 +29,67 @@ if [ -z "$ROOT" ]; then
 fi
 cd "$ROOT"
 
-COMPOSE=(docker compose)
-if [ -f .env.production ] && [ -f docker-compose.production.yml ]; then
-  # Старым установкам v0.4 не хватает токена обновления из интерфейса.
-  if ! grep -q '^UPDATE_TOKEN=' .env.production; then
-    if command -v python3 >/dev/null 2>&1; then
-      UPDATE_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
-    else
-      UPDATE_TOKEN="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+random_secret() {
+  if command -v python3 >/dev/null 2>&1; then
+    python3 -c 'import secrets; print(secrets.token_urlsafe(24))'
+  else
+    head -c 32 /dev/urandom | od -An -tx1 | tr -d '[:space:]'
+  fi
+}
+
+# Выбор compose делается после распаковки релиза: в старых версиях набор
+# compose-файлов и сервисов отличался, а в новом релизе появляются minio/updater.
+detect_compose() {
+  COMPOSE=(docker compose)
+  if [ -f .env.production ] && [ -f docker-compose.production.yml ]; then
+    COMPOSE=(docker compose --env-file .env.production -f docker-compose.production.yml)
+    if [ -f docker-compose.caddy.yml ] && grep -q '^CADDY_ENABLED=true' .env.production; then
+      COMPOSE+=(-f docker-compose.caddy.yml)
     fi
-    printf 'UPDATE_TOKEN=%s\n' "$UPDATE_TOKEN" >> .env.production
   fi
-  COMPOSE=(docker compose --env-file .env.production -f docker-compose.production.yml)
-  if [ -f docker-compose.caddy.yml ] && grep -q '^CADDY_ENABLED=true' .env.production; then
-    COMPOSE+=(-f docker-compose.caddy.yml)
+}
+
+append_env() {
+  local key="$1"
+  local value="$2"
+  if ! grep -Eq "^${key}=.+" .env.production; then
+    printf '%s=%s\n' "$key" "$value" >> .env.production
   fi
-fi
+}
+
+# После обновления с v0.1–v0.5 production-compose требует переменные, которых
+# не было в старом .env.production (S3-хранилище, токен updater и др.).
+ensure_production_env() {
+  [ -f .env.production ] || return 0
+  [ -f docker-compose.production.yml ] || return 0
+  local frontend_port
+  frontend_port="$(grep -E '^FRONTEND_PORT=.+' .env.production | tail -n 1 | cut -d= -f2- || true)"
+  frontend_port="${frontend_port:-8080}"
+  append_env POSTGRES_DB bpmn
+  append_env POSTGRES_USER bpmn
+  if ! grep -Eq '^POSTGRES_PASSWORD=.+' .env.production; then
+    append_env POSTGRES_PASSWORD "$(random_secret)"
+  fi
+  if ! grep -Eq '^REDIS_PASSWORD=.+' .env.production; then
+    append_env REDIS_PASSWORD "$(random_secret)"
+  fi
+  if ! grep -Eq '^PUBLIC_ORIGIN=.+' .env.production; then
+    append_env PUBLIC_ORIGIN "http://127.0.0.1:${frontend_port}"
+  fi
+  if ! grep -Eq '^S3_ACCESS_KEY=.+' .env.production; then
+    append_env S3_ACCESS_KEY "$(random_secret)"
+  fi
+  if ! grep -Eq '^S3_SECRET_KEY=.+' .env.production; then
+    append_env S3_SECRET_KEY "$(random_secret)"
+  fi
+  append_env S3_BUCKET bpmn-studio
+  if ! grep -Eq '^UPDATE_TOKEN=.+' .env.production; then
+    append_env UPDATE_TOKEN "$(random_secret)"
+  fi
+  append_env REGISTRATION_ENABLED false
+  append_env BIND_ADDRESS 127.0.0.1
+  append_env FRONTEND_PORT 8080
+}
 
 if [ "$ACTION" = "--rollback" ]; then
   if [ ! -f .floc-backup.tar.gz ]; then
@@ -53,6 +98,7 @@ if [ "$ACTION" = "--rollback" ]; then
   fi
   echo "Откатываю код из .floc-backup.tar.gz…"
   tar -xzf .floc-backup.tar.gz -C "$ROOT" --exclude=.env --exclude=.env.production
+  detect_compose
   "${COMPOSE[@]}" up -d --build
   echo "Откат выполнен. Данные в томах Docker не затронуты."
   exit 0
@@ -79,8 +125,12 @@ else
 fi
 
 echo "Сохраняю текущий код в .floc-backup.tar.gz…"
+# Архив пишем вне каталога установки: иначе GNU tar видит меняющийся файл
+# внутри обходимого дерева и завершается с ошибкой.
+BACKUP_TMP="$(mktemp "${TMPDIR:-/tmp}/floc-backup.XXXXXX.tar.gz")"
 tar --exclude=.env --exclude=.env.production --exclude=.git --exclude=node_modules \
-  --exclude=.floc-backup.tar.gz -czf .floc-backup.tar.gz .
+  --exclude=.floc-backup.tar.gz -czf "$BACKUP_TMP" .
+mv "$BACKUP_TMP" .floc-backup.tar.gz
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -88,6 +138,9 @@ echo "Скачиваю FLOC ${LABEL}…"
 curl -fsSL "$TARBALL" | tar -xz -C "$TMP" --strip-components=1
 # .env и .env.production не перезаписываются; данные лежат в томах Docker.
 tar -C "$TMP" --exclude=.env --exclude=.env.production -cf - . | tar -C "$ROOT" -xf -
+
+ensure_production_env
+detect_compose
 
 echo "Пересобираю и перезапускаю контейнеры…"
 "${COMPOSE[@]}" up -d --build

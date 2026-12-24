@@ -259,6 +259,7 @@ def _status_from_payload(payload: dict[str, object]) -> UpdateStatusRead:
         state=state,
         version=str(payload.get("version") or "") or None,
         message=str(payload.get("message") or "") or None,
+        progress=max(0, min(100, int(payload.get("progress") or 0))),
         started_at=_parse_dt(payload.get("started_at")),
         finished_at=_parse_dt(payload.get("finished_at")),
         log=str(payload.get("log") or "")[:8000],

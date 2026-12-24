@@ -5,6 +5,9 @@ export interface AuthUser {
   email: string | null;
   username?: string | null;
   display_name: string;
+  last_name?: string | null;
+  first_name?: string | null;
+  middle_name?: string | null;
   position?: string | null;
   avatar?: string | null;
   is_admin: boolean;

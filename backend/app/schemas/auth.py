@@ -52,6 +52,29 @@ def normalize_position(value: str | None) -> str | None:
     return cleaned[:255] if cleaned else None
 
 
+def normalize_name_part(value: str | None) -> str | None:
+    if value is None:
+        return None
+    cleaned = value.strip()
+    return cleaned[:255] if cleaned else None
+
+
+def compose_display_name(
+    last_name: str | None, first_name: str | None, middle_name: str | None
+) -> str:
+    """Собирает ФИО из частей: «Фамилия Имя Отчество» без лишних пробелов."""
+    return " ".join(part for part in (last_name, first_name, middle_name) if part).strip()
+
+
+def split_display_name(value: str) -> tuple[str | None, str | None, str | None]:
+    """Раскладывает строку ФИО на фамилию, имя и отчество."""
+    parts = value.split()
+    last = parts[0] if len(parts) > 0 else None
+    first = parts[1] if len(parts) > 1 else None
+    middle = " ".join(parts[2:]) if len(parts) > 2 else None
+    return last, first, middle
+
+
 class RegisterRequest(BaseModel):
     email: str = Field(min_length=3, max_length=320)
     password: str = Field(min_length=8, max_length=256)
@@ -88,6 +111,9 @@ class UserRead(BaseModel):
     email: str | None
     username: str | None = None
     display_name: str
+    last_name: str = ""
+    first_name: str = ""
+    middle_name: str = ""
     position: str | None = None
     avatar: str | None = None
     is_admin: bool
@@ -105,6 +131,9 @@ class ProfileUpdate(BaseModel):
     """Смена собственного профиля; поля необязательны, но хотя бы одно нужно."""
 
     display_name: str | None = Field(default=None, min_length=1, max_length=255)
+    last_name: str | None = Field(default=None, max_length=255)
+    first_name: str | None = Field(default=None, max_length=255)
+    middle_name: str | None = Field(default=None, max_length=255)
     position: str | None = Field(default=None, max_length=255)
     username: str | None = Field(default=None, max_length=64)
     email: str | None = Field(default=None, max_length=320)
