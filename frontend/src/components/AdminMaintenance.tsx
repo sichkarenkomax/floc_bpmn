@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { MarkdownView } from './MarkdownView';
 
 import {
+  apiErrorMessage,
   createBackup,
   deleteBackup,
   downloadBackupBlob,
@@ -26,13 +27,7 @@ function formatBytes(value: number): string {
 }
 
 function errorText(error: unknown, fallback: string): string {
-  if (error instanceof Error && 'detail' in error) {
-    const detail = (error as { detail?: unknown }).detail;
-    if (detail && typeof detail === 'object' && 'message' in detail) {
-      return String((detail as { message: unknown }).message);
-    }
-  }
-  return error instanceof Error ? error.message : fallback;
+  return apiErrorMessage(error, '') || (error instanceof Error ? error.message : fallback);
 }
 
 /** Обновление из интерфейса: проверка релиза, запуск и статус. */

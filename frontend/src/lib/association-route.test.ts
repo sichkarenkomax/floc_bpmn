@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { hasDiagonalSegment, orthogonalAssociationWaypoints } from './association-route';
+import {
+  hasDiagonalSegment,
+  isAssociationDetached,
+  orthogonalAssociationWaypoints,
+} from './association-route';
 
 const source = { x: 100, y: 100, width: 100, height: 80 };
 const target = { x: 400, y: 300, width: 100, height: 80 };
@@ -33,5 +37,14 @@ describe('маршрут связи комментария', () => {
       { x: 200, y: 140 },
       { x: 400, y: 140 },
     ]);
+  });
+
+  it('находит оторванные от фигур концы линии', () => {
+    const expected = orthogonalAssociationWaypoints(source, target);
+    const shifted = expected.map((point) => ({ x: point.x, y: point.y + 120 }));
+
+    expect(isAssociationDetached(expected, expected)).toBe(false);
+    expect(isAssociationDetached(shifted, expected)).toBe(true);
+    expect(isAssociationDetached([], expected)).toBe(true);
   });
 });

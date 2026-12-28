@@ -314,10 +314,23 @@ async def run_update(
     if not version:
         release = await _fetch_latest(settings)
         version = str((release or {}).get("tag_name") or "")
-    if not version or not _TAG_RE.match(version):
+        if not version:
+            # Версию не передали, а GitHub не ответил: это не ошибка клиента и не
+            # BadVersion — сообщение должно говорить о связи с GitHub.
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail={
+                    "code": "VersionUnknown",
+                    "message": "не удалось узнать последнюю версию: нет ответа от GitHub",
+                },
+            )
+    if not _TAG_RE.match(version):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail={"code": "BadVersion", "message": "некорректная версия обновления"},
+            detail={
+                "code": "BadVersion",
+                "message": f"некорректная версия обновления: {version[:64]}",
+            },
         )
     if not version.startswith("v"):
         version = f"v{version}"
@@ -326,7 +339,14 @@ async def run_update(
             _updater_request, settings, "POST", "/run", {"version": version}
         )
     except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", "replace")[:300]
+        raw = exc.read().decode("utf-8", "replace")
+        detail = raw[:300]
+        try:
+            body = json.loads(raw)
+        except ValueError:
+            body = None
+        if isinstance(body, dict) and isinstance(body.get("error"), str):
+            detail = body["error"][:300]
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT
             if exc.code == 409

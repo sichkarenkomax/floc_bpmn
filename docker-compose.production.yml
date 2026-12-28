@@ -112,7 +112,9 @@ services:
       INSTALL_DIR: /install
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - .:/install:ro
+      # Каталог установки нужен не только на чтение: updater пишет сюда
+      # .floc-update-state.json, который читает и задание обновления.
+      - .:/install
     expose:
       - '8090'
     security_opt:

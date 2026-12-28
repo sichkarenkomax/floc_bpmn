@@ -23,6 +23,7 @@ import {
   createComment,
   createExportJob,
   deleteComment,
+  describeApiErrorDetail,
   downloadExportJob,
   downloadValidationReport,
   fetchCommentSubscription,
@@ -185,9 +186,17 @@ import { elementIdFromMessage } from '../lib/element-message';
 import { ContextMenu, type ContextMenuItem, type ContextMenuState } from './ContextMenu';
 import { ReplaceMenu, type ReplaceEntry, type ReplaceMenuState } from './ReplaceMenu';
 import { StageBands } from './StageBands';
+import { LaneRoleStrip } from './LaneRoleStrip';
 import { StageDocumentationDialog } from './StageDocumentationDialog';
 import { SimulationPanel } from './SimulationPanel';
 import { SimulationTokens } from './SimulationTokens';
+import {
+  collectLaneRoles,
+  isHorizontalLane,
+  laneGeometry,
+  planLaneMove,
+  type LaneRole,
+} from '../lib/lane-layout';
 import {
   collectStagePools,
   createStage,
@@ -210,6 +219,7 @@ import {
   boundaryEventSettings,
   defaultShapeSize,
   isTaskShape,
+  laneCommandsModule,
   lockModule,
   refreshResizeHandles,
   resizeAnchorModule,
@@ -223,6 +233,8 @@ import {
   syncRotatedOutline,
   syncRotatedResizers,
   syncLaneResizeBands,
+  showLaneResizePreview,
+  clearLaneResizePreview,
   boundaryEventPosition,
   resizeRawBounds,
   AUTOSAVE_DEBOUNCE_MS,
@@ -323,6 +335,7 @@ export function DiagramEditor({
   const isAdmin = storedUser?.is_admin ?? localAnonymous;
   const hostRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLDivElement | null>(null);
+  const paletteRailRef = useRef<HTMLDivElement | null>(null);
   const { notify } = useToast();
   const modelerRef = useRef<Modeler | null>(null);
   const etagRef = useRef<string | null>(initialEtag);
@@ -464,6 +477,7 @@ export function DiagramEditor({
   } | null>(null);
   const [stages, setStages] = useState<DiagramStage[]>([]);
   const [stagePools, setStagePools] = useState<StagePool[]>([]);
+  const [laneRoles, setLaneRoles] = useState<LaneRole[]>([]);
   const [docsStage, setDocsStage] = useState<DiagramStage | null>(null);
   const [simulationOpen, setSimulationOpen] = useState(false);
   const [simulation, setSimulation] = useState<SimulationReport | null>(null);
@@ -828,9 +842,11 @@ export function DiagramEditor({
             ? t('диаграмму изменил кто-то другой: обновите страницу')
             : error instanceof ApiError && error.status === 428
               ? t('сервер требует подтвердить версию диаграммы: обновите страницу')
-              : error instanceof Error
-                ? error.message
-                : t('не удалось сохранить');
+              : error instanceof ApiError
+                ? [error.message, describeApiErrorDetail(error.detail)].filter(Boolean).join(': ')
+                : error instanceof Error
+                  ? error.message
+                  : t('не удалось сохранить');
       setSave({ kind: 'error', message });
       notify('error', t('Сохранение не удалось: {0}', { 0: message }));
     } finally {
@@ -1500,7 +1516,11 @@ export function DiagramEditor({
 
   const clearStagePreview = (drag: StageDragState) => {
     for (const item of drag.previewElements) {
-      item.gfx.style.transform = item.transform;
+      if (item.transform === null) {
+        item.gfx.removeAttribute('transform');
+      } else {
+        item.gfx.setAttribute('transform', item.transform);
+      }
     }
     for (const item of drag.poolRects) {
       item.rect.setAttribute('width', String(item.width));
@@ -1561,7 +1581,7 @@ export function DiagramEditor({
     );
     const previewElements = preview.flatMap((element) => {
       const gfx = registry.getGraphics(element);
-      return gfx ? [{ gfx, transform: gfx.style.transform }] : [];
+      return gfx ? [{ gfx, transform: gfx.getAttribute('transform') }] : [];
     });
     const poolElement = registry.get(pool.id);
     const poolElements = [
@@ -1606,8 +1626,14 @@ export function DiagramEditor({
       drag.minWidth,
     );
     drag.preview = result;
+    // Сдвиг слагаем с атрибутом transform: diagram-js ставит им фигуру на
+    // место. CSS-свойство transform перекрыло бы атрибут, и фигура уехала бы
+    // в левый верхний угол холста.
     for (const item of drag.previewElements) {
-      item.gfx.style.transform = `translate(${result.delta}px, 0)`;
+      item.gfx.setAttribute(
+        'transform',
+        `${item.transform ? `${item.transform} ` : ''}translate(${result.delta},0)`,
+      );
     }
     for (const item of drag.poolRects) {
       item.rect.setAttribute('width', String(item.width + result.delta));
@@ -1913,6 +1939,10 @@ export function DiagramEditor({
       document.removeEventListener('mousemove', trackPointer, true);
       document.removeEventListener('mousemove', onMove, true);
       document.removeEventListener('mouseup', onUp, true);
+      document.removeEventListener('mousemove', onLaneMove, true);
+      document.removeEventListener('mouseup', onLaneUp, true);
+      host.classList.remove('canvas__host--lane-drag');
+      laneDrag = null;
       drag = null;
       setMarquee(null);
     };
@@ -1967,6 +1997,47 @@ export function DiagramEditor({
     const trackPointer = (event: MouseEvent) => {
       lastPointer.current = { x: event.clientX, y: event.clientY };
     };
+    // Дорожка: протяжка меняет её местами с соседней, а не начинает рамку.
+    let laneDrag: {
+      element: DiagramElement;
+      startX: number;
+      startY: number;
+    } | null = null;
+    const onLaneMove = (event: MouseEvent) => {
+      if (!laneDrag) {
+        return;
+      }
+      const dx = event.clientX - laneDrag.startX;
+      const dy = event.clientY - laneDrag.startY;
+      if (Math.abs(dx) < 4 && Math.abs(dy) < 4) {
+        return;
+      }
+      host.classList.add('canvas__host--lane-drag');
+    };
+    const onLaneUp = (event: MouseEvent) => {
+      const current = laneDrag;
+      laneDrag = null;
+      host.classList.remove('canvas__host--lane-drag');
+      document.removeEventListener('mousemove', onLaneMove, true);
+      document.removeEventListener('mouseup', onLaneUp, true);
+      if (!current) {
+        return;
+      }
+      const scale = modeler.get<CanvasLike>('canvas').viewbox().scale || 1;
+      const horizontal = isHorizontalLane(current.element);
+      const along = horizontal
+        ? (event.clientY - current.startY) / scale
+        : (event.clientX - current.startX) / scale;
+      const size = (horizontal ? current.element.height : current.element.width) ?? 0;
+      if (Math.abs(along) < Math.max(24, size / 2)) {
+        return;
+      }
+      suppressSelectionClickRef.current = true;
+      modeler.get<CommandStackLike>('commandStack').execute('lane.reorder', {
+        shape: current.element,
+        step: along > 0 ? 1 : -1,
+      });
+    };
     const onDown = (event: MouseEvent) => {
       if (event.button !== 0 || mouseModeRef.current !== 'select') {
         return;
@@ -1983,7 +2054,7 @@ export function DiagramEditor({
       // редактирования отменяет нативное выделение слова двойным щелчком.
       if (
         target.closest(
-          'button, a, input, select, textarea, [contenteditable="true"], .djs-direct-editing-parent, [role="button"], .djs-context-pad, .djs-popup, .djs-palette, .djs-overlay, .djs-minimap, .layer-resizers, .djs-resizer, .djs-bendpoint, .djs-segment-dragger',
+          'button, a, input, select, textarea, [contenteditable="true"], .djs-direct-editing-parent, [role="button"], .djs-context-pad, .djs-popup, .djs-palette, .djs-overlay, .djs-minimap, .layer-resizers, .djs-resizer, .djs-bendpoint, .djs-segment-dragger, .lane-resize-band',
         )
       ) {
         return;
@@ -1994,11 +2065,22 @@ export function DiagramEditor({
       const element = elementId
         ? modeler.get<ElementRegistryLike>('elementRegistry').get(elementId)
         : undefined;
+      if (elementId && element?.type === 'bpmn:Lane') {
+        laneDrag = { element, startX: event.clientX, startY: event.clientY };
+        modeler.get<SelectionLike>('selection').select([element]);
+        // bpmn-js снимает выделение по click с уже выделенного элемента:
+        // без этого флага выбор дорожки сразу пропадал.
+        suppressSelectionClickRef.current = true;
+        document.addEventListener('mousemove', onLaneMove, true);
+        document.addEventListener('mouseup', onLaneUp, true);
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       // Фон пула ведёт себя как полотно (1.9.4): в режиме выделения клик по
       // нему начинает рамку, а не тянет пул. Шапка/подпись пула остаются
       // элементом и продолжают перетаскивать его.
-      const isPoolBackground =
-        element?.type === 'bpmn:Participant' || element?.type === 'bpmn:Lane';
+      const isPoolBackground = element?.type === 'bpmn:Participant';
       if (elementId && element !== rootElement && !isPoolBackground) {
         return;
       }
@@ -2038,6 +2120,7 @@ export function DiagramEditor({
         minimapModule,
         DrilldownModule,
         lockModule,
+        laneCommandsModule,
         associationRoutingModule,
         associationRoutingBehaviorModule,
         customTypesModule,
@@ -2055,8 +2138,37 @@ export function DiagramEditor({
     });
     modelerRef.current = modeler;
     let disposed = false;
+    const paletteNode = container.querySelector<HTMLElement>('.djs-palette');
+    if (paletteNode && paletteRailRef.current) {
+      paletteRailRef.current.replaceChildren(paletteNode);
+    }
 
     const eventBus = modeler.get<EventBusLike>('eventBus');
+    // Пока инструмент создания активен, его плитка остаётся подсвеченной.
+    const rail = paletteRailRef.current;
+    const clearPalettePick = () => {
+      rail
+        ?.querySelectorAll('.entry--active')
+        .forEach((node) => node.classList.remove('entry--active'));
+    };
+    const onPalettePick = (event: Event) => {
+      const target = event.target as HTMLElement | null;
+      const entry = target?.closest<HTMLElement>('.djs-palette .entry[data-action]');
+      if (!rail || !entry?.dataset.action?.startsWith('create.')) {
+        return;
+      }
+      clearPalettePick();
+      entry.classList.add('entry--active');
+    };
+    rail?.addEventListener('pointerdown', onPalettePick);
+    eventBus.on('create.end', 1500, clearPalettePick);
+    eventBus.on('create.cancel', 1500, clearPalettePick);
+    eventBus.on('palette.create', (event) => {
+      const node = (event as EditorEvent & { container?: HTMLElement }).container;
+      if (node && paletteRailRef.current) {
+        paletteRailRef.current.replaceChildren(node);
+      }
+    });
     const commandStack = modeler.get<CommandStackLike>('commandStack');
     const elementRegistry = modeler.get<ElementRegistryLike>('elementRegistry');
 
@@ -2101,6 +2213,34 @@ export function DiagramEditor({
           event.gfx ?? (elementRegistry.getGraphics(element) as SVGGElement | undefined),
         );
       }
+    });
+
+    // Ресайз дорожки двигает соседние дорожки, но превью diagram-js рисует
+    // только рамку. Сдвиг показываем сами. Рамку тоже ограничиваем: граница
+    // остановится там, где упрётся в элемент.
+    eventBus.on('resize.move', 1450, (event) => {
+      const shape = event.context?.shape;
+      const bounds = event.context?.newBounds;
+      if (shape?.type !== 'bpmn:Lane' || !bounds) {
+        return;
+      }
+      const shown = showLaneResizePreview(modeler, shape, {
+        x: bounds.x,
+        y: bounds.y,
+        width: bounds.width,
+        height: bounds.height,
+      });
+      if (shown && event.context) {
+        event.context.newBounds = shown;
+      }
+    });
+
+    eventBus.on('resize.start', 1700, () => {
+      clearLaneResizePreview(modeler);
+    });
+
+    eventBus.on('resize.end', 1700, () => {
+      clearLaneResizePreview(modeler);
     });
 
     // Снаппинг bpmn-js считает дельту в осях холста и на повёрнутой рамке
@@ -2544,6 +2684,7 @@ export function DiagramEditor({
       disposed = true;
       stopCulling();
       container.removeEventListener('pointermove', onPointerMove);
+      rail?.removeEventListener('pointerdown', onPalettePick);
       if (serverTimerRef.current !== null) {
         window.clearTimeout(serverTimerRef.current);
         serverTimerRef.current = null;
@@ -2815,7 +2956,9 @@ export function DiagramEditor({
     if (!ready || !modeler) {
       return;
     }
-    setStagePools(collectStagePools(modeler.get<ElementRegistryLike>('elementRegistry').getAll()));
+    const all = modeler.get<ElementRegistryLike>('elementRegistry').getAll();
+    setStagePools(collectStagePools(all));
+    setLaneRoles(collectLaneRoles(all));
   }, [ready, revision]);
 
   // Свёрнутый этап прячет фигуры внутри своей фазы; модель и XML не меняются.
@@ -4071,6 +4214,65 @@ export function DiagramEditor({
         });
       }
       if (isLane) {
+        const laneSiblings = registry
+          .getAll()
+          .filter(
+            (element) =>
+              element.type === 'bpmn:Lane' &&
+              element.businessObject?.$parent === target.businessObject.$parent &&
+              typeof element.x === 'number' &&
+              typeof element.y === 'number' &&
+              typeof element.width === 'number' &&
+              typeof element.height === 'number',
+          );
+        if (laneSiblings.length > 1) {
+          const lanePlan = (step: -1 | 1) =>
+            planLaneMove(
+              laneSiblings.map((element) =>
+                laneGeometry({
+                  id: element.id,
+                  x: element.x!,
+                  y: element.y!,
+                  width: element.width!,
+                  height: element.height!,
+                  di: element.di,
+                }),
+              ),
+              target.id,
+              step,
+            );
+          const horizontalLane = isHorizontalLane(target);
+          items.push(
+            {
+              id: 'move-lane-up',
+              label: horizontalLane
+                ? t('Переместить дорожку выше')
+                : t('Переместить дорожку левее'),
+              icon: horizontalLane ? '↑' : '←',
+              disabled: lanePlan(-1) === null,
+              onSelect: () => {
+                modeler.get<CommandStackLike>('commandStack').execute('lane.reorder', {
+                  shape: target,
+                  step: -1,
+                });
+              },
+            },
+            {
+              id: 'move-lane-down',
+              label: horizontalLane
+                ? t('Переместить дорожку ниже')
+                : t('Переместить дорожку правее'),
+              icon: horizontalLane ? '↓' : '→',
+              disabled: lanePlan(1) === null,
+              onSelect: () => {
+                modeler.get<CommandStackLike>('commandStack').execute('lane.reorder', {
+                  shape: target,
+                  step: 1,
+                });
+              },
+            },
+          );
+        }
         items.push({
           id: 'remove-lane',
           label: t('Удалить дорожку'),
@@ -4469,170 +4671,199 @@ export function DiagramEditor({
           </div>
         ) : null}
 
-        <div className="canvas" ref={canvasRef}>
-          <div
-            ref={hostRef}
-            className="canvas__host"
-            data-testid="diagram-editor"
-            data-ready={ready}
-            data-canvas={canvasTheme}
-            data-palette-theme={themeId}
-            data-revision={revision}
-            data-viewbox={`${viewbox.x} ${viewbox.y} ${viewbox.width} ${viewbox.height} ${viewbox.scale}`}
-            onContextMenu={openContextMenu}
+        <div className="editor-canvas-row" data-palette-theme={themeId}>
+          <aside
+            className="editor-palette-rail"
+            ref={paletteRailRef}
+            aria-label={t('Палитра элементов')}
           />
-          {!inspectorOpen ? (
-            <button
-              type="button"
-              className="inspector-tab"
-              title={t('Открыть свойства')}
-              aria-label={t('Открыть свойства')}
-              onClick={() => setInspectorOpen(true)}
-            >
-              {t('Свойства')}{' '}
-            </button>
-          ) : null}
-          {presence.cursors.map((cursor) => {
-            const point = overlayPointFromDiagram(cursor, viewbox);
-            return (
-              <div
-                key={cursor.connection_id}
-                className="presence-cursor"
-                style={{ left: point.x, top: point.y, color: cursor.color }}
-                aria-hidden="true"
-              >
-                <span className="presence-cursor__dot" />
-                <span className="presence-cursor__name" style={{ background: cursor.color }}>
-                  {cursor.name}
-                </span>
-              </div>
-            );
-          })}
-          {simulationOpen && simulation ? (
-            <SimulationTokens
-              steps={simulation.steps}
-              index={simulationIndex}
-              speed={simulationSpeed}
-              nodes={simulationPoints.nodes}
-              flows={simulationPoints.flows}
-              runId={simulationRunId}
-            />
-          ) : null}
-          <StageBands
-            stages={stages}
-            pools={stagePools}
-            viewbox={viewbox}
-            onToggle={toggleStage}
-            onAdd={(stage) => addStageToPool(stage.poolId)}
-            onRename={renameStage}
-            onDocumentation={setDocsStage}
-            onResizePreview={previewStageResize}
-            onResizeCommit={commitStageResize}
-            onResizeCancel={cancelStageResize}
-          />
-          {marquee ? (
+          <div className="canvas" ref={canvasRef}>
             <div
-              className="canvas-marquee"
-              style={{
-                left: marquee.left,
-                top: marquee.top,
-                width: marquee.width,
-                height: marquee.height,
-              }}
-              aria-hidden="true"
+              ref={hostRef}
+              className="canvas__host"
+              data-testid="diagram-editor"
+              data-ready={ready}
+              data-canvas={canvasTheme}
+              data-palette-theme={themeId}
+              data-revision={revision}
+              data-viewbox={`${viewbox.x} ${viewbox.y} ${viewbox.width} ${viewbox.height} ${viewbox.scale}`}
+              onContextMenu={openContextMenu}
             />
-          ) : null}
-          {loadError ? <p className="canvas__overlay canvas__overlay--error">{loadError}</p> : null}
-          {!ready && !loadError ? (
-            <p className="canvas__overlay">{t('открываю диаграмму…')}</p>
-          ) : null}
-          <div className="canvas-panels">
-            {problemsOpen ? (
-              <ProblemsPanel
-                report={validation}
-                stale={save.kind !== 'saved'}
-                busy={validationBusy}
-                error={validationError}
-                onSelect={openFinding}
-                onDownload={() => void downloadReport()}
-                downloading={reportDownloading}
-                onCheck={onCheck}
-                onClose={() => setProblemsOpen(false)}
-                highlighted={highlightedFinding}
-                scope={diagramId}
-                autoLayout={autoLayout}
-              />
+            {!inspectorOpen ? (
+              <button
+                type="button"
+                className="inspector-tab"
+                title={t('Открыть свойства')}
+                aria-label={t('Открыть свойства')}
+                onClick={() => setInspectorOpen(true)}
+              >
+                {t('Свойства')}{' '}
+              </button>
             ) : null}
-            {simulationOpen ? (
-              <SimulationPanel
-                report={simulation}
+            {presence.cursors.map((cursor) => {
+              const point = overlayPointFromDiagram(cursor, viewbox);
+              return (
+                <div
+                  key={cursor.connection_id}
+                  className="presence-cursor"
+                  style={{ left: point.x, top: point.y, color: cursor.color }}
+                  aria-hidden="true"
+                >
+                  <span className="presence-cursor__dot" />
+                  <span className="presence-cursor__name" style={{ background: cursor.color }}>
+                    {cursor.name}
+                  </span>
+                </div>
+              );
+            })}
+            {simulationOpen && simulation ? (
+              <SimulationTokens
+                steps={simulation.steps}
                 index={simulationIndex}
-                playing={simulationPlaying}
                 speed={simulationSpeed}
-                busy={simulationBusy}
-                error={simulationError}
-                onOpenError={openErrorElement}
-                variablesText={simulationVariablesText}
-                variablesError={simulationVariables.error}
-                onVariablesChange={setSimulationVariablesText}
-                eventsText={simulationEventsText}
-                eventsError={simulationEvents.error}
-                onEventsChange={setSimulationEventsText}
-                heatmap={simulationHeatmap}
-                onHeatmapChange={setSimulationHeatmap}
-                manual={simulationManual}
-                onManualChange={setSimulationManual}
-                onRun={() => void runSimulation({}, simulationVariables.variables)}
-                onChooseBranch={chooseSimulationBranch}
-                onStep={(next) => {
-                  if (!simulation) {
-                    return;
-                  }
-                  setSimulationPlaying(false);
-                  setSimulationIndex(Math.max(0, Math.min(next, simulation.steps.length - 1)));
-                }}
-                onTogglePlay={() => setSimulationPlaying((value) => !value)}
-                onSpeedChange={setSimulationSpeed}
-                onClose={() => {
-                  setSimulationOpen(false);
-                  setSimulationPlaying(false);
-                }}
-                scope={diagramId}
-                autoLayout={autoLayout}
-                variables={simulationVariables.variables}
-                choices={simulationChoices}
-                events={simulationEvents.events}
-                branchIndex={simulationBranchIndex}
+                nodes={simulationPoints.nodes}
+                flows={simulationPoints.flows}
+                runId={simulationRunId}
               />
             ) : null}
-            {commentsOpen ? (
-              <CommentsPanel
-                key={selected?.id ?? 'none'}
-                elementName={selected ? selected.businessObject.name || selected.id : null}
-                comments={comments}
-                currentUserId={currentUserId}
-                diagramOwnerId={ownerId}
-                isAdmin={isAdmin}
-                busy={commentsBusy}
-                error={commentsError}
-                total={commentsTotal}
-                hasMore={comments.length < commentsTotal}
-                loadingMore={commentsLoadingMore}
-                status={commentsStatus}
-                onlyMine={commentsOnlyMine}
-                onStatusChange={setCommentsStatus}
-                onOnlyMineChange={setCommentsOnlyMine}
-                onLoadMore={() => void loadMoreComments()}
-                subscribed={commentSubscription}
-                onToggleSubscription={() => void toggleCommentSubscription()}
-                onCreate={(body) => void addComment(body)}
-                onToggleResolved={(comment) => void toggleCommentResolved(comment)}
-                onDelete={(comment) => void removeComment(comment)}
-                onClose={() => setCommentsOpen(false)}
-                scope={diagramId}
-                autoLayout={autoLayout}
+            <StageBands
+              stages={stages}
+              pools={stagePools}
+              viewbox={viewbox}
+              onToggle={toggleStage}
+              onAdd={(stage) => addStageToPool(stage.poolId)}
+              onRename={renameStage}
+              onDocumentation={setDocsStage}
+              onResizePreview={previewStageResize}
+              onResizeCommit={commitStageResize}
+              onResizeCancel={cancelStageResize}
+            />
+            <LaneRoleStrip
+              lanes={laneRoles}
+              viewbox={viewbox}
+              selectedId={selected?.type === 'bpmn:Lane' ? selected.id : null}
+              onSelect={(laneId) => {
+                const active = modelerRef.current;
+                const lane = active?.get<ElementRegistryLike>('elementRegistry').get(laneId);
+                if (active && lane) {
+                  active.get<SelectionLike>('selection').select([lane]);
+                }
+              }}
+              onRename={(laneId) => {
+                const active = modelerRef.current;
+                const lane = active?.get<ElementRegistryLike>('elementRegistry').get(laneId);
+                if (active && lane) {
+                  active.get<SelectionLike>('selection').select([lane]);
+                  active.get<DirectEditingLike>('directEditing', false)?.activate(lane);
+                }
+              }}
+            />
+            {marquee ? (
+              <div
+                className="canvas-marquee"
+                style={{
+                  left: marquee.left,
+                  top: marquee.top,
+                  width: marquee.width,
+                  height: marquee.height,
+                }}
+                aria-hidden="true"
               />
             ) : null}
+            {loadError ? (
+              <p className="canvas__overlay canvas__overlay--error">{loadError}</p>
+            ) : null}
+            {!ready && !loadError ? (
+              <p className="canvas__overlay">{t('открываю диаграмму…')}</p>
+            ) : null}
+            <div className="canvas-panels">
+              {problemsOpen ? (
+                <ProblemsPanel
+                  report={validation}
+                  stale={save.kind !== 'saved'}
+                  busy={validationBusy}
+                  error={validationError}
+                  onSelect={openFinding}
+                  onDownload={() => void downloadReport()}
+                  downloading={reportDownloading}
+                  onCheck={onCheck}
+                  onClose={() => setProblemsOpen(false)}
+                  highlighted={highlightedFinding}
+                  scope={diagramId}
+                  autoLayout={autoLayout}
+                />
+              ) : null}
+              {simulationOpen ? (
+                <SimulationPanel
+                  report={simulation}
+                  index={simulationIndex}
+                  playing={simulationPlaying}
+                  speed={simulationSpeed}
+                  busy={simulationBusy}
+                  error={simulationError}
+                  onOpenError={openErrorElement}
+                  variablesText={simulationVariablesText}
+                  variablesError={simulationVariables.error}
+                  onVariablesChange={setSimulationVariablesText}
+                  eventsText={simulationEventsText}
+                  eventsError={simulationEvents.error}
+                  onEventsChange={setSimulationEventsText}
+                  heatmap={simulationHeatmap}
+                  onHeatmapChange={setSimulationHeatmap}
+                  manual={simulationManual}
+                  onManualChange={setSimulationManual}
+                  onRun={() => void runSimulation({}, simulationVariables.variables)}
+                  onChooseBranch={chooseSimulationBranch}
+                  onStep={(next) => {
+                    if (!simulation) {
+                      return;
+                    }
+                    setSimulationPlaying(false);
+                    setSimulationIndex(Math.max(0, Math.min(next, simulation.steps.length - 1)));
+                  }}
+                  onTogglePlay={() => setSimulationPlaying((value) => !value)}
+                  onSpeedChange={setSimulationSpeed}
+                  onClose={() => {
+                    setSimulationOpen(false);
+                    setSimulationPlaying(false);
+                  }}
+                  scope={diagramId}
+                  autoLayout={autoLayout}
+                  variables={simulationVariables.variables}
+                  choices={simulationChoices}
+                  events={simulationEvents.events}
+                  branchIndex={simulationBranchIndex}
+                />
+              ) : null}
+              {commentsOpen ? (
+                <CommentsPanel
+                  key={selected?.id ?? 'none'}
+                  elementName={selected ? selected.businessObject.name || selected.id : null}
+                  comments={comments}
+                  currentUserId={currentUserId}
+                  diagramOwnerId={ownerId}
+                  isAdmin={isAdmin}
+                  busy={commentsBusy}
+                  error={commentsError}
+                  total={commentsTotal}
+                  hasMore={comments.length < commentsTotal}
+                  loadingMore={commentsLoadingMore}
+                  status={commentsStatus}
+                  onlyMine={commentsOnlyMine}
+                  onStatusChange={setCommentsStatus}
+                  onOnlyMineChange={setCommentsOnlyMine}
+                  onLoadMore={() => void loadMoreComments()}
+                  subscribed={commentSubscription}
+                  onToggleSubscription={() => void toggleCommentSubscription()}
+                  onCreate={(body) => void addComment(body)}
+                  onToggleResolved={(comment) => void toggleCommentResolved(comment)}
+                  onDelete={(comment) => void removeComment(comment)}
+                  onClose={() => setCommentsOpen(false)}
+                  scope={diagramId}
+                  autoLayout={autoLayout}
+                />
+              ) : null}
+            </div>
           </div>
         </div>
       </div>

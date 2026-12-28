@@ -127,46 +127,61 @@ def restart_backend() -> None:
     _run(["docker", "restart", *ids])
 
 
-def start_job(version: str, install_dir: Path) -> dict[str, Any]:
+def start_job(
+    version: str, install_dir: Path, host_install_dir: Path | None = None
+) -> dict[str, Any]:
     if _job_running():
         msg = "обновление уже выполняется"
         raise RuntimeError(msg)
     image = _self_image()
-    host_dir = str(install_dir)
+    # Файл состояния лежит в каталоге установки: сервер читает его через
+    # /install (тот же каталог хоста, смонтированный в контейнер updater),
+    # а задание — через хостовый путь, смонтированный в контейнер задания.
+    host_dir = str(host_install_dir or install_dir)
     name = f"floc-updater-job-{int(time.time())}"
-    write_state(
-        install_dir,
-        {
-            "state": "starting",
-            "version": version,
-            "started_at": _now(),
-            "message": "запуск обновления",
-            "progress": 0,
-            "log": "",
-        },
-    )
-    _run(
-        [
-            "docker",
-            "run",
-            "-d",
-            "--rm",
-            "--name",
-            name,
-            "-v",
-            "/var/run/docker.sock:/var/run/docker.sock",
-            "-v",
-            f"{host_dir}:{host_dir}",
-            "-w",
-            host_dir,
-            "-e",
-            f"FLOC_JOB_ROOT={host_dir}",
-            image,
-            "python",
-            "/app/updater.py",
-            "job",
-        ]
-    )
+    state: dict[str, Any] = {
+        "state": "starting",
+        "version": version,
+        "started_at": _now(),
+        "message": "запуск обновления",
+        "progress": 0,
+        "log": "",
+    }
+    write_state(install_dir, state)
+    try:
+        _run(
+            [
+                "docker",
+                "run",
+                "-d",
+                "--rm",
+                "--name",
+                name,
+                "-v",
+                "/var/run/docker.sock:/var/run/docker.sock",
+                "-v",
+                f"{host_dir}:{host_dir}",
+                "-w",
+                host_dir,
+                "-e",
+                f"FLOC_JOB_ROOT={host_dir}",
+                image,
+                "python",
+                "/app/updater.py",
+                "job",
+            ]
+        )
+    except RuntimeError as exc:
+        write_state(
+            install_dir,
+            {
+                **state,
+                "state": "failed",
+                "finished_at": _now(),
+                "message": str(exc)[:500],
+            },
+        )
+        raise
     return read_state(install_dir)
 
 
@@ -330,11 +345,14 @@ class Handler(BaseHTTPRequestHandler):
         if not version.startswith("v"):
             version = f"v{version}"
         try:
-            state = start_job(version, _host_install_dir())
+            state = start_job(version, self._install_dir(), _host_install_dir())
         except RuntimeError as exc:
             message = str(exc)
             code = 409 if "уже выполняется" in message else 500
             self._send(code, {"error": message})
+            return
+        except OSError as exc:
+            self._send(500, {"error": f"не удалось записать состояние обновления: {exc}"})
             return
         self._send(200, {"available": True, **state})
 

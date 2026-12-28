@@ -22,7 +22,8 @@ def main() -> None:
     locations = [backend_dir / "migrations" / "versions", *installed_migration_locations(settings)]
     config.set_main_option("script_location", str(backend_dir / "migrations"))
     config.set_main_option("version_locations", " ".join(str(path) for path in locations))
-    command.upgrade(config, "head")
+    # Внешние модули заводят свои ветки миграций; `heads` применяет все ветки.
+    command.upgrade(config, "heads")
 
 
 if __name__ == "__main__":

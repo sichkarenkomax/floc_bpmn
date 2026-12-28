@@ -1,3 +1,24 @@
 {
-  "modules": []
+  "modules": [
+    {
+      "id": "kb",
+      "name": "База знаний",
+      "version": "0.1.0",
+      "description": "Страницы документации процессов: пространства, Markdown, оглавление, версии, привязка к диаграммам и элементам.",
+      "min_core_version": "0.6.4",
+      "permissions": [
+        {
+          "key": "kb.read",
+          "title": "Чтение базы знаний"
+        },
+        {
+          "key": "kb.edit",
+          "title": "Изменение базы знаний"
+        }
+      ],
+      "frontend_entry": "frontend/module.js",
+      "download_url": "https://github.com/sichkarenkomax/floc_bpmn/releases/download/v0.6.4/kb-0.1.0.tar.gz",
+      "sha256": "11e114bbba737ee7f42d664e98a6007c7fc45e29acc3b6dde6e87430afb06614"
+    }
+  ]
 }
