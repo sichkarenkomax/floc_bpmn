@@ -42,6 +42,23 @@ export function orthogonalAssociationWaypoints(source: Bounds, target: Bounds): 
   return [start, { x: start.x, y: midY }, { x: end.x, y: midY }, end];
 }
 
+/** Начало или конец линии оторваны от сторон фигур. */
+export function isAssociationDetached(waypoints: Point[], expected: Point[]): boolean {
+  if (waypoints.length === 0 || expected.length === 0) {
+    return true;
+  }
+  const first = waypoints[0]!;
+  const expectedFirst = expected[0]!;
+  const last = waypoints[waypoints.length - 1]!;
+  const expectedLast = expected[expected.length - 1]!;
+  return (
+    Math.abs(first.x - expectedFirst.x) > 0.5 ||
+    Math.abs(first.y - expectedFirst.y) > 0.5 ||
+    Math.abs(last.x - expectedLast.x) > 0.5 ||
+    Math.abs(last.y - expectedLast.y) > 0.5
+  );
+}
+
 /** Есть ли в маршруте диагональный отрезок (для проверок и миграции). */
 export function hasDiagonalSegment(waypoints: Point[]): boolean {
   for (let index = 1; index < waypoints.length; index += 1) {

@@ -19,7 +19,7 @@ export function StageBands({
 }: {
   stages: DiagramStage[];
   pools: StagePool[];
-  viewbox: { x: number; y: number; scale: number };
+  viewbox: { x: number; y: number; width: number; height: number; scale: number };
   onToggle: (stage: DiagramStage) => void;
   onAdd: (stage: DiagramStage) => void;
   onRename: (stage: DiagramStage, name: string) => void;
@@ -114,6 +114,51 @@ export function StageBands({
     setDrag(null);
   };
 
+  const nameEditor = (stage: DiagramStage) => (
+    <input
+      ref={inputRef}
+      className="stage-band__name-input"
+      value={draftName}
+      aria-label={t('Название этапа «{0}»', { 0: stage.name })}
+      autoFocus
+      onFocus={(event) => event.target.select()}
+      onChange={(event) => setDraftName(event.target.value)}
+      onBlur={() => commitName(stage)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          commitName(stage);
+        }
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          setEditingId(null);
+        }
+      }}
+    />
+  );
+
+  // Липкие названия у верхнего края холста: показываем, когда заголовок
+  // этапа ушёл за верхнюю границу при панораме или зуме.
+  const viewWidth = viewbox.width * viewbox.scale;
+  const sticky = stages.flatMap((stage) => {
+    const bounds = stageBounds(stage, pools, stages);
+    if (!bounds || bounds.width <= 0 || viewbox.scale <= 0) {
+      return [];
+    }
+    const rawLeft = (bounds.x - viewbox.x) * viewbox.scale;
+    const top = (bounds.y - viewbox.y) * viewbox.scale;
+    const bottom = (bounds.y + bounds.height - viewbox.y) * viewbox.scale;
+    const rawRight = rawLeft + bounds.width * viewbox.scale;
+    // Ярлык не выходит за свой этап: видимая часть этапа и есть его ширина.
+    const left = Math.max(0, rawLeft);
+    const width = Math.min(viewWidth, rawRight) - left;
+    if (top > -4 || bottom < 24 || width < 32) {
+      return [];
+    }
+    return [{ stage, left, width }];
+  });
+  const stickyIds = new Set(sticky.map((item) => item.stage.id));
+
   return (
     <div className="stage-bands" aria-label={t('Этапы схемы')}>
       {stages.map((stage) => {
@@ -176,27 +221,8 @@ export function StageBands({
               onDoubleClick={(event) => event.stopPropagation()}
             />
             <header className="stage-band__header">
-              {editingId === stage.id ? (
-                <input
-                  ref={inputRef}
-                  className="stage-band__name-input"
-                  value={draftName}
-                  aria-label={t('Название этапа «{0}»', { 0: stage.name })}
-                  autoFocus
-                  onFocus={(event) => event.target.select()}
-                  onChange={(event) => setDraftName(event.target.value)}
-                  onBlur={() => commitName(stage)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') {
-                      event.preventDefault();
-                      commitName(stage);
-                    }
-                    if (event.key === 'Escape') {
-                      event.preventDefault();
-                      setEditingId(null);
-                    }
-                  }}
-                />
+              {editingId === stage.id && !stickyIds.has(stage.id) ? (
+                nameEditor(stage)
               ) : (
                 <button
                   type="button"
@@ -297,6 +323,33 @@ export function StageBands({
           </section>
         );
       })}
+      {sticky.length > 0 ? (
+        <div className="stage-sticky" aria-label={t('Названия этапов')}>
+          {sticky.map(({ stage, left, width }) =>
+            editingId === stage.id ? (
+              <div key={stage.id} className="stage-sticky__editor" style={{ left, width }}>
+                {nameEditor(stage)}
+              </div>
+            ) : (
+              <button
+                key={stage.id}
+                type="button"
+                className="stage-sticky__label"
+                style={{ left, width }}
+                title={t('{0} — двойной щелчок, чтобы переименовать', { 0: stage.name })}
+                aria-label={t('Этап «{0}»', { 0: stage.name })}
+                data-stage-sticky={stage.id}
+                onDoubleClick={() => {
+                  setDraftName(stage.name);
+                  setEditingId(stage.id);
+                }}
+              >
+                {stage.name || t('Без названия')}
+              </button>
+            ),
+          )}
+        </div>
+      ) : null}
       <ContextMenu menu={stageMenu} onClose={() => setStageMenu(null)} />
     </div>
   );

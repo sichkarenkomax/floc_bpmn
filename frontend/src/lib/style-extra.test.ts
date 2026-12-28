@@ -234,6 +234,13 @@ describe('applyExternalLabelLayout', () => {
 
     applyStyleToGfx(gfx, { $attrs: { 'bs:stroke-style': 'solid' } }, 'bpmn:Group');
     expect(rect.style.strokeDasharray).toBe('none');
+
+    // Ручной цвет или перерисовка могут оставить рамку без пунктира:
+    // нотационный пунктир возвращается, даже если dasharray уже сброшен.
+    const bare = document.createElementNS(SVG_NS, 'rect');
+    visual.append(bare);
+    applyStyleToGfx(gfx, undefined, 'bpmn:Group');
+    expect(bare.style.strokeDasharray).toBe('10 6');
     cleanup();
   });
 

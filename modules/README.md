@@ -14,6 +14,12 @@ modules/<id>/
   tests/, README.md
 ```
 
+Опубликованные модули:
+
+- `kb/` — «База знаний» (`kb.read`, `kb.edit`): пространства и страницы,
+  Markdown, оглавление, версии, привязка к диаграммам и элементам. Описание —
+  [`kb/README.md`](kb/README.md).
+
 `modules/catalog.json` перечисляет опубликованные версии: `id`, `name`,
 `version`, `description`, `min_core_version`, `permissions`, `frontend_entry`,
 `download_url` (архив tar.gz в GitHub Releases) и `sha256` архива.

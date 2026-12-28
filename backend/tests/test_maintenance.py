@@ -144,4 +144,24 @@ async def test_update_proxy_calls_updater(monkeypatch: Any) -> None:
 
         bad = await api.post(f"{API}/admin/update", json={"version": "latest; rm -rf /"})
         assert bad.status_code == 400
+        assert bad.json()["detail"]["code"] == "BadVersion"
+        assert "latest; rm -rf /" in bad.json()["detail"]["message"]
     assert ("POST", "/run", {"version": "v0.5.0"}) in calls
+
+
+async def test_update_without_version_and_without_github(monkeypatch: Any) -> None:
+    settings = Settings(
+        environment="test",
+        auth_allow_anonymous=True,
+        update_updater_url="http://updater:8090",
+        update_updater_token="secret",
+    )
+
+    async def no_release(_settings: Settings, *, refresh: bool = False) -> None:
+        return None
+
+    monkeypatch.setattr(maintenance, "_fetch_latest", no_release)
+    async with _app_client(settings) as api:
+        unknown = await api.post(f"{API}/admin/update", json={})
+    assert unknown.status_code == 502
+    assert unknown.json()["detail"]["code"] == "VersionUnknown"

@@ -18,6 +18,13 @@ import {
   DEFAULT_RESIZE_TASKS,
 } from '../../lib/diagram-settings';
 import { isElementLocked } from '../../lib/lock';
+import {
+  laneGeometry,
+  planLaneMove,
+  planLaneResize,
+  type LaneResizeMember,
+  type LaneResizePlan,
+} from '../../lib/lane-layout';
 import { proportionalAnchor, type Bounds, type Point } from '../../lib/resize-anchors';
 import type { StagePool, StageResizeResult } from '../../lib/stages';
 import { readExtendedStyle } from '../../lib/style-extra';
@@ -26,6 +33,7 @@ import type {
   CanvasLike,
   DiagramElement,
   ElementRegistryLike,
+  ModelingLike,
   SelectionLike,
 } from './editor-types';
 import { t } from '../../lib/i18n';
@@ -571,6 +579,57 @@ export class ResizeAllShapesRules extends RuleProvider {
   }
 }
 
+/**
+ * Дорожка растёт без сжатия соседних: остальные дорожки вместе с элементами
+ * сдвигаются вниз или вверх (в зависимости от стороны, которую тянут).
+ * Слушатель стоит после ResizeLaneBehavior (1501) и до ResizeBehavior (1500):
+ * первый выставляет balanced по модификатору, второй считает ограничения.
+ */
+export class LaneResizeSpaceProvider {
+  static $inject = ['eventBus', 'commandStack'];
+
+  constructor(
+    eventBus: {
+      on: (
+        event: string,
+        priority: number,
+        handler: (event: {
+          context?: {
+            shape?: DiagramElement;
+            balanced?: boolean;
+            canExecute?: boolean;
+            newBounds?: Bounds;
+          };
+        }) => boolean | undefined,
+      ) => void;
+    },
+    commandStack: CommandStackLike,
+  ) {
+    // Своё изменение размера: элементы меняют положение, а не размер.
+    eventBus.on('resize.end', 1600, (event) => {
+      const context = event.context;
+      const shape = context?.shape;
+      if (shape?.type !== 'bpmn:Lane') {
+        return undefined;
+      }
+      const bounds = context?.newBounds;
+      if (context?.canExecute && bounds) {
+        commandStack.execute('lane.pushResize', {
+          shape,
+          newBounds: {
+            x: Math.round(bounds.x),
+            y: Math.round(bounds.y),
+            width: Math.round(bounds.width),
+            height: Math.round(bounds.height),
+          },
+        });
+      }
+      // Дальше штатный ResizeLaneBehavior не нужен: он растягивает элементы.
+      return false;
+    });
+  }
+}
+
 /** Пересоздаёт ручки выбранного элемента после смены настроек ресайза. */
 export function refreshResizeHandles(modeler: Modeler): void {
   const selection = modeler.get<SelectionLike>('selection');
@@ -585,6 +644,8 @@ interface LaneResizeLike {
   canResize: (context: { shape: DiagramElement; direction: string }) => boolean;
   activate: (event: MouseEvent | TouchEvent, shape: DiagramElement, direction: string) => void;
 }
+
+const LANE_RESIZE_DIRECTIONS = new Set(['n', 's', 'e', 'se']);
 
 /**
  * Дорожка — широкая фигура, и штатные ручки bpmn-js стоят только в 8 точках.
@@ -622,6 +683,13 @@ export function syncLaneResizeBands(
   const resize = modeler.get<LaneResizeLike>('resize');
   if (!resize) {
     return;
+  }
+  // Верхний край тянет соседнюю дорожку сверху, поэтому рамка и содержимое
+  // расходятся. Скрываем левые ручки: левый край — это шапка пула.
+  for (const handle of layer.querySelectorAll<SVGElement>(
+    '.djs-resizer-w, .djs-resizer-nw, .djs-resizer-ne, .djs-resizer-sw',
+  )) {
+    handle.style.display = 'none';
   }
   const zoom = modeler.get<CanvasLike>('canvas').viewbox().scale || 1;
   // Полоса остаётся удобной на любом масштабе: ~10 px на экране.
@@ -688,6 +756,11 @@ export function syncLaneResizeBands(
   );
 
   for (const spec of bands) {
+    // Дорожку тянем за низ, право и верх (верх меняет размер соседа сверху).
+    // Левая граница — это шапка пула, её не трогаем.
+    if (!LANE_RESIZE_DIRECTIONS.has(spec.direction)) {
+      continue;
+    }
     if (!resize.canResize({ shape: element, direction: spec.direction })) {
       continue;
     }
@@ -719,6 +792,8 @@ export interface CommandEventLike {
     connection?: DiagramElement;
     shape?: DiagramElement;
     shapes?: DiagramElement[];
+    movingShapes?: DiagramElement[];
+    resizingShapes?: DiagramElement[];
   };
 }
 
@@ -774,19 +849,23 @@ export class AssociationRoutingProvider {
       }
     };
 
-    const reroute = (event: CommandEventLike) => {
-      const context = event.context ?? {};
-      const changedIds = new Set(
-        [context.shape, ...(context.shapes ?? [])]
-          .filter((shape): shape is DiagramElement => Boolean(shape))
-          .map((shape) => shape.id),
-      );
+    // Внутри spaceTool (добавление дорожки, изменение размера дорожки, инструмент
+    // пространства) и elements.move (перемещение нескольких фигур) bpmn-js сам
+    // сдвигает waypoints связей после переноса фигур. Если пересчитать связь во
+    // время вложенных shape.move/shape.resize, последующий сдвиг waypoints
+    // сместит её ещё раз — линия уедет от фигур. Поэтому внутри этих команд
+    // пересчёт не делаем, а пересчитываем один раз после их завершения.
+    let inSpaceTool = false;
+    let inElementsMove = false;
+
+    const rerouteAffected = (shapes: DiagramElement[], connection?: DiagramElement) => {
+      const changedIds = new Set(shapes.map((shape) => shape.id));
       for (const element of registry.getAll()) {
         if (!element.type.endsWith('Association')) {
           continue;
         }
         const affected =
-          element === context.connection ||
+          element === connection ||
           (element.source ? changedIds.has(element.source.id) : false) ||
           (element.target ? changedIds.has(element.target.id) : false);
         if (affected) {
@@ -795,13 +874,45 @@ export class AssociationRoutingProvider {
       }
     };
 
+    const reroute = (event: CommandEventLike) => {
+      if (inSpaceTool || inElementsMove) {
+        return;
+      }
+      const context = event.context ?? {};
+      const shapes = [context.shape, ...(context.shapes ?? [])].filter(
+        (shape): shape is DiagramElement => Boolean(shape),
+      );
+      rerouteAffected(shapes, context.connection);
+    };
+
+    eventBus.on('commandStack.spaceTool.preExecute', 1500, () => {
+      inSpaceTool = true;
+    });
+    eventBus.on('commandStack.spaceTool.postExecuted', 1500, (event) => {
+      inSpaceTool = false;
+      const context = event.context ?? {};
+      rerouteAffected([...(context.movingShapes ?? []), ...(context.resizingShapes ?? [])]);
+    });
+    eventBus.on('commandStack.spaceTool.reverted', 1500, () => {
+      inSpaceTool = false;
+    });
+    eventBus.on('commandStack.elements.move.preExecute', 1500, () => {
+      inElementsMove = true;
+    });
+    eventBus.on('commandStack.elements.move.postExecuted', 1500, (event) => {
+      inElementsMove = false;
+      rerouteAffected((event.context?.shapes ?? []).filter(Boolean));
+    });
+    eventBus.on('commandStack.elements.move.reverted', 1500, () => {
+      inElementsMove = false;
+    });
+
     eventBus.on(
       [
         'commandStack.connection.create.postExecuted',
         'commandStack.connection.reconnect.postExecuted',
         'commandStack.shape.move.postExecuted',
         'commandStack.shape.resize.postExecuted',
-        'commandStack.elements.move.postExecuted',
       ],
       1500,
       reroute,
@@ -1057,8 +1168,458 @@ export const resizableOutlineModule = {
 };
 
 export const resizeModule = {
-  __init__: ['resizeAllRules'],
+  __init__: ['resizeAllRules', 'laneResizeSpace'],
   resizeAllRules: ['type', ResizeAllShapesRules],
+  laneResizeSpace: ['type', LaneResizeSpaceProvider],
+};
+
+interface LaneModdle {
+  id?: string;
+  flowNodeRef?: { id?: string }[];
+  $parent?: {
+    id?: string;
+    lanes?: unknown[];
+    get?: (name: string) => unknown;
+  };
+}
+
+interface LaneModelingLike extends ModelingLike {
+  updateModdleProperties: (
+    element: DiagramElement,
+    moddleElement: unknown,
+    properties: Record<string, unknown>,
+  ) => void;
+}
+
+function laneOwnerIds(lane: DiagramElement): Set<string> {
+  const bo = lane.businessObject as unknown as LaneModdle;
+  return new Set(
+    (bo.flowNodeRef ?? []).map((ref) => ref?.id).filter((id): id is string => Boolean(id)),
+  );
+}
+
+/** Фигуры, которые лежат в дорожке: по ссылкам flowNodeRef и по центру в её рамках. */
+function shapesInLane(
+  all: DiagramElement[],
+  lane: DiagramElement,
+  ownerIds: Set<string>,
+): DiagramElement[] {
+  const x = lane.x;
+  const y = lane.y;
+  const width = lane.width;
+  const height = lane.height;
+  if (
+    typeof x !== 'number' ||
+    typeof y !== 'number' ||
+    typeof width !== 'number' ||
+    typeof height !== 'number'
+  ) {
+    return [];
+  }
+  const candidates = all.filter((element) => {
+    if (
+      element.type === 'label' ||
+      element.type === 'bpmn:Lane' ||
+      element.type === 'bpmn:Participant' ||
+      element.waypoints ||
+      (element.source && element.target)
+    ) {
+      return false;
+    }
+    if (
+      typeof element.x !== 'number' ||
+      typeof element.y !== 'number' ||
+      typeof element.width !== 'number' ||
+      typeof element.height !== 'number'
+    ) {
+      return false;
+    }
+    if (element.id === lane.id) {
+      return false;
+    }
+    const centerX = element.x + element.width / 2;
+    const centerY = element.y + element.height / 2;
+    const inside = centerX >= x && centerX <= x + width && centerY >= y && centerY <= y + height;
+    return inside || (element.businessObject?.id ? ownerIds.has(element.businessObject.id) : false);
+  });
+  const candidateIds = new Set(candidates.map((element) => element.id));
+  return candidates.filter((element) => {
+    let parent = element.parent;
+    while (parent) {
+      if (candidateIds.has(parent.id)) {
+        return false;
+      }
+      parent = parent.parent;
+    }
+    return true;
+  });
+}
+
+/** Меняет выбранную дорожку местами с соседней вместе с её элементами. */
+export class LaneReorderHandler {
+  static $inject = ['modeling', 'elementRegistry'];
+
+  private readonly modeling: LaneModelingLike;
+  private readonly registry: ElementRegistryLike;
+
+  constructor(modeling: LaneModelingLike, elementRegistry: ElementRegistryLike) {
+    this.modeling = modeling;
+    this.registry = elementRegistry;
+  }
+
+  preExecute(context: { shape?: DiagramElement; step?: -1 | 1 }): void {
+    const lane = context.shape;
+    const step = context.step;
+    if (!lane || lane.type !== 'bpmn:Lane' || (step !== -1 && step !== 1)) {
+      return;
+    }
+    const all = this.registry.getAll();
+    const siblings = all.filter(
+      (element) =>
+        element.type === 'bpmn:Lane' &&
+        element.businessObject?.$parent === lane.businessObject?.$parent &&
+        typeof element.x === 'number' &&
+        typeof element.y === 'number' &&
+        typeof element.width === 'number' &&
+        typeof element.height === 'number',
+    );
+    const plan = planLaneMove(
+      siblings.map((element) =>
+        laneGeometry({
+          id: element.id,
+          x: element.x!,
+          y: element.y!,
+          width: element.width!,
+          height: element.height!,
+          di: element.di,
+        }),
+      ),
+      lane.id,
+      step,
+    );
+    if (!plan) {
+      return;
+    }
+    const byId = new Map(siblings.map((element) => [element.id, element]));
+    const moved = new Set<string>();
+    for (const update of plan.updates) {
+      const target = byId.get(update.id);
+      if (!target) {
+        continue;
+      }
+      const elements = shapesInLane(all, target, laneOwnerIds(target)).filter(
+        (element) => !moved.has(element.id),
+      );
+      if (elements.length > 0 && (update.dx !== 0 || update.dy !== 0)) {
+        for (const element of elements) {
+          moved.add(element.id);
+        }
+        this.modeling.moveElements(elements, { x: update.dx, y: update.dy });
+      }
+    }
+    for (const update of plan.updates) {
+      const target = byId.get(update.id);
+      if (target) {
+        this.modeling.resizeShape(target, update.bounds);
+      }
+    }
+    const laneSet = (lane.businessObject as unknown as LaneModdle).$parent;
+    const current = typeof laneSet?.get === 'function' ? laneSet.get('lanes') : laneSet?.lanes;
+    if (laneSet && Array.isArray(current)) {
+      const boById = new Map(siblings.map((element) => [element.id, element.businessObject]));
+      const ordered = plan.order
+        .map((id) => boById.get(id))
+        .filter((bo): bo is DiagramElement['businessObject'] => Boolean(bo));
+      if (ordered.length === current.length) {
+        this.modeling.updateModdleProperties(lane, laneSet, { lanes: ordered });
+      }
+    }
+  }
+
+  execute(): void {}
+
+  revert(): void {}
+}
+
+/**
+ * План изменения размера дорожки по её новым рамкам. Общий для команды и для
+ * превью: оба должны видеть один и тот же сдвиг элементов.
+ */
+export function computeLaneResizePlan(
+  registry: ElementRegistryLike,
+  lane: DiagramElement,
+  newBounds: Bounds,
+): LaneResizePlan | null {
+  if (
+    lane.type !== 'bpmn:Lane' ||
+    typeof lane.x !== 'number' ||
+    typeof lane.y !== 'number' ||
+    typeof lane.width !== 'number' ||
+    typeof lane.height !== 'number'
+  ) {
+    return null;
+  }
+  const all = registry.getAll();
+  const laneSet = (lane.businessObject as unknown as LaneModdle).$parent;
+  const siblings = all.filter(
+    (element) =>
+      element.type === 'bpmn:Lane' &&
+      element.businessObject?.$parent === laneSet &&
+      typeof element.x === 'number' &&
+      typeof element.y === 'number' &&
+      typeof element.width === 'number' &&
+      typeof element.height === 'number',
+  );
+  const members: LaneResizeMember[] = [];
+  for (const sibling of siblings) {
+    for (const element of shapesInLane(all, sibling, laneOwnerIds(sibling))) {
+      members.push({
+        id: element.id,
+        laneId: sibling.id,
+        x: element.x!,
+        y: element.y!,
+        width: element.width!,
+        height: element.height!,
+      });
+    }
+  }
+  return planLaneResize({
+    lane: laneGeometry({
+      id: lane.id,
+      x: lane.x,
+      y: lane.y,
+      width: lane.width,
+      height: lane.height,
+      di: lane.di,
+    }),
+    newBounds,
+    siblings: siblings.map((element) =>
+      laneGeometry({
+        id: element.id,
+        x: element.x!,
+        y: element.y!,
+        width: element.width!,
+        height: element.height!,
+        di: element.di,
+      }),
+    ),
+    members,
+  });
+}
+
+/**
+ * Изменение размера дорожки без изменения размеров элементов: граница толкает
+ * элементы (они меняют положение), соседние дорожки сдвигаются целиком вместе
+ * с содержимым, и всё это одной командой отмены.
+ */
+export class LaneResizeHandler {
+  static $inject = ['modeling', 'elementRegistry'];
+
+  private readonly modeling: ModelingLike;
+  private readonly registry: ElementRegistryLike;
+
+  constructor(modeling: ModelingLike, elementRegistry: ElementRegistryLike) {
+    this.modeling = modeling;
+    this.registry = elementRegistry;
+  }
+
+  preExecute(context: { shape?: DiagramElement; newBounds?: Bounds }): void {
+    const lane = context.shape;
+    const newBounds = context.newBounds;
+    if (!lane || !newBounds) {
+      return;
+    }
+    const plan = computeLaneResizePlan(this.registry, lane, newBounds);
+    if (!plan) {
+      return;
+    }
+    const all = this.registry.getAll();
+    const byId = new Map(all.map((element) => [element.id, element]));
+    const groups = new Map<string, DiagramElement[]>();
+    for (const move of plan.moves) {
+      const element = byId.get(move.id);
+      if (!element) {
+        continue;
+      }
+      const key = `${move.dx}:${move.dy}`;
+      const group = groups.get(key);
+      if (group) {
+        group.push(element);
+      } else {
+        groups.set(key, [element]);
+      }
+    }
+    // Пул только растёт. Верх пула двигаем, только если у первой дорожки нет
+    // соседа сверху и тянут именно её верх.
+    const pool = lane.parent;
+    if (pool?.type === 'bpmn:Participant') {
+      const current = this.registry.get(pool.id) ?? pool;
+      const lanesNow = [
+        { x: plan.lane.x, y: plan.lane.y, width: plan.lane.width, height: plan.lane.height },
+        ...plan.laneResizes.map((item) => item.bounds),
+        ...plan.laneMoves.map((move) => {
+          const sibling = byId.get(move.id);
+          return {
+            x: (sibling?.x ?? 0) + move.dx,
+            y: (sibling?.y ?? 0) + move.dy,
+            width: sibling?.width ?? 0,
+            height: sibling?.height ?? 0,
+          };
+        }),
+      ];
+      const needRight = Math.max(...lanesNow.map((item) => item.x + item.width));
+      const needBottom = Math.max(...lanesNow.map((item) => item.y + item.height));
+      const poolTopMoves = plan.lane.y !== lane.y && plan.laneResizes.length === 0;
+      const top = poolTopMoves ? plan.lane.y : (current.y ?? 0);
+      const bottomEdge = Math.max((current.y ?? 0) + (current.height ?? 0), needBottom);
+      // Ширина пула равна ширине дорожек: тянуть правый край дорожки — значит
+      // менять ширину пула, а не отрывать дорожку от его границы.
+      const width = Math.max(1, Math.max(needRight, plan.poolRight) - (current.x ?? 0));
+      const height = bottomEdge - top;
+      if (width !== current.width || height !== current.height || top !== current.y) {
+        this.modeling.resizeShape(pool, { x: current.x ?? 0, y: top, width, height });
+      }
+    }
+    this.modeling.resizeShape(lane, plan.lane);
+    for (const resize of plan.laneResizes) {
+      const sibling = byId.get(resize.id);
+      if (sibling) {
+        this.modeling.resizeShape(sibling, resize.bounds);
+      }
+    }
+    for (const move of plan.laneMoves) {
+      const sibling = byId.get(move.id);
+      if (sibling) {
+        this.modeling.resizeShape(sibling, {
+          x: sibling.x! + move.dx,
+          y: sibling.y! + move.dy,
+          width: sibling.width!,
+          height: sibling.height!,
+        });
+      }
+    }
+    // Элементы двигаем последними: если пул уже вмещает дорожки, авто-подгонка
+    // bpmn-js не трогает их размеры.
+    for (const [key, elements] of groups) {
+      const [dx, dy] = key.split(':').map(Number);
+      if (elements.length === 0 || (dx === 0 && dy === 0)) {
+        continue;
+      }
+      this.modeling.moveElements(elements, { x: dx!, y: dy! });
+    }
+  }
+
+  execute(): void {}
+
+  revert(): void {}
+}
+
+interface LanePreviewEntry {
+  gfx: SVGGElement;
+  previous: string | null;
+}
+
+const lanePreviewState = new WeakMap<Modeler, Map<string, LanePreviewEntry>>();
+
+/** Возвращает сдвинутые элементы на место. */
+export function clearLaneResizePreview(modeler: Modeler): void {
+  const entries = lanePreviewState.get(modeler);
+  if (!entries) {
+    return;
+  }
+  for (const entry of entries.values()) {
+    if (entry.previous === null) {
+      entry.gfx.removeAttribute('transform');
+    } else {
+      entry.gfx.setAttribute('transform', entry.previous);
+    }
+  }
+  entries.clear();
+}
+
+/**
+ * Живое превью ресайза дорожки: diagram-js двигает только рамку, поэтому
+ * соседние дорожки и их содержимое сдвигаем на экране сами, до команды.
+ * Возвращает рамку после ограничений у элементов — её же показываем вместо
+ * рамки под курсором.
+ */
+export function showLaneResizePreview(
+  modeler: Modeler,
+  lane: DiagramElement,
+  newBounds: Bounds,
+): Bounds | null {
+  clearLaneResizePreview(modeler);
+  const registry = modeler.get<ElementRegistryLike>('elementRegistry');
+  const plan = computeLaneResizePlan(registry, lane, newBounds);
+  if (!plan) {
+    return null;
+  }
+  let entries = lanePreviewState.get(modeler);
+  if (!entries) {
+    entries = new Map();
+    lanePreviewState.set(modeler, entries);
+  }
+  const offsets = new Map<string, { dx: number; dy: number }>();
+  for (const resize of plan.laneResizes) {
+    const sibling = registry.get(resize.id);
+    if (sibling) {
+      offsets.set(resize.id, {
+        dx: resize.bounds.x - (sibling.x ?? 0),
+        dy: resize.bounds.y - (sibling.y ?? 0),
+      });
+    }
+  }
+  for (const move of plan.laneMoves) {
+    offsets.set(move.id, { dx: move.dx, dy: move.dy });
+  }
+  for (const move of plan.moves) {
+    offsets.set(move.id, { dx: move.dx, dy: move.dy });
+  }
+  const apply = (id: string, dx: number, dy: number) => {
+    const element = registry.get(id);
+    const gfx = element ? registry.getGraphics(element) : undefined;
+    if (!gfx || (dx === 0 && dy === 0)) {
+      return;
+    }
+    if (!entries!.has(id)) {
+      entries!.set(id, { gfx, previous: gfx.getAttribute('transform') });
+    }
+    const previous = entries!.get(id)!.previous;
+    gfx.setAttribute('transform', `${previous ? `${previous} ` : ''}translate(${dx},${dy})`);
+  };
+  for (const [id, offset] of offsets) {
+    if (id !== lane.id) {
+      apply(id, offset.dx, offset.dy);
+    }
+  }
+  // Потоки, у которых оба конца едут одинаково, сдвигаем вместе с концами.
+  for (const element of registry.getAll()) {
+    const source = element.source?.id;
+    const target = element.target?.id;
+    if (!source || !target) {
+      continue;
+    }
+    const from = offsets.get(source);
+    const to = offsets.get(target);
+    if (from && to && from.dx === to.dx && from.dy === to.dy) {
+      apply(element.id, from.dx, from.dy);
+    }
+  }
+  return plan.lane;
+}
+
+export class LaneCommandsProvider {
+  static $inject = ['commandStack'];
+
+  constructor(commandStack: CommandStackLike) {
+    commandStack.registerHandler('lane.reorder', LaneReorderHandler as never);
+    commandStack.registerHandler('lane.pushResize', LaneResizeHandler as never);
+  }
+}
+
+export const laneCommandsModule = {
+  __init__: ['laneCommands'],
+  laneCommands: ['type', LaneCommandsProvider],
 };
 
 export interface ModdleLike {
@@ -1070,7 +1631,7 @@ export interface StageDragState {
   pool: StagePool;
   minWidth: number;
   movingElements: DiagramElement[];
-  previewElements: { gfx: SVGGElement; transform: string }[];
+  previewElements: { gfx: SVGGElement; transform: string | null }[];
   poolRects: { rect: SVGRectElement; width: number }[];
   preview: StageResizeResult;
 }

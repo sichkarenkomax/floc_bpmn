@@ -13,7 +13,11 @@ import { loadCustomTypes, readCustomTypeId } from '../../lib/custom-types';
 import type { DefinitionsLike } from '../../lib/diagram-settings';
 import { manualFill, manualStroke } from '../../lib/diagram-theme';
 import type { InspectorElement } from '../../lib/inspector';
-import { hasDiagonalSegment, orthogonalAssociationWaypoints } from '../../lib/association-route';
+import {
+  hasDiagonalSegment,
+  isAssociationDetached,
+  orthogonalAssociationWaypoints,
+} from '../../lib/association-route';
 import {
   moveGroupsToFront,
   renderFrameBackgrounds,
@@ -417,7 +421,10 @@ function isInRoot(element: DiagramElement, root: DiagramElement): boolean {
   return false;
 }
 
-/** Чинит старые ассоциации с диагональными сегментами при открытии схемы. */
+/**
+ * Чинит старые ассоциации при открытии схемы: диагональные сегменты и линии,
+ * чьи концы оторвались от фигур (например, после сдвига дорожки на 120 px).
+ */
 export function normalizeImportedAssociations(modeler: Modeler): boolean {
   const registry = modeler.get<ElementRegistryLike>('elementRegistry');
   const modeling = modeler.get<ModelingLike>('modeling');
@@ -431,10 +438,12 @@ export function normalizeImportedAssociations(modeler: Modeler): boolean {
     if (!sourceBounds || !targetBounds) {
       continue;
     }
-    if (!hasDiagonalSegment((element.waypoints ?? []) as LayoutPoint[])) {
+    const current = (element.waypoints ?? []) as LayoutPoint[];
+    const expected = orthogonalAssociationWaypoints(sourceBounds, targetBounds);
+    if (!hasDiagonalSegment(current) && !isAssociationDetached(current, expected)) {
       continue;
     }
-    modeling.updateWaypoints(element, orthogonalAssociationWaypoints(sourceBounds, targetBounds));
+    modeling.updateWaypoints(element, expected);
     changed = true;
   }
   return changed;

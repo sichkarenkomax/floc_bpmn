@@ -559,6 +559,9 @@ const DASH: Record<string, string | undefined> = {
   dotted: '1 3',
 };
 
+/** Пунктир группы по умолчанию: как у bpmn-js, но без пустой доли. */
+const GROUP_DASH = '10 6';
+
 /** Применяет стили к отрисованному SVG-элементу (gfx из bpmn-js). */
 export function applyStyleToGfx(
   gfx: SVGGElement | undefined,
@@ -641,9 +644,14 @@ export function applyStyleToGfx(
         }
       } else if (dash !== undefined) {
         child.style.strokeDasharray = dash;
-      } else if (type !== 'bpmn:Group') {
-        // У группы пунктир задаёт сам bpmn-js; не сбрасываем его без явного
-        // выбора стиля линии в инспекторе.
+      } else if (type === 'bpmn:Group') {
+        // Пунктир — часть нотации группы, а не ручной стиль. Возвращаем его,
+        // если предыдущий слой стилей или перерисовка после ручного цвета
+        // успели сбросить dasharray: иначе рамка станет сплошной.
+        if (!child.style.strokeDasharray) {
+          child.style.strokeDasharray = GROUP_DASH;
+        }
+      } else {
         child.style.strokeDasharray = '';
       }
     }

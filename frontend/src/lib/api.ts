@@ -171,6 +171,28 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Текст ошибки из тела ответа FastAPI (`HTTPException(detail={...})`).
+ * Сервер присылает `{ detail: { code, message, line, column } }`; показываем
+ * причину, а не только код ответа.
+ */
+export function describeApiErrorDetail(detail: unknown): string {
+  const body = (detail as { detail?: unknown } | null | undefined)?.detail ?? detail;
+  if (typeof body === 'string') {
+    return body.trim();
+  }
+  if (!body || typeof body !== 'object') {
+    return '';
+  }
+  const record = body as { message?: unknown; line?: unknown; column?: unknown };
+  const message = typeof record.message === 'string' ? record.message.trim() : '';
+  const line = typeof record.line === 'number' ? record.line : undefined;
+  if (!message) {
+    return '';
+  }
+  return line === undefined ? message : t('{0} (строка {1})', { 0: message, 1: line });
+}
+
 function withAuth(init?: RequestInit): RequestInit {
   const token = getToken();
   if (!token) {
