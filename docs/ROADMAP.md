@@ -2029,6 +2029,16 @@ self-hosted через Docker; целевые пользователи — би�
   этого `latest` указывал на `v0.2`, так как у `v0.3` не было release-объекта).
   Проверки: CI PR (backend, frontend, миграции, образы, CodeQL),
   `docker compose config` production-профиля, `bash -n scripts/*.sh`.
+- **28.12.2026 (выпуск `v0.6.6`)** — версия поднята до 0.6.6
+  (`pyproject.toml`, `uv.lock`, `package.json`, `package-lock.json`,
+  `config.py`, `test_health.py`, `.env.example`, бейдж рельса), релиз-ноты —
+  `docs/releases/v0.6.6.md`. После удаления дорожки пул встаёт ровно по краям
+  оставшихся дорожек: `planPoolFit` считает рамку пула, провайдер
+  `LaneDeleteFitProvider` применяет её в `shape.delete.postExecuted` (одна
+  отмена на удаление). Удаление этапа: пункт «Удалить этап» в меню этапа и
+  `removeStage`. Проверки: `lane-layout.test.ts` (18), `stages.test.ts`,
+  typecheck, eslint, prettier. UI в браузере не проверялся: Chromium в
+  окружении нет.
 - **28.12.2026 (выпуск `v0.6.5`)** — версия поднята до 0.6.5
   (`pyproject.toml`, `uv.lock`, `package.json`, `package-lock.json`,
   `config.py`, `.env.example`, бейдж рельса), релиз-ноты —

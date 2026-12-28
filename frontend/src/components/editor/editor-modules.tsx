@@ -19,9 +19,11 @@ import {
 } from '../../lib/diagram-settings';
 import { isElementLocked } from '../../lib/lock';
 import {
+  isHorizontalLane,
   laneGeometry,
   planLaneMove,
   planLaneResize,
+  planPoolFit,
   type LaneResizeMember,
   type LaneResizePlan,
 } from '../../lib/lane-layout';
@@ -1617,9 +1619,88 @@ export class LaneCommandsProvider {
   }
 }
 
+/**
+ * После удаления дорожки пул совпадает с краями оставшихся дорожек: верх и низ
+ * (у вертикального пула — право) обрезаются по дорожкам. Слушатель стоит после
+ * DeleteLaneBehavior (500): тот растягивает соседей, но пул не трогает, и без
+ * подгонки пул сохраняет прежнюю высоту с пустой полосой.
+ */
+export class LaneDeleteFitProvider {
+  static $inject = ['eventBus', 'elementRegistry', 'modeling'];
+
+  constructor(
+    eventBus: {
+      on: (
+        event: string,
+        priority: number,
+        handler: (event: {
+          context?: {
+            shape?: DiagramElement;
+            hints?: { nested?: boolean };
+          };
+        }) => void,
+      ) => void;
+    },
+    elementRegistry: ElementRegistryLike,
+    modeling: ModelingLike,
+  ) {
+    eventBus.on('commandStack.shape.delete.postExecuted', 400, (event) => {
+      const lane = event.context?.shape;
+      if (lane?.type !== 'bpmn:Lane' || event.context?.hints?.nested) {
+        return;
+      }
+      const ctxEl = event.context as unknown as { oldParent?: DiagramElement };
+      const pool = ctxEl.oldParent;
+      if (
+        !pool ||
+        pool.type !== 'bpmn:Participant' ||
+        typeof pool.x !== 'number' ||
+        typeof pool.y !== 'number' ||
+        typeof pool.width !== 'number' ||
+        typeof pool.height !== 'number'
+      ) {
+        return;
+      }
+      const lanes = elementRegistry
+        .getAll()
+        .filter(
+          (element) =>
+            element.type === 'bpmn:Lane' &&
+            element.parent === pool &&
+            typeof element.x === 'number' &&
+            typeof element.y === 'number' &&
+            typeof element.width === 'number' &&
+            typeof element.height === 'number',
+        );
+      if (lanes.length === 0) {
+        return;
+      }
+      const isHorizontal = isHorizontalLane({ di: pool.di });
+      const bounds = planPoolFit(
+        { x: pool.x, y: pool.y, width: pool.width, height: pool.height },
+        lanes.map((element) =>
+          laneGeometry({
+            id: element.id,
+            x: element.x!,
+            y: element.y!,
+            width: element.width!,
+            height: element.height!,
+            di: element.di,
+          }),
+        ),
+        isHorizontal,
+      );
+      if (bounds) {
+        modeling.resizeShape(pool, bounds);
+      }
+    });
+  }
+}
+
 export const laneCommandsModule = {
-  __init__: ['laneCommands'],
+  __init__: ['laneCommands', 'laneDeleteFit'],
   laneCommands: ['type', LaneCommandsProvider],
+  laneDeleteFit: ['type', LaneDeleteFitProvider],
 };
 
 export interface ModdleLike {

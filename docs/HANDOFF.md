@@ -60,6 +60,14 @@ PY
 
 ## Текущее состояние проекта (обновлено 2026-12-28, Freebuff/Buffy + OpenCode)
 
+- **28.12.2026 (выпуск `v0.6.6`, Buffy):** версия 0.6.6, релиз-ноты —
+  `docs/releases/v0.6.6.md`. В релиз вошли: подгонка пула под края дорожек
+  после удаления дорожки (`planPoolFit` в `frontend/src/lib/lane-layout.ts`,
+  провайдер `LaneDeleteFitProvider` в `frontend/src/components/editor/
+  editor-modules.tsx`, одна отмена на удаление) и удаление этапа (пункт меню
+  «Удалить этап», `removeStage` в `frontend/src/lib/stages.ts`). UI в браузере
+  не проверялся: Chromium в окружении нет; удаление дорожки проверено в jsdom.
+
 - **28.12.2026 (выпуск `v0.6.5`, Buffy):** версия 0.6.5, релиз-ноты —
   `docs/releases/v0.6.5.md`. В релиз вошли: новая логика границ дорожек
   (`planLaneResize` в `frontend/src/lib/lane-layout.ts` — граница

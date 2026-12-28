@@ -201,6 +201,7 @@ import {
   collectStagePools,
   createStage,
   hiddenStageElementIds,
+  removeStage,
   resizeStageBoundary,
   stageBounds,
   stageContentRight,
@@ -1460,6 +1461,16 @@ export function DiagramEditor({
 
   const renameStage = (stage: DiagramStage, name: string) => {
     updateStages(stages.map((item) => (item.id === stage.id ? { ...item, name } : item)));
+  };
+
+  // Удаление этапа — это только разметка: фигуры остаются на месте.
+  // Документация этапа теряется, поэтому спрашиваем подтверждение.
+  const deleteStage = (stage: DiagramStage) => {
+    const name = stage.name || t('Без названия');
+    if (!window.confirm(t('Удалить «{0}»?', { 0: name }))) {
+      return;
+    }
+    updateStages(removeStage(stages, stage.id));
   };
 
   // Новый этап добавляется справа: пул расширяется на ширину этапа, поэтому
@@ -4733,6 +4744,7 @@ export function DiagramEditor({
               onToggle={toggleStage}
               onAdd={(stage) => addStageToPool(stage.poolId)}
               onRename={renameStage}
+              onDelete={deleteStage}
               onDocumentation={setDocsStage}
               onResizePreview={previewStageResize}
               onResizeCommit={commitStageResize}

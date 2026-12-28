@@ -209,6 +209,42 @@ export interface LaneResizePlan {
 }
 
 /**
+ * Границы пула по оставшимся дорожкам: подпись пула (левый край) стоит на
+ * месте, а полоса пула совпадает с краями дорожек. Нужно после удаления
+ * дорожки: bpmn-js растягивает соседей, но сам пул не трогает, и тогда между
+ * краем пула и краем дорожки остаётся пустая полоса.
+ */
+export function planPoolFit(
+  pool: LaneBounds,
+  lanes: LaneGeometry[],
+  isHorizontal: boolean,
+): LaneBounds | null {
+  if (lanes.length === 0) {
+    return null;
+  }
+  const right = Math.max(...lanes.map((lane) => lane.x + lane.width));
+  const bottom = Math.max(...lanes.map((lane) => lane.y + lane.height));
+  // Верх (лево) пула: у горизонтального пула это верх первой дорожки, у
+  // вертикального — исходный верх: дорожки сдвинуты вправо на подпись.
+  const top = isHorizontal ? Math.min(...lanes.map((lane) => lane.y)) : pool.y;
+  const next: LaneBounds = {
+    x: Math.round(pool.x),
+    y: Math.round(top),
+    width: Math.round(right - pool.x),
+    height: Math.round(bottom - top),
+  };
+  if (
+    Math.abs(next.x - pool.x) < 0.5 &&
+    Math.abs(next.y - pool.y) < 0.5 &&
+    Math.abs(next.width - pool.width) < 0.5 &&
+    Math.abs(next.height - pool.height) < 0.5
+  ) {
+    return null;
+  }
+  return next;
+}
+
+/**
  * План изменения размера дорожки без изменения размеров элементов: граница
  * останавливается у элемента (с зазором) и дальше не идёт, а соседние дорожки
  * вместе со своим содержимым уезжают вслед за границей. Тянуть можно за низ,

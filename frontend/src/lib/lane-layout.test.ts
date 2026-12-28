@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { isHorizontalLane, planLaneMove, planLaneResize, type LaneGeometry } from './lane-layout';
+import {
+  isHorizontalLane,
+  planLaneMove,
+  planLaneResize,
+  planPoolFit,
+  type LaneGeometry,
+} from './lane-layout';
 
 const lane = (
   id: string,
@@ -196,5 +202,50 @@ describe('изменение размера дорожки', () => {
     expect(plan.poolRight).toBe(810);
     expect(plan.lane.width).toBe(620);
     expect(plan.moves).toEqual([]);
+  });
+});
+
+describe('подгонка пула под дорожки', () => {
+  it('сжимает пул до суммы оставшихся дорожек', () => {
+    const fit = planPoolFit(
+      { x: 160, y: 60, width: 600, height: 340 },
+      [lane('A', 80, 150, { width: 570 }), lane('B', 230, 150, { width: 570 })],
+      true,
+    );
+
+    expect(fit).toEqual({ x: 160, y: 80, width: 600, height: 300 });
+  });
+
+  it('ничего не меняет, когда пул уже совпадает с дорожками', () => {
+    const fit = planPoolFit(
+      { x: 160, y: 80, width: 600, height: 300 },
+      [lane('A', 80, 150, { width: 570 }), lane('B', 230, 150, { width: 570 })],
+      true,
+    );
+
+    expect(fit).toBeNull();
+  });
+
+  it('сдвигает верх пула к первой дорожке', () => {
+    const fit = planPoolFit(
+      { x: 160, y: 40, width: 600, height: 340 },
+      [lane('A', 80, 150, { width: 570 }), lane('B', 230, 150, { width: 570 })],
+      true,
+    );
+
+    expect(fit).toEqual({ x: 160, y: 80, width: 600, height: 300 });
+  });
+
+  it('для вертикального пула сжимает ширину по последней дорожке', () => {
+    const fit = planPoolFit(
+      { x: 160, y: 80, width: 400, height: 600 },
+      [
+        lane('A', 110, 570, { x: 160, width: 180, isHorizontal: false }),
+        lane('B', 110, 570, { x: 340, width: 180, isHorizontal: false }),
+      ],
+      false,
+    );
+
+    expect(fit).toEqual({ x: 160, y: 80, width: 360, height: 600 });
   });
 });
