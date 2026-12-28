@@ -5,9 +5,12 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-_HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
 _FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
-_INLINE_RE = re.compile(r"`([^`\n]+)`|\*\*([^*\n]+)\*\*|\*([^*\n]+)\*|!?\[([^\]\n]*)\]\([^)\s]+\)")
+#: Кванторы ограничены: длинный текст не вызывает медленный разбор (ReDoS).
+_CODE_RE = re.compile(r"`([^`\n]{1,400})`")
+_BOLD_RE = re.compile(r"\*\*([^*\n]{1,400})\*\*")
+_ITALIC_RE = re.compile(r"\*([^*\n]{1,400})\*")
+_LINK_RE = re.compile(r"!?\[([^\[\]\n]{0,400})\]\([^()\s]{0,2048}\)")
 _SPACES_RE = re.compile(r"\s+")
 
 
@@ -19,10 +22,28 @@ class TocHeading:
 
 
 def _plain(text: str) -> str:
-    def replace(match: re.Match[str]) -> str:
-        return next((group for group in match.groups() if group is not None), "")
+    """Текст без строчной разметки: код, жирный, курсив, ссылка."""
+    text = _CODE_RE.sub(r"\1", text)
+    text = _BOLD_RE.sub(r"\1", text)
+    text = _ITALIC_RE.sub(r"\1", text)
+    text = _LINK_RE.sub(r"\1", text)
+    return text.strip()
 
-    return _INLINE_RE.sub(replace, text).strip()
+
+def _heading(line: str) -> tuple[int, str] | None:
+    """Уровень и текст заголовка `#`..`######`. Без регулярного выражения — нет ReDoS."""
+    level = 0
+    while level < len(line) and line[level] == "#":
+        level += 1
+    if not 1 <= level <= 6:
+        return None
+    rest = line[level:]
+    if not rest or not rest[0].isspace():
+        return None
+    text = rest.strip().rstrip("#").strip()
+    if not text:
+        return None
+    return level, text
 
 
 def extract_toc(markdown: str) -> list[TocHeading]:
@@ -40,16 +61,17 @@ def extract_toc(markdown: str) -> list[TocHeading]:
             continue
         if fence is not None:
             continue
-        match = _HEADING_RE.match(line)
-        if not match:
+        parsed = _heading(line)
+        if parsed is None:
             continue
-        text = _plain(match.group(2))
+        level, heading_text = parsed
+        text = _plain(heading_text)
         if not text:
             continue
         headings.append(
             TocHeading(
                 id=f"kb-heading-{len(headings)}",
-                level=len(match.group(1)),
+                level=level,
                 text=text,
             )
         )

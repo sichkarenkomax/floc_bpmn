@@ -1737,7 +1737,6 @@ code {
   box-shadow: var(--shadow);
 }
 
-
 .editor-palette-rail .djs-palette {
   position: static;
   left: auto;
@@ -1785,7 +1784,6 @@ code {
 .canvas__host--lane-drag * {
   cursor: grabbing !important;
 }
-
 
 .canvas {
   position: relative;
