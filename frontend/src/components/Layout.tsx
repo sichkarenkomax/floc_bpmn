@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 
 import { useBackendHealth } from '../hooks/useBackendHealth';
-import { fetchMe, logout, setInitialPassword } from '../lib/api';
+import { fetchMe, logout, setInitialPassword, type ModuleInfo } from '../lib/api';
 import {
   clearSession,
   getStoredUser,
@@ -10,7 +10,7 @@ import {
   saveStoredUser,
   type AuthUser,
 } from '../lib/auth';
-import { FRONTEND_MODULES } from '../modules/registry';
+import { useModules } from '../lib/module-platform';
 import { loadTheme } from '../lib/theme';
 import { NotificationsBell } from './NotificationsBell';
 import { ThemeToggle } from './ThemeToggle';
@@ -286,7 +286,7 @@ function PasswordSetupScreen({ onDone }: { onDone: (user: AuthUser) => void }) {
   );
 }
 
-function sectionName(pathname: string): string {
+function sectionName(pathname: string, modules: ModuleInfo[]): string {
   if (pathname === '/d/new') {
     return t('Новая диаграмма');
   }
@@ -308,15 +308,16 @@ function sectionName(pathname: string): string {
   if (pathname === '/docs') {
     return t('Документация');
   }
-  if (pathname.startsWith('/modules/')) {
+  if (pathname.startsWith('/m/')) {
     const name = pathname.split('/')[2] ?? '';
-    return FRONTEND_MODULES.find((module) => module.name === name)?.title ?? t('Модуль');
+    return modules.find((module) => module.name === name)?.title ?? t('Модуль');
   }
   return t('Страница');
 }
 
 export function Layout() {
   const { pathname } = useLocation();
+  const { modules } = useModules();
   const [user, setUser] = useState<AuthUser | null>(() => getStoredUser());
   useEffect(() => {
     const onUserChange = () => setUser(getStoredUser());
@@ -393,22 +394,25 @@ export function Layout() {
             </span>
             <span className="app-rail__label">{t('Диаграммы')}</span>
           </Link>
-          {FRONTEND_MODULES.map((module) => {
-            const active = pathname === module.path;
-            return (
-              <Link
-                key={module.name}
-                className={`app-rail__link${active ? ' is-active' : ''}`}
-                to={module.path}
-                aria-current={active ? 'page' : undefined}
-              >
-                <span className="app-rail__icon" aria-hidden="true">
-                  <ModuleIcon />
-                </span>
-                <span className="app-rail__label">{module.title}</span>
-              </Link>
-            );
-          })}
+          {modules
+            .filter((module) => module.has_frontend)
+            .map((module) => {
+              const path = `/m/${module.name}`;
+              const active = pathname === path;
+              return (
+                <Link
+                  key={module.name}
+                  className={`app-rail__link${active ? ' is-active' : ''}`}
+                  to={path}
+                  aria-current={active ? 'page' : undefined}
+                >
+                  <span className="app-rail__icon" aria-hidden="true">
+                    <ModuleIcon />
+                  </span>
+                  <span className="app-rail__label">{module.title}</span>
+                </Link>
+              );
+            })}
           <Link
             className={`app-rail__link${docsActive ? ' is-active' : ''}`}
             to="/docs"
@@ -458,7 +462,7 @@ export function Layout() {
 
         <div className="app-rail__footer">
           <Link className="app-rail__version" to="/about" title={t('О программе')}>
-            v0.6.3.3
+            v0.6.4
           </Link>
         </div>
       </aside>
@@ -474,7 +478,7 @@ export function Layout() {
               /
             </span>
             <span className="app-topbar__current" aria-current="page">
-              {sectionName(pathname)}
+              {sectionName(pathname, modules)}
             </span>
           </nav>
           {/* Сюда страница диаграммы переносит название, метаданные и действия. */}

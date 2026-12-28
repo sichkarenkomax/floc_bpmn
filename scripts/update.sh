@@ -59,6 +59,16 @@ append_env() {
 
 # После обновления с v0.1–v0.5 production-compose требует переменные, которых
 # не было в старом .env.production (S3-хранилище, токен updater и др.).
+prepare_modules_dir() {
+  # Backend работает под uid 10001, а каталог установки может принадлежать root.
+  mkdir -p "$ROOT/modules"
+  if [ "$(id -u)" = "0" ]; then
+    chown -R 10001:10001 "$ROOT/modules" 2>/dev/null || true
+  else
+    chmod 0777 "$ROOT/modules" 2>/dev/null || true
+  fi
+}
+
 ensure_production_env() {
   [ -f .env.production ] || return 0
   [ -f docker-compose.production.yml ] || return 0
@@ -139,6 +149,7 @@ curl -fsSL "$TARBALL" | tar -xz -C "$TMP" --strip-components=1
 # .env и .env.production не перезаписываются; данные лежат в томах Docker.
 tar -C "$TMP" --exclude=.env --exclude=.env.production -cf - . | tar -C "$ROOT" -xf -
 
+prepare_modules_dir
 ensure_production_env
 detect_compose
 

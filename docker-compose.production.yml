@@ -75,6 +75,8 @@ services:
       # Документация проекта для просмотра в интерфейсе.
       - ./docs:/app/docs:ro
       - ./README.md:/app/README.md:ro
+      # Внешние модули: каталог и установленные модули переживают пересборку.
+      - ./modules:/app/modules
     expose:
       - '8000'
     depends_on:

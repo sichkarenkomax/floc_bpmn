@@ -66,7 +66,10 @@ async def test_modules_endpoint_lists_enabled_modules(demo_module: None) -> None
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         response = await client.get(f"{API}/modules")
     assert response.status_code == 200
-    assert response.json() == [{"name": "demo", "title": "Демо"}]
+    rows = response.json()
+    assert [(row["name"], row["title"]) for row in rows] == [("demo", "Демо")]
+    assert rows[0]["source"] == "builtin"
+    assert rows[0]["has_frontend"] is False
 
 
 async def test_modules_endpoint_is_empty_without_flags() -> None:

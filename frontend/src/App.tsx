@@ -1,15 +1,15 @@
-import { lazy, Suspense, useEffect, useMemo } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Route, Routes } from 'react-router-dom';
 
 import { DialogFocusGuard } from './components/DialogFocusGuard';
 import { Layout } from './components/Layout';
-import { FRONTEND_MODULES, type FrontendModule } from './modules/registry';
 import { fetchPublicConfig } from './lib/api';
 import { setMarkdownImageHosts } from './lib/url';
 import { AuthPage } from './pages/AuthPage';
 import { DiagramListPage } from './pages/DiagramListPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { RemoteModulePage } from './pages/RemoteModulePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { t } from './lib/i18n';
 
@@ -31,21 +31,6 @@ const AboutPage = lazy(() =>
 const DocsPage = lazy(() =>
   import('./pages/DocsPage').then((module) => ({ default: module.DocsPage })),
 );
-
-function ModuleRoute({ module }: { module: FrontendModule }) {
-  const Page = useMemo(() => lazy(module.load), [module]);
-  return (
-    <Suspense
-      fallback={
-        <section className="page page--centered">
-          <p className="empty-state__text">{t('Загружаю модуль…')}</p>
-        </section>
-      }
-    >
-      <Page />
-    </Suspense>
-  );
-}
 
 export function App() {
   useEffect(() => {
@@ -127,9 +112,7 @@ export function App() {
               </Suspense>
             }
           />
-          {FRONTEND_MODULES.map((module) => (
-            <Route key={module.name} path={module.path} element={<ModuleRoute module={module} />} />
-          ))}
+          <Route path="/m/:moduleId" element={<RemoteModulePage />} />
           <Route
             path="/d/:diagramId"
             element={

@@ -8,11 +8,13 @@ import { BrowserRouter } from 'react-router-dom';
 import { App } from './App';
 import { ToastProvider } from './components/ToastProvider';
 import { hydratePreferencesFromAccount } from './lib/preferences';
+import { exposeRuntime } from './lib/module-platform';
 import { applyTheme, loadTheme } from './lib/theme';
 import { applyLocale, getLocale, t } from './lib/i18n';
 
 applyTheme(loadTheme(), document.documentElement);
 applyLocale(getLocale(), document.documentElement);
+exposeRuntime();
 
 const container = document.getElementById('root');
 if (!container) {

@@ -7980,3 +7980,140 @@ input[type='checkbox']:disabled {
     max-height: none;
   }
 }
+
+/* --- Админка модулей и страница модуля (v0.7) --- */
+
+.admin-module-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.admin-module-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-module {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-muted);
+}
+
+.admin-module__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.admin-module__meta {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.admin-module__status {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.admin-module__status--new {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.admin-module__text {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.admin-module__permissions {
+  margin: 0;
+  color: var(--text-subtle);
+  font-size: 12px;
+}
+
+.admin-module__confirm {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.module-page {
+  min-height: 0;
+}
+
+.admin-module-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.admin-module__permissions-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.admin-module__grant {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.admin-module__grant-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.admin-module__grant-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-module__grant-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.admin-module__grant select {
+  min-width: 220px;
+  max-width: 100%;
+}
+
+.admin-module__permissions-panel .dialog__error {
+  margin: 0;
+}
