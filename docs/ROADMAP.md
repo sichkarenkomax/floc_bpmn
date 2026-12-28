@@ -2029,6 +2029,22 @@ self-hosted через Docker; целевые пользователи — би�
   этого `latest` указывал на `v0.2`, так как у `v0.3` не было release-объекта).
   Проверки: CI PR (backend, frontend, миграции, образы, CodeQL),
   `docker compose config` production-профиля, `bash -n scripts/*.sh`.
+- **28.12.2026 (выпуск `v0.6.4`)** — версия поднята до 0.6.4
+  (`pyproject.toml`, `uv.lock`, `package.json`, `package-lock.json`,
+  `config.py`, `.env.example`, бейдж рельса), релиз-ноты —
+  `docs/releases/v0.6.4.md`. Платформа внешних модулей: паспорт `module.json`,
+  каталог `modules/catalog.json`, установка/обновление/включение/выключение/
+  удаление из админки (`/api/v1/admin/modules/*`), проверка sha256 и безопасная
+  распаковка архива, загрузка backend-пакета модуля (`create_module() ->
+  ModuleSpec`), миграции модулей через `python -m app.migrate`, страницы
+  `/m/<moduleId>` и `window.FLOC_UI`, перезапуск backend через updater. Права
+  модулей: таблица `module_permission_grant`, проверка через
+  `require_module_permission` / `has_module_permission`, выдача права
+  пользователю или группе доступа, админ-API прав. Переход к элементу
+  диаграммы: `/d/{diagramId}?element={elementId}` (выбор, прокрутка, инспектор).
+  Миграции `0024`, `0025`. Проверки: backend `ruff`, `mypy`, `alembic heads`,
+  полный `pytest`; frontend typecheck, eslint, prettier, `vitest` (318 тестов).
+  UI в браузере не проверялся: Chromium в окружении нет.
 - **24.12.2026 (выпуск `v0.6.3.3`)** — версия поднята до 0.6.3.3
   (`pyproject.toml`, `uv.lock`, `package.json`, `package-lock.json`,
   `config.py`, `.env.example`, бейдж рельса), релиз-ноты —

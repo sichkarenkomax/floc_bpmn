@@ -1,0 +1,145 @@
+# Внешние модули FLOC
+
+Платформа внешних модулей (этап 1, 28.12.2026) позволяет устанавливать модули
+без пересборки ядра. Этап 2 (28.12.2026) добавил общий слой прав и переход из
+модуля к элементу диаграммы.
+
+## Хранение
+
+- **GitHub:** `modules/<id>/` — исходники модуля, `modules/catalog.json` —
+  каталог опубликованных версий.
+- **Сервер:** `./modules` в каталоге установки (в production монтируется в
+  backend как `/app/modules`). Установленные модули лежат в
+  `modules/installed/<id>/<version>/`, состояние включения — в
+  `modules/installed.json` и дублируется в таблице `module_installation`.
+
+## Паспорт `module.json`
+
+```json
+{
+  "id": "kb",
+  "name": "База знаний",
+  "version": "0.1.0",
+  "description": "Документация процессов",
+  "min_core_version": "0.7.0",
+  "permissions": [
+    {"key": "kb.read", "title": "Чтение"},
+    {"key": "kb.edit", "title": "Изменение"}
+  ],
+  "backend": "backend",
+  "frontend_entry": "frontend/module.js",
+  "migrations": "backend/migrations/versions"
+}
+```
+
+- `backend` — папка Python-пакета или `.py`-файл; в пакете `__init__.py`
+  объявляет `create_module() -> ModuleSpec`.
+- `frontend_entry` — готовый ES-модуль с компонентом по умолчанию; использует
+  `window.FLOC_UI` (`React`, `apiRequest`, `t`, `diagramUrl`), чтобы не грузить
+  вторую копию React.
+- `migrations` — папка миграций Alembic модуля; подключается при старте
+  (`python -m app.migrate`).
+
+## Каталог `modules/catalog.json`
+
+```json
+{
+  "modules": [
+    {
+      "id": "kb",
+      "name": "База знаний",
+      "version": "0.1.0",
+      "description": "Документация процессов",
+      "min_core_version": "0.7.0",
+      "permissions": [{"key": "kb.read", "title": "Чтение"}],
+      "frontend_entry": "frontend/module.js",
+      "download_url": "https://github.com/.../kb-0.1.0.tar.gz",
+      "sha256": "64 hex-символа"
+    }
+  ]
+}
+```
+
+Архив `tar.gz` содержит `module.json` в корне (или в одной вложенной папке).
+Перед распаковкой ядро проверяет sha256; ссылки и пути с `..` в архиве
+запрещены.
+
+## Права модулей (этап 2)
+
+Права перечисляются в `permissions` паспорта. Выданные права хранятся в
+таблице `module_permission_grant` (`module_id`, `permission_key`,
+`subject_type = user|group`, `subject_id`). Администратор имеет все права
+включённых модулей без отдельной выдачи. Обычный пользователь получает право
+лично или как участник группы доступа; вложенность групп права не наследует.
+
+Backend модуля проверяет право через контракт ядра:
+
+```python
+from fastapi import Depends
+from app.core.contracts import require_module_permission
+
+@router.get(
+    "/pages",
+    dependencies=[Depends(require_module_permission("kb", "kb.read"))],
+)
+async def list_pages(): ...
+```
+
+Для проверки внутри обработчика доступны `has_module_permission(session,
+principal, module_id, permission_key)` и `granted_permission_keys(...)`.
+Без права API отвечает `403` с кодом `ModulePermissionDenied`, для
+выключенного модуля — `404 ModuleNotEnabled`.
+
+`GET /api/v1/modules` отдаёт для каждого включённого модуля объявленные
+`permissions` и доступные текущему пользователю `granted_permissions`
+(у администратора — все). Без токена список остаётся публичным, но
+`granted_permissions` пуст.
+
+Управление правами — только для администратора:
+
+- `GET /api/v1/admin/modules/{id}/permissions` — объявленные права и выданные
+  пользователи/группы;
+- `POST /api/v1/admin/modules/{id}/permissions/{key}/grants` — выдать право:
+  `{"subject_type": "user"|"group", "subject_id": "..."}`;
+- `DELETE /api/v1/admin/modules/{id}/permissions/{key}/grants/{user|group}/{subject_id}`
+  — отозвать право.
+
+Права доступны и для установленного, но выключенного модуля. В админке это
+кнопка «Права доступа» у установленного модуля.
+
+## Переход к элементу диаграммы (этап 2)
+
+Ссылка на диаграмму с выбранным элементом:
+
+```
+/d/{diagramId}?element={elementId}
+```
+
+После загрузки схемы редактор выбирает элемент, прокручивает холст к нему и
+открывает инспектор. Если элемента нет, показывается уведомление. Модуль
+строит такую ссылку через `window.FLOC_UI.diagramUrl(diagramId, elementId)`
+(или `diagramElementUrl` в `src/lib/diagram-links.ts`); backend модуля может
+положить этот путь в `url` уведомления `notify(...)`. Доступ к диаграмме
+по-прежнему проверяет ядро (ACL диаграммы и папок).
+
+## API
+
+- `GET /api/v1/modules` — включённые модули для меню, страниц и диагностики.
+- `GET /api/v1/modules/{id}/assets/{path}` — файлы интерфейса модуля.
+- `GET /api/v1/admin/modules?refresh=true` — каталог и установленные модули.
+- `POST /api/v1/admin/modules/{id}/install` — установить или обновить.
+- `POST /api/v1/admin/modules/{id}/enable|disable` — включить/выключить.
+- `POST /api/v1/admin/modules/{id}/uninstall` — удалить код (данные в БД
+  сохраняются).
+- `POST /api/v1/admin/modules/restart` — перезапустить backend через updater
+  (production). В локальном режиме перезапустите backend вручную.
+
+Все действия требуют прав администратора. После установки, включения,
+выключения или удаления backend нужно перезапустить: роуты и страницы модулей
+собираются при старте.
+
+## Что дальше
+
+- Этап 3: модуль «База знаний»: пространства и страницы, Markdown и визуальный
+  редактор, оглавление по заголовкам, версии, привязка к процессам/элементам,
+  права.

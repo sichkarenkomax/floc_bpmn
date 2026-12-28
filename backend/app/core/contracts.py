@@ -15,18 +15,37 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session
+from app.core.acl import Principal
+from app.core.module_permissions import (
+    granted_permission_keys,
+    has_module_permission,
+    require_module_permission,
+)
 from app.core.notations import NotationSpec
 from app.db.base import Base
 from app.db.models import Notification
 
 __all__ = [
     "Base",
+    "ModulePermission",
     "ModuleSpec",
     "NotationSpec",
     "NotificationRef",
+    "Principal",
     "get_session",
+    "granted_permission_keys",
+    "has_module_permission",
     "notify",
+    "require_module_permission",
 ]
+
+
+@dataclass(frozen=True)
+class ModulePermission:
+    """Право модуля из его паспорта (`module.json`)."""
+
+    key: str
+    title: str
 
 
 @dataclass(frozen=True)
@@ -41,6 +60,11 @@ class ModuleSpec:
     table_prefix: str
     router: APIRouter
     notations: tuple[NotationSpec, ...] = ()
+    version: str = ""
+    description: str = ""
+    permissions: tuple[ModulePermission, ...] = ()
+    source: str = "builtin"
+    frontend_entry: str | None = None
 
 
 @dataclass(frozen=True)

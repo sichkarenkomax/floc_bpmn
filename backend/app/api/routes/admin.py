@@ -17,6 +17,7 @@ from app.db.models import (
     DiagramAcl,
     Folder,
     FolderGroupAccess,
+    ModulePermissionGrant,
     SecuritySetting,
     User,
     UserSession,
@@ -324,6 +325,12 @@ async def delete_user(
     await session.execute(delete_sessions(user.id))
     await session.execute(delete(AccessGroupMember).where(AccessGroupMember.user_id == user.id))
     await session.execute(delete(DiagramAcl).where(DiagramAcl.user_id == user.id))
+    await session.execute(
+        delete(ModulePermissionGrant).where(
+            ModulePermissionGrant.subject_type == "user",
+            ModulePermissionGrant.subject_id == user.id,
+        )
+    )
     await session.delete(user)
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -444,6 +451,12 @@ async def delete_group(group_id: str, session: AsyncSession = Depends(get_sessio
     )
     await session.execute(delete(AccessGroupMember).where(AccessGroupMember.group_id == group.id))
     await session.execute(delete(FolderGroupAccess).where(FolderGroupAccess.group_id == group.id))
+    await session.execute(
+        delete(ModulePermissionGrant).where(
+            ModulePermissionGrant.subject_type == "group",
+            ModulePermissionGrant.subject_id == group.id,
+        )
+    )
     await session.delete(group)
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

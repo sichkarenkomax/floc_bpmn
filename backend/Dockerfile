@@ -12,8 +12,8 @@ WORKDIR /app
 COPY --from=ghcr.io/astral-sh/uv:0.12.7 /uv /uvx /bin/
 
 RUN useradd --create-home --uid 10001 appuser \
-    && mkdir -p /app /backups \
-    && chown appuser:appuser /app /backups
+    && mkdir -p /app /app/modules /backups \
+    && chown appuser:appuser /app /app/modules /backups
 
 # pg_dump 16 нужен для резервных копий БД из интерфейса (сервер PostgreSQL 16).
 RUN apt-get update \
@@ -41,4 +41,4 @@ COPY --chown=appuser:appuser migrations ./migrations
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "python -m app.migrate && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]

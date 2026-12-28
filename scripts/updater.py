@@ -17,6 +17,7 @@ import os
 import re
 import subprocess
 import sys
+import threading
 import time
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -92,6 +93,38 @@ def _job_running() -> bool:
         check=False,
     )
     return bool(result.stdout.strip())
+
+
+def restart_backend() -> None:
+    """Перезапускает контейнер backend текущего compose-проекта."""
+    container = _self_container_id()
+    project = _run(
+        [
+            "docker",
+            "inspect",
+            "--format",
+            '{{index .Config.Labels "com.docker.compose.project"}}',
+            container,
+        ]
+    )
+    if not project:
+        msg = "не удалось определить проект Docker"
+        raise RuntimeError(msg)
+    ids = _run(
+        [
+            "docker",
+            "ps",
+            "-q",
+            "--filter",
+            f"label=com.docker.compose.project={project}",
+            "--filter",
+            "label=com.docker.compose.service=backend",
+        ]
+    ).split()
+    if not ids:
+        msg = "контейнер backend не найден"
+        raise RuntimeError(msg)
+    _run(["docker", "restart", *ids])
 
 
 def start_job(version: str, install_dir: Path) -> dict[str, Any]:
@@ -259,11 +292,26 @@ class Handler(BaseHTTPRequestHandler):
         self._send(404, {"error": "not found"})
 
     def do_POST(self) -> None:  # noqa: N802
-        if self.path != "/run":
+        if self.path not in {"/run", "/restart"}:
             self._send(404, {"error": "not found"})
             return
         if not self._authorized():
             self._send(401, {"error": "unauthorized"})
+            return
+        if self.path == "/restart":
+            if _job_running():
+                self._send(409, {"error": "обновление уже выполняется"})
+                return
+
+            def _delayed_restart() -> None:
+                time.sleep(1.0)
+                try:
+                    restart_backend()
+                except RuntimeError:
+                    pass
+
+            threading.Thread(target=_delayed_restart, daemon=True).start()
+            self._send(200, {"ok": True, "restarting": True})
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))

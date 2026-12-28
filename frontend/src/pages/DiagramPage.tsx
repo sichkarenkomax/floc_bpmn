@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 
 import { DiagramEditor } from '../components/DiagramEditor';
 import { DiagramTypePicker } from '../components/DiagramTypePicker';
@@ -9,6 +9,7 @@ import { ShareDialog } from '../components/ShareDialog';
 import { useDiagram } from '../hooks/useDiagram';
 import { diagramTypeLabel, updateDiagram, type DiagramSummary } from '../lib/api';
 import { getStoredUser } from '../lib/auth';
+import { elementIdFromSearch } from '../lib/diagram-links';
 import { t } from '../lib/i18n';
 
 type DiagramStatus = 'draft' | 'approved' | 'archived';
@@ -183,7 +184,15 @@ function DiagramHeader({
   );
 }
 
-function DiagramWorkspace({ meta, xml }: { meta: DiagramSummary; xml: string }) {
+function DiagramWorkspace({
+  meta,
+  xml,
+  focusElementId,
+}: {
+  meta: DiagramSummary;
+  xml: string;
+  focusElementId: string | null;
+}) {
   const [draft, setDraft] = useState<MetaDraft>(() => draftFromMeta(meta));
   const [title, setTitle] = useState(meta.title);
   const [saving, setSaving] = useState(false);
@@ -309,6 +318,7 @@ function DiagramWorkspace({ meta, xml }: { meta: DiagramSummary; xml: string }) 
         ownerId={meta.owner_id}
         initialXml={xml}
         initialEtag={meta.etag}
+        focusElementId={focusElementId}
         settingsOpen={settingsOpen}
         onSettingsOpen={() => setSettingsOpen(true)}
         onSettingsClose={() => setSettingsOpen(false)}
@@ -344,6 +354,8 @@ function DiagramWorkspace({ meta, xml }: { meta: DiagramSummary; xml: string }) 
 
 export function DiagramPage() {
   const { diagramId = '' } = useParams<{ diagramId: string }>();
+  const [searchParams] = useSearchParams();
+  const focusElementId = elementIdFromSearch(searchParams.toString());
   const isNew = diagramId === 'new';
   const loadable = useDiagram(isNew ? null : diagramId);
 
@@ -398,7 +410,7 @@ export function DiagramPage() {
 
   return (
     <section className="page page--diagram">
-      <DiagramWorkspace meta={meta} xml={xml} />
+      <DiagramWorkspace meta={meta} xml={xml} focusElementId={focusElementId} />
     </section>
   );
 }

@@ -25,6 +25,7 @@ from app.api.routes import (
     health,
     live,
     maintenance,
+    module_admin,
     modules,
     notations,
     notifications,
@@ -43,6 +44,7 @@ from app.core.middleware import (
     RequestTimeoutMiddleware,
     SecurityHeadersMiddleware,
 )
+from app.core.module_manager import load_installed_modules
 from app.core.presence import presence_hub
 from app.core.security_settings import SecurityPolicy, load_security_policy
 from app.core.version_retention import retention_loop
@@ -140,11 +142,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(collab.router, prefix=settings.api_prefix)
     app.include_router(live.router, prefix=settings.api_prefix)
     # Модули подключаются после ядра и не меняют его роуты (ADR-006).
-    # Список берётся из MODULES_ENABLED; выключенный модуль не импортируется.
+    # Встроенные берутся из MODULES_ENABLED, установленные — из MODULES_DIR.
     enabled = load_modules(settings.modules_enabled)
-    app.state.modules = enabled
+    installed, module_errors = load_installed_modules(settings)
+    app.state.modules = enabled + installed
+    app.state.module_errors = module_errors
     app.include_router(modules.router, prefix=settings.api_prefix)
-    for module in enabled:
+    app.include_router(module_admin.router, prefix=settings.api_prefix)
+    for module in enabled + installed:
         app.include_router(module.router, prefix=settings.api_prefix)
     return app
 

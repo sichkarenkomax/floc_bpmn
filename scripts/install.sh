@@ -830,6 +830,12 @@ curl -fsSL "$TARBALL" | tar -xz -C "$TMP" --strip-components=1
 mkdir -p "$INSTALL_DIR"
 cp -a "$TMP/." "$INSTALL_DIR/"
 cd "$INSTALL_DIR"
+mkdir -p modules
+if [ "$(id -u)" = "0" ]; then
+  chown -R 10001:10001 modules 2>/dev/null || true
+else
+  chmod 0777 modules 2>/dev/null || true
+fi
 
 POSTGRES_PASSWORD="${FLOC_POSTGRES_PASSWORD:-$(random_secret)}"
 REDIS_PASSWORD="${FLOC_REDIS_PASSWORD:-$(random_secret)}"

@@ -52,7 +52,7 @@ services:
     command:
       - sh
       - -c
-      - alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+      - python -m app.migrate && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
     volumes:
       - ./backend/app:/app/app
       # Миграции тоже монтируем: иначе новая миграция появляется в образе
@@ -64,6 +64,8 @@ services:
       # Документация проекта для просмотра в интерфейсе.
       - ./docs:/app/docs:ro
       - ./README.md:/app/README.md:ro
+      # Внешние модули: том принадлежит пользователю backend и переживает пересборку.
+      - modulesdata:/app/modules
     env_file:
       - path: .env
         required: false
@@ -98,3 +100,4 @@ volumes:
   pgdata:
   redisdata:
   miniodata:
+  modulesdata:

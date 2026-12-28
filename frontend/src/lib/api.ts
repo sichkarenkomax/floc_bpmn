@@ -1184,6 +1184,165 @@ export function fetchDoc(slug: string, signal?: AbortSignal): Promise<DocRead> {
   return request<DocRead>(`/docs/${path}`, { signal });
 }
 
+export interface ModulePermissionInfo {
+  key: string;
+  title: string;
+}
+
+export interface ModuleInfo {
+  name: string;
+  title: string;
+  version: string;
+  description: string;
+  source: string;
+  permissions: ModulePermissionInfo[];
+  granted_permissions: string[];
+  has_frontend: boolean;
+  frontend_entry: string | null;
+}
+
+export function fetchModules(signal?: AbortSignal): Promise<ModuleInfo[]> {
+  return request<ModuleInfo[]>('/modules', { signal });
+}
+
+export function moduleAssetUrl(moduleId: string, entry: string): string {
+  const path = entry
+    .split('/')
+    .map((part) => encodeURIComponent(part))
+    .join('/');
+  return `${API_BASE}/modules/${encodeURIComponent(moduleId)}/assets/${path}`;
+}
+
+export interface AdminModuleItem {
+  id: string;
+  name: string;
+  version: string | null;
+  description: string;
+  permissions: ModulePermissionInfo[];
+  min_core_version: string;
+  installed: boolean;
+  installed_version: string | null;
+  installed_enabled: boolean;
+  update_available: boolean;
+  compatible: boolean;
+  has_frontend: boolean;
+  source: string | null;
+  checksum: string | null;
+  installed_at: string | null;
+}
+
+export interface AdminModulesList {
+  items: AdminModuleItem[];
+  catalog_checked: boolean;
+  catalog_error: string | null;
+}
+
+export interface ModuleActionResult {
+  module_id: string;
+  version: string | null;
+  installed: boolean;
+  enabled: boolean;
+  restart_required: boolean;
+}
+
+export function fetchAdminModules(
+  refresh = false,
+  signal?: AbortSignal,
+): Promise<AdminModulesList> {
+  return request<AdminModulesList>(refresh ? '/admin/modules?refresh=true' : '/admin/modules', {
+    signal,
+  });
+}
+
+export function installModule(moduleId: string, version?: string): Promise<ModuleActionResult> {
+  return request<ModuleActionResult>(`/admin/modules/${encodeURIComponent(moduleId)}/install`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(version ? { version } : {}),
+  });
+}
+
+export function enableModule(moduleId: string): Promise<ModuleActionResult> {
+  return request<ModuleActionResult>(`/admin/modules/${encodeURIComponent(moduleId)}/enable`, {
+    method: 'POST',
+  });
+}
+
+export function disableModule(moduleId: string): Promise<ModuleActionResult> {
+  return request<ModuleActionResult>(`/admin/modules/${encodeURIComponent(moduleId)}/disable`, {
+    method: 'POST',
+  });
+}
+
+export function uninstallModule(moduleId: string): Promise<ModuleActionResult> {
+  return request<ModuleActionResult>(`/admin/modules/${encodeURIComponent(moduleId)}/uninstall`, {
+    method: 'POST',
+  });
+}
+
+export function restartBackend(): Promise<{ restarting: boolean }> {
+  return request<{ restarting: boolean }>('/admin/modules/restart', { method: 'POST' });
+}
+
+export type ModulePermissionSubjectType = 'user' | 'group';
+
+export interface ModulePermissionSubjectInfo {
+  id: string;
+  label: string;
+  detail: string;
+}
+
+export interface ModulePermissionAccess {
+  key: string;
+  title: string;
+  users: ModulePermissionSubjectInfo[];
+  groups: ModulePermissionSubjectInfo[];
+}
+
+export interface ModulePermissionsList {
+  module_id: string;
+  module_title: string;
+  permissions: ModulePermissionAccess[];
+}
+
+export function fetchModulePermissions(
+  moduleId: string,
+  signal?: AbortSignal,
+): Promise<ModulePermissionsList> {
+  return request<ModulePermissionsList>(
+    `/admin/modules/${encodeURIComponent(moduleId)}/permissions`,
+    { signal },
+  );
+}
+
+export function grantModulePermission(
+  moduleId: string,
+  permissionKey: string,
+  subjectType: ModulePermissionSubjectType,
+  subjectId: string,
+): Promise<ModulePermissionsList> {
+  return request<ModulePermissionsList>(
+    `/admin/modules/${encodeURIComponent(moduleId)}/permissions/${encodeURIComponent(permissionKey)}/grants`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ subject_type: subjectType, subject_id: subjectId }),
+    },
+  );
+}
+
+export function revokeModulePermission(
+  moduleId: string,
+  permissionKey: string,
+  subjectType: ModulePermissionSubjectType,
+  subjectId: string,
+): Promise<ModulePermissionsList> {
+  return request<ModulePermissionsList>(
+    `/admin/modules/${encodeURIComponent(moduleId)}/permissions/${encodeURIComponent(permissionKey)}/grants/${subjectType}/${encodeURIComponent(subjectId)}`,
+    { method: 'DELETE' },
+  );
+}
+
 export interface UpdateInfo {
   current_version: string;
   latest_version: string;

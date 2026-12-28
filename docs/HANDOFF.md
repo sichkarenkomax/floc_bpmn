@@ -58,7 +58,46 @@ PY
 > Примечание: путь к базе OpenCode зависит от окружения. Если `/root/...`
 > недоступен, основным контекстом остаются HANDOFF и ROADMAP.
 
-## Текущее состояние проекта (обновлено 2026-12-24, Freebuff/Buffy + OpenCode)
+## Текущее состояние проекта (обновлено 2026-12-28, Freebuff/Buffy + OpenCode)
+
+- **28.12.2026 (выпуск `v0.6.4`, Buffy):** версия 0.6.4, релиз-ноты —
+  `docs/releases/v0.6.4.md`. В релиз вошли этапы 1–2 платформы внешних модулей:
+  паспорт `module.json`, каталог `modules/catalog.json`, установка из админки,
+  загрузка backend и frontend модуля, миграции модулей, общий слой прав
+  (`module_permission_grant`) и контракт перехода к элементу
+  `/d/{diagramId}?element={elementId}`. Новые миграции `0024`, `0025`.
+  Следующий шаг — этап 3: модуль «База знаний».
+
+- **28.12.2026 (этап 2 платформы модулей, Buffy):** добавлен общий слой прав
+  внешних модулей: таблица `module_permission_grant` (миграция `0025`),
+  проверка `require_module_permission` / `has_module_permission` в
+  `app.core.contracts`, права администратора без выдачи, выдача права
+  пользователю или группе доступа, удаление прав при удалении пользователя
+  или группы. `GET /api/v1/modules` сообщает `granted_permissions`; список
+  модулей остаётся публичным. Админ-API
+  `/api/v1/admin/modules/{id}/permissions` и кнопка «Права доступа» в
+  админке. Контракт перехода к элементу: `/d/{diagramId}?element={elementId}`
+  (выбор и прокрутка к элементу, открытие инспектора), ссылка строится через
+  `window.FLOC_UI.diagramUrl`. Документация — `docs/MODULES.md`, решение —
+  `docs/adr/0008-module-permissions-and-element-links.md`. Проверки: backend
+  ruff/mypy и полный pytest, frontend typecheck/eslint/prettier/vitest. UI в
+  браузере не проверялся: Chromium в окружении нет. Следующий шаг — этап 3:
+  модуль «База знаний».
+
+- **28.12.2026 (этап 1 платформы модулей, Buffy):** добавлены паспорт модуля
+  `module.json`, каталог `modules/catalog.json` в GitHub и каталог
+  `./modules` на сервере (`MODULES_DIR`), установка/обновление/включение/
+  выключение/удаление из админки (`/api/v1/admin/modules/*`), проверка sha256 и
+  безопасная распаковка архива, таблица `module_installation` (миграция `0024`),
+  загрузка backend-пакета модуля (`create_module() -> ModuleSpec`), миграции
+  модулей через `python -m app.migrate`, динамическая загрузка страниц
+  (`/m/:moduleId`, `window.FLOC_UI`), раздел «Модули» в админке и перезапуск
+  backend через updater (`POST /admin/modules/restart`). Контракт —
+  `docs/MODULES.md`, решение — `docs/adr/0007-external-modules-platform.md`.
+  Проверки: backend `ruff`, `mypy`, полный `pytest`; frontend `tsc`, `eslint`,
+  `prettier`, `vitest` (49 файлов, 316 тестов). UI в браузере не проверялся:
+  Chromium в окружении нет. Следующий шаг — этап 2: общий слой прав модулей и
+  контракт открытия диаграммы на элементе, затем модуль «База знаний».
 
 - **24.12.2026 (выпуск `v0.6.3.3`, Buffy):** версия 0.6.3.3, ноты —
   `docs/releases/v0.6.3.3.md`. Дополнительно к контейнерам вставки

@@ -284,6 +284,7 @@ export function DiagramEditor({
   ownerId,
   initialXml,
   initialEtag,
+  focusElementId,
   settingsOpen,
   validateSignal,
   onCheck,
@@ -300,6 +301,8 @@ export function DiagramEditor({
   ownerId: string | null;
   initialXml: string;
   initialEtag: string | null;
+  /** Элемент из ссылки `/d/{id}?element={elementId}`: выбрать и показать. */
+  focusElementId?: string | null;
   settingsOpen: boolean;
   validateSignal: number;
   onCheck: () => void;
@@ -324,6 +327,7 @@ export function DiagramEditor({
   const modelerRef = useRef<Modeler | null>(null);
   const etagRef = useRef<string | null>(initialEtag);
   const selectedRef = useRef<DiagramElement | null>(null);
+  const focusAppliedRef = useRef<string | null>(null);
   const pointerRef = useRef<{ x: number; y: number } | null>(null);
   const serverTimerRef = useRef<number | null>(null);
   const localTimerRef = useRef<number | null>(null);
@@ -2024,6 +2028,8 @@ export function DiagramEditor({
     if (!container) {
       return;
     }
+    setReady(false);
+    focusAppliedRef.current = null;
 
     const modeler = new Modeler({
       container,
@@ -2932,6 +2938,29 @@ export function DiagramEditor({
     modeler.get<CanvasLike>('canvas').scrollToElement(element, 80);
     setInspectorOpen(true);
   };
+
+  // Контракт ссылки `/d/{id}?element={elementId}`: после загрузки схемы
+  // выбираем элемент, прокручиваем к нему и открываем инспектор.
+  useEffect(() => {
+    if (!ready || !focusElementId || focusAppliedRef.current === focusElementId) {
+      return;
+    }
+    const modeler = modelerRef.current;
+    if (!modeler) {
+      return;
+    }
+    focusAppliedRef.current = focusElementId;
+    const registry = modeler.get<ElementRegistryLike>('elementRegistry');
+    let element = registry.get(focusElementId);
+    if (element?.type === 'label' && element.labelTarget) {
+      element = element.labelTarget;
+    }
+    if (!element) {
+      notify('info', t('Элемент {0} не найден на схеме', { 0: focusElementId }));
+      return;
+    }
+    focusFindingElement(element);
+  }, [ready, focusElementId, notify]);
 
   // Маркеры предупреждений/ошибок: цвет значка — худшая severity элемента.
   useEffect(() => {

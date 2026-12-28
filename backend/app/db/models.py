@@ -447,3 +447,44 @@ class Attachment(Base):
     content_type: Mapped[str | None] = mapped_column(String(128), default=None)
     size: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class ModuleInstallation(Base):
+    """Установленный внешний модуль (v0.7): версия, включение и источник."""
+
+    __tablename__ = "module_installation"
+
+    module_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    version: Mapped[str] = mapped_column(String(64))
+    enabled: Mapped[bool] = mapped_column(default=True)
+    source: Mapped[str] = mapped_column(String(32), default="catalog")
+    checksum: Mapped[str] = mapped_column(String(64), default="")
+    installed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, onupdate=_now
+    )
+
+
+class ModulePermissionGrant(Base):
+    """Право внешнего модуля, выданное пользователю или группе (этап 2)."""
+
+    __tablename__ = "module_permission_grant"
+    __table_args__ = (
+        UniqueConstraint(
+            "module_id",
+            "permission_key",
+            "subject_type",
+            "subject_id",
+            name="uq_module_permission_grant",
+        ),
+        Index("ix_module_permission_grant_subject", "subject_type", "subject_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    module_id: Mapped[str] = mapped_column(String(64), index=True)
+    permission_key: Mapped[str] = mapped_column(String(64))
+    #: `user` или `group`; subject_id — id из user_account или access_group.
+    subject_type: Mapped[str] = mapped_column(String(16))
+    subject_id: Mapped[str] = mapped_column(String(64))
+    granted_by: Mapped[str | None] = mapped_column(String(64), default=None)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

@@ -27,8 +27,9 @@ import { getStoredUser } from '../lib/auth';
 import { fileToAvatarDataUrl } from '../lib/avatar';
 import { t } from '../lib/i18n';
 import { BackupsTab, UpdateTab } from '../components/AdminMaintenance';
+import { ModulesTab } from '../components/AdminModules';
 
-type Tab = 'security' | 'users' | 'groups' | 'audit' | 'updates' | 'backups';
+type Tab = 'security' | 'users' | 'groups' | 'audit' | 'updates' | 'backups' | 'modules';
 type Role = 'viewer' | 'commenter' | 'editor';
 
 const ROLE_LABELS: Record<string, string> = {
@@ -1136,6 +1137,7 @@ export function AdminPage() {
             ['audit', t('Аудит')],
             ['updates', t('Обновления')],
             ['backups', t('Бэкапы')],
+            ['modules', t('Модули')],
           ] as [Tab, string][]
         ).map(([value, label]) => (
           <button
@@ -1154,6 +1156,7 @@ export function AdminPage() {
       {tab === 'audit' ? <AuditTab /> : null}
       {tab === 'updates' ? <UpdateTab /> : null}
       {tab === 'backups' ? <BackupsTab /> : null}
+      {tab === 'modules' ? <ModulesTab /> : null}
     </section>
   );
 }
