@@ -1,0 +1,41 @@
+name: модули
+
+# Публикует архивы модулей в релиз: каталог modules/catalog.json ссылается на
+# assets релиза, и без этого установка из админки падает с 404.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Тег релиза, куда загрузить архивы
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  archives:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Собрать архивы модулей
+        run: python scripts/build_module_archives.py
+      - name: Проверить sha256 каталога
+        run: python scripts/build_module_archives.py --check
+      - name: Загрузить архивы в релиз
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -z "${TAG}" ]; then
+            echo "не задан тег релиза" >&2
+            exit 1
+          fi
+          for archive in modules/dist/*.tar.gz; do
+            gh release upload "${TAG}" "${archive}" --clobber
+          done
