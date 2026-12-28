@@ -1185,6 +1185,7 @@ export const EN: Record<string, string> = {
     'Delete selected diagrams ({0})? They will be in the trash for {1} days.',
   'Удалить группу': 'Delete group',
   'Удалить дорожку': 'Delete lane',
+  'Удалить этап': 'Delete stage',
   'Удалить папку «{0}»? Схемы останутся в библиотеке, но без папки.':
     'Delete folder "{0}"? The diagrams will remain in the library, but without a folder.',
   'Удалить прогон': 'Delete run',

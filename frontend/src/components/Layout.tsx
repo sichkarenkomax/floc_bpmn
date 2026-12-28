@@ -462,7 +462,7 @@ export function Layout() {
 
         <div className="app-rail__footer">
           <Link className="app-rail__version" to="/about" title={t('О программе')}>
-            v0.6.5
+            v0.6.6
           </Link>
         </div>
       </aside>

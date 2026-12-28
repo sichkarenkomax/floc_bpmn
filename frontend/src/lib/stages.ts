@@ -141,6 +141,25 @@ export function createStage(stages: DiagramStage[], pool: StagePool, name?: stri
   };
 }
 
+/**
+ * Удаляет этап. Его область переходит левому соседу: элементы не двигаются,
+ * границы остальных этапов не меняются. Если удалён первый этап пула, место
+ * слева забирает следующий.
+ */
+export function removeStage(stages: DiagramStage[], stageId: string): DiagramStage[] {
+  const target = stages.find((stage) => stage.id === stageId);
+  if (!target) {
+    return stages;
+  }
+  const rest = stages.filter((stage) => stage.id !== stageId);
+  const wasFirst = stageForPool(stages, target.poolId)[0]?.id === stageId;
+  const next = stageForPool(rest, target.poolId)[0];
+  if (!wasFirst || !next) {
+    return rest;
+  }
+  return rest.map((stage) => (stage.id === next.id ? { ...stage, x: POOL_LABEL_WIDTH } : stage));
+}
+
 export function stageForPool(stages: DiagramStage[], poolId: string): DiagramStage[] {
   return stages.filter((stage) => stage.poolId === poolId).sort((left, right) => left.x - right.x);
 }

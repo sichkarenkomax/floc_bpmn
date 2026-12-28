@@ -6,6 +6,7 @@ import {
   hiddenStageElementIds,
   parseStages,
   POOL_LABEL_WIDTH,
+  removeStage,
   resizeStageBoundary,
   serializeStages,
   stageBounds,
@@ -130,6 +131,37 @@ describe('этапы схемы', () => {
     expect(second.x).toBe(pool.width);
     expect(second.name).toBe('Этап 2');
     expect(STAGE_DEFAULT_WIDTH).toBe(260);
+  });
+
+  it('удаление этапа отдаёт его место левому соседу, фигуры не двигаются', () => {
+    const stages: DiagramStage[] = [
+      { id: 's1', name: 'Первый', poolId: 'Pool_1', x: POOL_LABEL_WIDTH, collapsed: false },
+      { id: 's2', name: 'Второй', poolId: 'Pool_1', x: 400, collapsed: false },
+      { id: 's3', name: 'Третий', poolId: 'Pool_1', x: 520, collapsed: true },
+    ];
+    const afterMiddle = removeStage(stages, 's2');
+    expect(afterMiddle.map((stage) => stage.id)).toEqual(['s1', 's3']);
+    expect(afterMiddle[0]!.x).toBe(POOL_LABEL_WIDTH);
+    expect(afterMiddle[1]!.x).toBe(520);
+    // Первый этап теперь тянется до третьего.
+    expect(stageBounds(afterMiddle[0]!, [pool], afterMiddle)!.width).toBe(520 - POOL_LABEL_WIDTH);
+
+    // Удалён первый: следующий забирает место слева.
+    const afterFirst = removeStage(stages, 's1');
+    expect(stageForPool(afterFirst, 'Pool_1').map((stage) => stage.x)).toEqual([
+      POOL_LABEL_WIDTH,
+      520,
+    ]);
+
+    // Удалён последний: предыдущий тянется до края пула.
+    const afterLast = removeStage(stages, 's3');
+    expect(afterLast.map((stage) => stage.id)).toEqual(['s1', 's2']);
+    expect(stageBounds(afterLast[1]!, [pool], afterLast)!.width).toBe(pool.width - 400);
+
+    // Удалён единственный: этапов в пуле не осталось.
+    const single = removeStage([stages[0]!], 's1');
+    expect(single).toEqual([]);
+    expect(stagesEnabled(single, 'Pool_1')).toBe(false);
   });
 
   it('границы этапов идут до следующего этапа или до края пула', () => {

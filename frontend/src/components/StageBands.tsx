@@ -12,6 +12,7 @@ export function StageBands({
   onToggle,
   onAdd,
   onRename,
+  onDelete,
   onDocumentation,
   onResizePreview,
   onResizeCommit,
@@ -23,6 +24,7 @@ export function StageBands({
   onToggle: (stage: DiagramStage) => void;
   onAdd: (stage: DiagramStage) => void;
   onRename: (stage: DiagramStage, name: string) => void;
+  onDelete: (stage: DiagramStage) => void;
   onDocumentation: (stage: DiagramStage) => void;
   onResizePreview: (stage: DiagramStage, delta: number) => number;
   onResizeCommit: (stage: DiagramStage, delta: number) => void;
@@ -260,6 +262,14 @@ export function StageBands({
                           label: stage.collapsed ? t('Развернуть этап') : t('Свернуть этап'),
                           icon: stage.collapsed ? '▸' : '▾',
                           onSelect: () => onToggle(stage),
+                        },
+                        { id: 'stage-sep-2', label: '', separator: true },
+                        {
+                          id: 'stage-delete',
+                          label: t('Удалить этап'),
+                          icon: '✕',
+                          danger: true,
+                          onSelect: () => onDelete(stage),
                         },
                       ],
                     });
