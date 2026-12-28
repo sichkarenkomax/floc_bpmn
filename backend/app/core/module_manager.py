@@ -160,19 +160,34 @@ def find_installed(settings: Settings, module_id: str) -> InstalledModule | None
 
 
 def frontend_asset_path(settings: Settings, module_id: str, asset: str) -> Path | None:
-    """Файл интерфейса модуля; путь не может выйти за пределы папки модуля."""
+    """Файл интерфейса модуля; путь не может выйти за пределы папки модуля.
+
+    Запрошенное имя сравнивается с реальными файлами папки `frontend`:
+    возвращается путь из обхода каталога, а не склеенный из ввода пользователя.
+    """
     item = find_installed(settings, module_id)
     if item is None or item.manifest.frontend_entry is None:
         return None
     relative = PurePosixPath(asset.replace("\\", "/"))
     if not relative.parts or relative.is_absolute() or ".." in relative.parts:
         return None
-    root = item.root.resolve()
-    candidate = (root / relative).resolve()
-    frontend_dir = (root / item.manifest.frontend_entry).parent.resolve()
-    if frontend_dir not in candidate.parents:
+    requested = relative.as_posix()
+    root = item.root
+    frontend_dir = (root / item.manifest.frontend_entry).parent
+    if not frontend_dir.is_dir():
         return None
-    return candidate if candidate.is_file() else None
+    for count, candidate in enumerate(frontend_dir.rglob("*")):
+        if count > 500:
+            break
+        if candidate.is_symlink() or not candidate.is_file():
+            continue
+        try:
+            name = candidate.relative_to(root).as_posix()
+        except ValueError:
+            continue
+        if name == requested:
+            return candidate
+    return None
 
 
 def _load_backend(item: InstalledModule) -> ModuleSpec:
@@ -441,7 +456,12 @@ def remove_module(settings: Settings, module_id: str) -> None:
         raise ModuleInstallError(f"модуль {module_id} не установлен", "ModuleNotInstalled")
     state.pop(module_id)
     write_state(settings, state)
-    shutil.rmtree(installed_root(settings) / module_id, ignore_errors=True)
+    root = installed_root(settings)
+    if not root.is_dir():
+        return
+    for entry in root.iterdir():
+        if entry.is_dir() and not entry.is_symlink() and entry.name == module_id:
+            shutil.rmtree(entry, ignore_errors=True)
 
 
 __all__ = [
