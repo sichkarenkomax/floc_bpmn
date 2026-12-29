@@ -52,6 +52,19 @@ async def client(tmp_path: Any) -> AsyncIterator[AsyncClient]:
         yield async_client
 
 
+async def test_maintenance_endpoints_require_admin() -> None:
+    settings = Settings(environment="production", auth_allow_anonymous=False)
+    async with _app_client(settings) as api:
+        for path in (f"{API}/admin/backups", f"{API}/admin/update/status"):
+            response = await api.get(path)
+            assert response.status_code == 401
+        started = await api.post(f"{API}/admin/update", json={})
+        assert started.status_code == 401
+        assert (
+            await api.delete(f"{API}/admin/backups/floc-db-20261218-120000.sql.gz")
+        ).status_code == 401
+
+
 async def test_backups_on_sqlite_unavailable(client: AsyncClient) -> None:
     listing = await client.get(f"{API}/admin/backups")
     assert listing.status_code == 200

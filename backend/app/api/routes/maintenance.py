@@ -32,7 +32,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-router = APIRouter(prefix="/admin", tags=["maintenance"])
+router = APIRouter(prefix="/admin", tags=["maintenance"], dependencies=[Depends(require_admin)])
 
 _BACKUP_NAME_RE = re.compile(r"^floc-db-\d{8}-\d{6}\.sql\.gz$")
 _TAG_RE = re.compile(r"^v?\d+(?:\.\d+)*(?:[-+][0-9A-Za-z.-]+)?$")

@@ -297,7 +297,9 @@ def test_boundary_cancel_on_transaction_is_allowed() -> None:
 
 
 def test_boundary_branch_terminate_and_dangling_and_xor_merge() -> None:
-    def process_with(end: Node, extra: list[Node] | None = None, flows: list[Flow] | None = None):
+    def process_with(
+        end: Node, extra: list[Node] | None = None, flows: list[Flow] | None = None
+    ) -> Process:
         return Process(
             id="Process_1",
             nodes=[
