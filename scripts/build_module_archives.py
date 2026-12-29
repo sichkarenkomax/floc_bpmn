@@ -29,6 +29,11 @@ _CATALOG = _MODULES / "catalog.json"
 _MTIME = 1766966400
 
 
+def _mode(path: Path) -> int:
+    """Права по биту исполнения: umask машины не должен менять sha256."""
+    return 0o755 if path.stat().st_mode & 0o111 else 0o644
+
+
 def _module_dirs() -> list[Path]:
     return sorted(
         path.parent
@@ -57,6 +62,7 @@ def build_archive(module_dir: Path) -> tuple[Path, str, str]:
             info.uid = info.gid = 0
             info.uname = info.gname = ""
             info.mtime = _MTIME
+            info.mode = _mode(path)
             with path.open("rb") as handle:
                 tar.addfile(info, handle)
     with target.open("wb") as out:
