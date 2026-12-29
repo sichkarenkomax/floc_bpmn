@@ -235,6 +235,7 @@ class CommentInfo(BaseModel):
     id: str
     body: str
     author_id: str | None
+    author_name: str | None = None
     created_at: datetime
     can_delete: bool
 
@@ -253,8 +254,19 @@ class AclInfo(BaseModel):
     target_id: str
     subject_type: str
     subject_id: str
+    subject_name: str | None = None
     role: str
     created_at: datetime
+
+
+class SubjectInfo(BaseModel):
+    id: str
+    name: str
+
+
+class SubjectList(BaseModel):
+    users: list[SubjectInfo]
+    groups: list[SubjectInfo]
 
 
 class AclTargetInfo(BaseModel):

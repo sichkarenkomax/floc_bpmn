@@ -22,6 +22,7 @@ from .models import (
     KbPageRef,
     KbPageVersion,
 )
+from .names import group_names, user_names
 from .schemas import (
     AclCreate,
     AclInfo,
@@ -96,13 +97,14 @@ async def _version(session: AsyncSession, page_id: str, version_number: int) -> 
     return version
 
 
-def _version_info(version: KbPageVersion) -> VersionInfo:
+async def _version_info(session: AsyncSession, version: KbPageVersion) -> VersionInfo:
+    names = await user_names(session, [version.author_id or ""])
     return VersionInfo(
         version=version.version,
         title=version.title,
         content_md=version.content_md,
         author_id=version.author_id,
-        author_name=version.author_name,
+        author_name=version.author_name or names.get(version.author_id or ""),
         status=version.status or DRAFT,
         created_at=version.created_at,
     )
@@ -173,15 +175,18 @@ async def page_comments(
         .where(KbComment.page_id == page_id)
         .order_by(KbComment.created_at, KbComment.id)
     )
+    comments = list(rows.all())
+    names = await user_names(session, [row.author_id or "" for row in comments])
     return [
         CommentInfo(
             id=row.id,
             body=row.body,
             author_id=row.author_id,
+            author_name=names.get(row.author_id or ""),
             created_at=row.created_at,
             can_delete=can_delete_any or row.author_id == principal.id,
         )
-        for row in rows.all()
+        for row in comments
     ]
 
 
@@ -198,7 +203,7 @@ async def get_version(
     principal: Principal = Depends(_READ),
 ) -> VersionInfo:
     page = await _page(session, principal, page_id)
-    return _version_info(await _version(session, page.id, version_number))
+    return await _version_info(session, await _version(session, page.id, version_number))
 
 
 @router.patch(
@@ -237,7 +242,7 @@ async def update_version(
         version.status = new_status
     await session.commit()
     await session.refresh(version)
-    return _version_info(version)
+    return await _version_info(session, version)
 
 
 @router.delete(
@@ -310,8 +315,8 @@ async def compare_versions(
             )
             added += 1
     return VersionDiff(
-        left=_version_info(left_version),
-        right=_version_info(right_version),
+        left=await _version_info(session, left_version),
+        right=await _version_info(session, right_version),
         lines=lines,
         added=added,
         removed=removed,
@@ -336,10 +341,9 @@ async def restore_version(
     created = await _save_new_version(session, page, principal)
     created.title = source.title
     created.content_md = source.content_md
-    created.author_name = source.author_name or created.author_name
     await session.commit()
     await session.refresh(created)
-    return _version_info(created)
+    return await _version_info(session, created)
 
 
 @router.post(
@@ -453,13 +457,23 @@ async def delete_comment(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-def _acl_info(rule: KbAcl) -> AclInfo:
+async def _subject_names(session: AsyncSession, rules: list[KbAcl]) -> dict[str, str]:
+    """Подписи получателей прав: ФИО людей и названия групп."""
+    users = [rule.subject_id for rule in rules if rule.subject_type == "user"]
+    groups = [rule.subject_id for rule in rules if rule.subject_type == "group"]
+    names = await user_names(session, users)
+    names.update(await group_names(session, groups))
+    return names
+
+
+def _acl_info(rule: KbAcl, names: dict[str, str]) -> AclInfo:
     return AclInfo(
         id=rule.id,
         target_type=rule.target_type,
         target_id=rule.target_id,
         subject_type=rule.subject_type,
         subject_id=rule.subject_id,
+        subject_name=names.get(rule.subject_id),
         role=rule.role,
         created_at=rule.created_at,
     )
@@ -508,7 +522,9 @@ async def get_acl(
         .where(KbAcl.target_type == target_type, KbAcl.target_id == target_id)
         .order_by(KbAcl.subject_type, KbAcl.created_at)
     )
-    entries = [_acl_info(rule) for rule in rules.all()]
+    rules_list = list(rules.all())
+    names = await _subject_names(session, rules_list)
+    entries = [_acl_info(rule, names) for rule in rules_list]
     inherited_only = False
     if target_type == "page":
         page = await session.get(KbPage, target_id)
@@ -547,7 +563,7 @@ async def add_acl(
         existing.role = payload.role
         await session.commit()
         await session.refresh(existing)
-        return _acl_info(existing)
+        return _acl_info(existing, await _subject_names(session, [existing]))
     rule = KbAcl(
         target_type=payload.target_type,
         target_id=payload.target_id,
@@ -559,7 +575,7 @@ async def add_acl(
     session.add(rule)
     await session.commit()
     await session.refresh(rule)
-    return _acl_info(rule)
+    return _acl_info(rule, await _subject_names(session, [rule]))
 
 
 @router.delete(
