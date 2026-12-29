@@ -22,7 +22,7 @@ from sqlalchemy.pool import StaticPool
 API = "/api/v1"
 PASSWORD = "correct-horse-battery"
 REPO_ROOT = Path(__file__).resolve().parents[2]
-MODULES = {"kb": "0.3.0", "mcp": "0.3.0"}
+MODULES = {"kb": "0.3.1", "mcp": "0.3.0"}
 
 
 def _install(tmp_path: Path) -> Settings:
