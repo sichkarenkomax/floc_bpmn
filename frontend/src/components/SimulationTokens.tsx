@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 
 import type { SimulationStep } from '../lib/api';
-import { latestTokenSteps, pointAlong, tokenRoute, type TokenPoint } from '../lib/simulation-token';
+import {
+  completedTokenIds,
+  latestTokenSteps,
+  pointAlong,
+  tokenRoute,
+  type TokenPoint,
+} from '../lib/simulation-token';
 
 /** Длительность перехода токена к следующему шагу, мс (делится на скорость). */
 const TRAVEL_MS = 520;
@@ -133,14 +139,16 @@ export function SimulationTokens({
   if (tokens.length === 0) {
     return null;
   }
+  const completed = completedTokenIds(steps, index);
 
   return (
     <div className="sim-tokens" aria-hidden="true" data-testid="sim-tokens">
       {tokens.map(([token, point]) => (
         <span
           key={token}
-          className="sim-token"
+          className={`sim-token${completed.has(Number(token)) ? ' sim-token--completed' : ''}`}
           data-token={token}
+          data-completed={completed.has(Number(token)) ? 'true' : undefined}
           style={{ transform: `translate3d(${point.x}px, ${point.y}px, 0)` }}
         >
           <span className="sim-token__dot">{token}</span>

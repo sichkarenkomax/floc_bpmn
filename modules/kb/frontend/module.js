@@ -432,12 +432,12 @@ function renderBlock(block, key, headingCounter) {
   }
 }
 
-function MarkdownView({ text }) {
+function MarkdownView({ text, withHeadingIds = true }) {
   const blocks = useMemo(() => parseMarkdown(text), [text]);
   if (blocks.length === 0) {
     return h('p', { className: 'md-doc md-doc--empty' }, t('Пока пусто.'));
   }
-  const counter = { current: 0 };
+  const counter = withHeadingIds ? { current: 0 } : null;
   return h(
     'div',
     { className: 'md-doc' },
@@ -568,7 +568,10 @@ const STYLES = `
 .kb__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
 .kb__title { margin: 0; font-size: 22px; line-height: 1.2; }
 .kb__subtitle { margin: 4px 0 0; color: var(--text-muted); font-size: 13px; }
-.kb__search input { min-width: 260px; }
+.kb__search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.kb__search input[type='search'] { min-width: 240px; }
+.kb-search-scope { display: inline-flex; align-items: center; gap: 5px; color: var(--text-muted); font-size: 12px; cursor: pointer; }
+.kb-search-scope input { padding: 0; }
 .kb input, .kb select, .kb textarea, .kb button { font: inherit; color: var(--text); }
 .kb input, .kb select, .kb textarea { padding: 7px 9px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); }
 .kb input:focus-visible, .kb select:focus-visible, .kb textarea:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
@@ -583,6 +586,10 @@ const STYLES = `
 .kb-space__btn:hover { background: var(--surface-muted); }
 .kb-space__btn--active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .kb-space__count { color: var(--text-subtle); font-size: 11px; }
+.kb-space__desc { display: block; overflow: hidden; color: var(--text-subtle); font-size: 11px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.kb-space__actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.kb-space-edit { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-muted); }
+.kb-space-edit input, .kb-space-edit textarea { width: 100%; }
 .kb-form-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .kb-form-row input { flex: 1; min-width: 110px; }
 .kb-pages { display: flex; flex-direction: column; gap: 4px; overflow: auto; max-height: 60vh; }
@@ -612,7 +619,7 @@ const STYLES = `
 .kb-link-chip__remove { padding: 0 4px; border: 0; background: transparent; color: var(--text-muted); cursor: pointer; font-size: 14px; line-height: 1; }
 .kb-link-chip__remove:hover { color: var(--error); }
 .kb-links__form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.kb-links__form input { flex: 1; min-width: 120px; }
+.kb-links__form input, .kb-links__form select { flex: 1; min-width: 120px; }
 .kb-page__content { padding-top: 4px; }
 .kb-versions { margin-top: 6px; border-top: 1px solid var(--border); padding-top: 10px; }
 .kb-versions summary { cursor: pointer; color: var(--text-muted); font-size: 12.5px; }
@@ -729,6 +736,8 @@ export default function KbModule({ module }) {
   const [activeSpaceId, setActiveSpaceId] = useState('');
   const [pages, setPages] = useState([]);
   const [query, setQuery] = useState('');
+  const [searchAll, setSearchAll] = useState(false);
+  const [diagrams, setDiagrams] = useState([]);
   const [refreshKey, setRefreshKey] = useState(0);
   const [page, setPage] = useState(null);
   const [mode, setMode] = useState('view');
@@ -741,6 +750,9 @@ export default function KbModule({ module }) {
   const [linkElement, setLinkElement] = useState('');
   const [newSpaceName, setNewSpaceName] = useState('');
   const [showSpaceForm, setShowSpaceForm] = useState(false);
+  const [editingSpace, setEditingSpace] = useState(false);
+  const [spaceName, setSpaceName] = useState('');
+  const [spaceDescription, setSpaceDescription] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const textareaRef = useRef(null);
@@ -770,6 +782,7 @@ export default function KbModule({ module }) {
       setDraftTitle(detail.title);
       setDraftContent(detail.content_md);
       setDraftSpaceId(detail.space_id);
+      setActiveSpaceId(detail.space_id);
       setSelectedVersion(null);
       setMode('view');
       setPageParam(detail.id);
@@ -791,15 +804,26 @@ export default function KbModule({ module }) {
           return;
         }
         setSpaces(items);
-        if (items.length) {
-          setActiveSpaceId(items[0].id);
-        }
+        setActiveSpaceId((current) =>
+          current && items.some((item) => item.id === current)
+            ? current
+            : items.length
+              ? items[0].id
+              : '',
+        );
       })
       .catch((err) => {
         if (active) {
           setError(errorText(err));
         }
       });
+    apiRequest('/diagrams?limit=200')
+      .then((data) => {
+        if (active) {
+          setDiagrams(Array.isArray(data && data.items) ? data.items : []);
+        }
+      })
+      .catch(() => {});
     const pageId = new URLSearchParams(window.location.search).get('page');
     if (pageId) {
       void openPage(pageId);
@@ -810,17 +834,21 @@ export default function KbModule({ module }) {
   }, [canRead, openPage]);
 
   useEffect(() => {
-    if (!canRead || !activeSpaceId) {
+    if (!canRead || (!activeSpaceId && !searchAll)) {
       setPages([]);
       return undefined;
     }
     let active = true;
-    const params = new URLSearchParams({ space_id: activeSpaceId });
+    const params = new URLSearchParams();
+    if (!searchAll && activeSpaceId) {
+      params.set('space_id', activeSpaceId);
+    }
     const text = query.trim();
     if (text) {
       params.set('q', text);
     }
-    apiRequest(`/kb/pages?${params.toString()}`)
+    const suffix = params.toString();
+    apiRequest(`/kb/pages${suffix ? `?${suffix}` : ''}`)
       .then((items) => {
         if (active) {
           setPages(items);
@@ -834,7 +862,7 @@ export default function KbModule({ module }) {
     return () => {
       active = false;
     };
-  }, [canRead, activeSpaceId, query, refreshKey]);
+  }, [canRead, activeSpaceId, query, searchAll, refreshKey]);
 
   const reloadPage = useCallback(async () => {
     if (!page) {
@@ -943,6 +971,7 @@ export default function KbModule({ module }) {
         setMode('view');
         setActiveSpaceId(detail.space_id);
         setPageParam(detail.id);
+        await loadSpaces(detail.space_id);
         setRefreshKey((value) => value + 1);
       }
     } catch (err) {
@@ -961,6 +990,7 @@ export default function KbModule({ module }) {
     try {
       await apiRequest(`/kb/pages/${encodeURIComponent(page.id)}`, { method: 'DELETE' });
       closePage();
+      await loadSpaces();
       setRefreshKey((value) => value + 1);
     } catch (err) {
       setError(errorText(err));
@@ -993,6 +1023,41 @@ export default function KbModule({ module }) {
     }
   }
 
+  function startEditSpace() {
+    const space = spaces.find((item) => item.id === activeSpaceId);
+    if (!space) {
+      return;
+    }
+    setSpaceName(space.name);
+    setSpaceDescription(space.description || '');
+    setShowSpaceForm(false);
+    setEditingSpace(true);
+  }
+
+  async function saveSpace(event) {
+    event.preventDefault();
+    const name = spaceName.trim();
+    if (!name) {
+      setError(t('Укажите название пространства.'));
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await apiRequest(`/kb/spaces/${encodeURIComponent(activeSpaceId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, description: spaceDescription }),
+      });
+      setEditingSpace(false);
+      await loadSpaces(activeSpaceId);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function deleteSpace() {
     const space = spaces.find((item) => item.id === activeSpaceId);
     if (!space) {
@@ -1009,6 +1074,7 @@ export default function KbModule({ module }) {
       if (page && page.space_id === space.id) {
         closePage();
       }
+      setEditingSpace(false);
       const items = await loadSpaces();
       if (!items.some((item) => item.id === space.id)) {
         setActiveSpaceId(items.length ? items[0].id : '');
@@ -1095,6 +1161,7 @@ export default function KbModule({ module }) {
       setPage(detail);
       setDraftTitle(detail.title);
       setDraftContent(detail.content_md);
+      setDraftSpaceId(detail.space_id);
       setSelectedVersion(null);
       setRefreshKey((value) => value + 1);
     } catch (err) {
@@ -1170,9 +1237,11 @@ export default function KbModule({ module }) {
                   {
                     type: 'button',
                     className: `kb-space__btn${space.id === activeSpaceId ? ' kb-space__btn--active' : ''}`,
+                    title: space.description || undefined,
                     onClick: () => {
                       setActiveSpaceId(space.id);
                       setQuery('');
+                      setEditingSpace(false);
                     },
                   },
                   space.name,
@@ -1182,18 +1251,67 @@ export default function KbModule({ module }) {
               ),
             ),
       ),
+      activeSpace && activeSpace.description
+        ? h('p', { className: 'kb-muted' }, activeSpace.description)
+        : null,
       canEdit && activeSpace
-        ? h(
-            'button',
-            {
-              type: 'button',
-              className: 'btn btn--ghost',
-              onClick: deleteSpace,
-              disabled: busy,
-              style: { alignSelf: 'flex-start', fontSize: '11.5px' },
-            },
-            t('Удалить пространство'),
-          )
+        ? editingSpace
+          ? h(
+              'form',
+              { className: 'kb-space-edit', onSubmit: saveSpace },
+              h('input', {
+                value: spaceName,
+                onChange: (event) => setSpaceName(event.target.value),
+                placeholder: t('Название пространства'),
+                'aria-label': t('Название пространства'),
+                maxLength: 255,
+                required: true,
+              }),
+              h('textarea', {
+                value: spaceDescription,
+                onChange: (event) => setSpaceDescription(event.target.value),
+                placeholder: t('Описание пространства'),
+                'aria-label': t('Описание пространства'),
+                rows: 2,
+                maxLength: 2000,
+              }),
+              h(
+                'div',
+                { className: 'kb-form-row' },
+                h('button', { type: 'submit', className: 'btn btn--primary', disabled: busy }, t('Сохранить')),
+                h(
+                  'button',
+                  { type: 'button', className: 'btn btn--ghost', onClick: () => setEditingSpace(false) },
+                  t('Отмена'),
+                ),
+              ),
+            )
+          : h(
+              'div',
+              { className: 'kb-space__actions' },
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'btn btn--ghost',
+                  onClick: startEditSpace,
+                  disabled: busy,
+                  style: { fontSize: '11.5px' },
+                },
+                t('Изменить пространство'),
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'btn btn--ghost',
+                  onClick: deleteSpace,
+                  disabled: busy,
+                  style: { fontSize: '11.5px' },
+                },
+                t('Удалить пространство'),
+              ),
+            )
         : null,
     ),
     h(
@@ -1379,9 +1497,11 @@ export default function KbModule({ module }) {
               { className: 'kb-links__list' },
               page.links.map((link) => {
                 const url = diagramUrl(link.diagram_id, link.element_id || undefined);
+                const diagram = diagrams.find((item) => item.id === link.diagram_id);
+                const diagramName = diagram && diagram.title ? `«${diagram.title}»` : link.diagram_id;
                 const label = link.element_id
-                  ? t('Диаграмма {0}, элемент {1}', { 0: link.diagram_id, 1: link.element_id })
-                  : t('Диаграмма {0}', { 0: link.diagram_id });
+                  ? t('Диаграмма {0}, элемент {1}', { 0: diagramName, 1: link.element_id })
+                  : t('Диаграмма {0}', { 0: diagramName });
                 return h(
                   'span',
                   { key: link.id, className: 'kb-link-chip' },
@@ -1406,14 +1526,30 @@ export default function KbModule({ module }) {
           ? h(
               'form',
               { className: 'kb-links__form', onSubmit: saveLink },
-              h('input', {
-                value: linkDiagram,
-                onChange: (event) => setLinkDiagram(event.target.value),
-                placeholder: t('ID диаграммы'),
-                'aria-label': t('ID диаграммы'),
-                maxLength: 64,
-                required: true,
-              }),
+              diagrams.length > 0
+                ? h(
+                    'select',
+                    {
+                      value: linkDiagram,
+                      onChange: (event) => setLinkDiagram(event.target.value),
+                      'aria-label': t('Диаграмма'),
+                      required: true,
+                    },
+                    [
+                      h('option', { key: '', value: '' }, t('Выберите диаграмму')),
+                      ...diagrams.map((diagram) =>
+                        h('option', { key: diagram.id, value: diagram.id }, diagram.title || diagram.id),
+                      ),
+                    ],
+                  )
+                : h('input', {
+                    value: linkDiagram,
+                    onChange: (event) => setLinkDiagram(event.target.value),
+                    placeholder: t('ID диаграммы'),
+                    'aria-label': t('ID диаграммы'),
+                    maxLength: 64,
+                    required: true,
+                  }),
               h('input', {
                 value: linkElement,
                 onChange: (event) => setLinkElement(event.target.value),
@@ -1462,7 +1598,7 @@ export default function KbModule({ module }) {
             h(
               'div',
               { className: 'kb-version-panel__body' },
-              h(MarkdownView, { text: selectedVersion.content_md }),
+              h(MarkdownView, { text: selectedVersion.content_md, withHeadingIds: false }),
             ),
           )
         : null,
@@ -1557,6 +1693,16 @@ export default function KbModule({ module }) {
           placeholder: t('Поиск по страницам'),
           'aria-label': t('Поиск по страницам'),
         }),
+        h(
+          'label',
+          { className: 'kb-search-scope' },
+          h('input', {
+            type: 'checkbox',
+            checked: searchAll,
+            onChange: (event) => setSearchAll(event.target.checked),
+          }),
+          t('Во всех пространствах'),
+        ),
       ),
     ),
     error ? h('p', { className: 'kb-error', role: 'alert' }, error) : null,

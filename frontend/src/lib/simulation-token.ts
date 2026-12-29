@@ -6,7 +6,7 @@ export interface TokenPoint {
 }
 
 /** Текущий шаг каждого токена на отрезке журнала [0..index]. */
-export function latestTokenSteps<T extends { token: number; action?: string }>(
+export function latestTokenSteps<T extends { token: number; action?: string; node_type?: string }>(
   steps: T[],
   index: number,
 ): T[] {
@@ -24,6 +24,20 @@ export function latestTokenSteps<T extends { token: number; action?: string }>(
     }
   }
   return [...latest.values()];
+}
+
+/** Номера токенов, которые уже дошли до конечного события. */
+export function completedTokenIds<T extends { token: number; action?: string; node_type?: string }>(
+  steps: T[],
+  index: number,
+): Set<number> {
+  const completed = new Set<number>();
+  for (const step of latestTokenSteps(steps, index)) {
+    if (step.node_type?.replace(/^bpmn:/, '') === 'endEvent') {
+      completed.add(step.token);
+    }
+  }
+  return completed;
 }
 
 /**

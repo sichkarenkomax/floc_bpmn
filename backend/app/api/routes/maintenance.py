@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import gzip
 import json
 import os
@@ -31,7 +32,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-router = APIRouter(prefix="/admin", tags=["maintenance"])
+router = APIRouter(prefix="/admin", tags=["maintenance"], dependencies=[Depends(require_admin)])
 
 _BACKUP_NAME_RE = re.compile(r"^floc-db-\d{8}-\d{6}\.sql\.gz$")
 _TAG_RE = re.compile(r"^v?\d+(?:\.\d+)*(?:[-+][0-9A-Za-z.-]+)?$")
@@ -292,7 +293,13 @@ async def update_status(
         payload = await asyncio.to_thread(_updater_request, settings, "GET", "/status")
     except (urllib.error.URLError, TimeoutError, OSError, ValueError):
         return _unavailable()
-    return _status_from_payload(payload)
+    status = _status_from_payload(payload)
+    if status.state in {"done", "failed"}:
+        # Терминальный итог отдаём один раз и просим updater вернуть idle,
+        # иначе старый сбой висит в разделе обновления после перезагрузки.
+        with contextlib.suppress(urllib.error.URLError, TimeoutError, OSError, ValueError):
+            await asyncio.to_thread(_updater_request, settings, "POST", "/clear", {})
+    return status
 
 
 @router.post("/update", response_model=UpdateStatusRead)

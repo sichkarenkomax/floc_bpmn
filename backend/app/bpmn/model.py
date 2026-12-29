@@ -53,6 +53,21 @@ class LoopType(StrEnum):
     SEQUENTIAL = "sequential"
 
 
+class EventTrigger(StrEnum):
+    """Вид определения события (что запускает или перехватывает событие)."""
+
+    MESSAGE = "message"
+    TIMER = "timer"
+    ERROR = "error"
+    ESCALATION = "escalation"
+    COMPENSATION = "compensation"
+    CONDITIONAL = "conditional"
+    SIGNAL = "signal"
+    CANCEL = "cancel"
+    TERMINATE = "terminate"
+    LINK = "link"
+
+
 class TimerKind(StrEnum):
     """Вид определения таймера по BPMN."""
 
@@ -87,6 +102,16 @@ class MessageDefinition(BaseModel):
 
     id: str = Field(min_length=1, max_length=255)
     name: str | None = None
+
+
+class EscalationDefinition(BaseModel):
+    """Корневое `bpmn:escalation`: ссылка из escalationEventDefinition и код."""
+
+    model_config = ConfigDict(str_strip_whitespace=True, frozen=True)
+
+    id: str = Field(min_length=1, max_length=255)
+    name: str | None = None
+    escalation_code: str | None = Field(default=None, max_length=255)
 
 
 class FlowType(StrEnum):
@@ -156,6 +181,17 @@ class Node(DiagramElement):
     timer: TimerDefinition | None = None
     #: Ссылка на корневой `bpmn:error` у события-ошибки.
     error_ref: str | None = None
+    #: Ссылка на корневой `bpmn:escalation` у события-эскалации.
+    escalation_ref: str | None = None
+    #: Определения событий: message, timer, error, escalation, compensation,
+    #: conditional, signal, cancel, terminate, link. У Multiple их несколько.
+    event_triggers: list[str] = Field(default_factory=list)
+    #: Событие-подпроцесс (`triggeredByEvent="true"`).
+    triggered_by_event: bool = False
+    #: Стартовое событие прерывает охватывающий процесс (по умолчанию true).
+    is_interrupting: bool | None = None
+    #: Параллельный multiple (`parallelMultiple="true"`).
+    parallel_multiple: bool = False
     #: Завершающее событие с terminateEventDefinition останавливает процесс.
     terminate: bool = False
     #: Имя linkEventDefinition у события-ссылки.
@@ -163,6 +199,7 @@ class Node(DiagramElement):
     #: Цикл/мультиэкземпляр активности.
     loop_type: LoopType | None = None
     loop_cardinality: int | None = Field(default=None, ge=1, le=1000)
+    loop_cardinality_expression: str | None = None
     loop_maximum: int | None = Field(default=None, ge=1, le=1000)
     loop_condition: str | None = None
     test_before: bool | None = None
@@ -177,6 +214,11 @@ class Node(DiagramElement):
     #: Вложенные элементы раскрытого подпроцесса; у остальных типов пусто.
     nodes: list[Node] = Field(default_factory=list)
     flows: list[Flow] = Field(default_factory=list)
+
+    @field_validator("loop_cardinality_expression")
+    @classmethod
+    def _cardinality_optional(cls, value: str | None) -> str | None:
+        return _empty_to_none(value)
 
     @field_validator("script")
     @classmethod
@@ -389,6 +431,8 @@ class BpmnDocument(BaseModel):
     collaboration: Collaboration | None = None
     #: Корневые определения ошибок, на которые ссылаются события.
     errors: list[ErrorDefinition] = Field(default_factory=list)
+    #: Корневые определения эскалаций, на которые ссылаются события.
+    escalations: list[EscalationDefinition] = Field(default_factory=list)
     #: Корневые сообщения, на которые ссылаются message flow хореографии.
     messages: list[MessageDefinition] = Field(default_factory=list)
 

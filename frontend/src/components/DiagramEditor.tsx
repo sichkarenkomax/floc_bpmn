@@ -197,6 +197,7 @@ import {
   isLaneGripPoint,
   laneGeometry,
   planLaneMove,
+  type LaneGeometry,
   type LaneRole,
 } from '../lib/lane-layout';
 import {
@@ -293,6 +294,32 @@ import {
 } from './editor/editor-types';
 import { t } from '../lib/i18n';
 import { bpmnI18nModule } from '../lib/bpmn-i18n';
+
+interface LaneDropPreview {
+  laneId: string;
+  targetId: string | null;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+function sameLaneDropPreview(a: LaneDropPreview | null, b: LaneDropPreview | null): boolean {
+  if (a === b) {
+    return true;
+  }
+  if (!a || !b) {
+    return false;
+  }
+  return (
+    a.laneId === b.laneId &&
+    a.targetId === b.targetId &&
+    a.x === b.x &&
+    a.y === b.y &&
+    a.width === b.width &&
+    a.height === b.height
+  );
+}
 
 export function DiagramEditor({
   diagramId,
@@ -481,6 +508,7 @@ export function DiagramEditor({
   const [stages, setStages] = useState<DiagramStage[]>([]);
   const [stagePools, setStagePools] = useState<StagePool[]>([]);
   const [laneRoles, setLaneRoles] = useState<LaneRole[]>([]);
+  const [laneDropPreview, setLaneDropPreview] = useState<LaneDropPreview | null>(null);
   const [docsStage, setDocsStage] = useState<DiagramStage | null>(null);
   const [simulationOpen, setSimulationOpen] = useState(false);
   const [simulation, setSimulation] = useState<SimulationReport | null>(null);
@@ -525,10 +553,19 @@ export function DiagramEditor({
           gfx.classList.remove('bs-note');
         }
       }
+      const businessObject = element.businessObject as {
+        $type?: string;
+        cancelActivity?: boolean;
+        triggeredByEvent?: boolean;
+      };
       applyStyleToGfx(gfx, element.di, element.type, {
         boundaryInterrupting:
-          element.businessObject.$type === 'bpmn:BoundaryEvent'
-            ? (element.businessObject as { cancelActivity?: boolean }).cancelActivity !== false
+          businessObject.$type === 'bpmn:BoundaryEvent'
+            ? businessObject.cancelActivity !== false
+            : undefined,
+        eventSubProcess:
+          businessObject.$type === 'bpmn:SubProcess' && businessObject.triggeredByEvent === true
+            ? true
             : undefined,
       });
       renderChoreographyShape(gfx, element);
@@ -1957,6 +1994,7 @@ export function DiagramEditor({
       host.classList.remove('canvas__host--lane-drag');
       laneDrag = null;
       drag = null;
+      setLaneDropPreview(null);
       setMarquee(null);
     };
     const onUp = () => {
@@ -2015,17 +2053,41 @@ export function DiagramEditor({
       element: DiagramElement;
       startX: number;
       startY: number;
+      lanes: LaneGeometry[];
     } | null = null;
     const onLaneMove = (event: MouseEvent) => {
-      if (!laneDrag) {
+      const current = laneDrag;
+      if (!current) {
         return;
       }
-      const dx = event.clientX - laneDrag.startX;
-      const dy = event.clientY - laneDrag.startY;
+      const dx = event.clientX - current.startX;
+      const dy = event.clientY - current.startY;
       if (Math.abs(dx) < 4 && Math.abs(dy) < 4) {
+        setLaneDropPreview(null);
         return;
       }
       host.classList.add('canvas__host--lane-drag');
+      const scale = modeler.get<CanvasLike>('canvas').viewbox().scale || 1;
+      const horizontal = isHorizontalLane(current.element);
+      const along = horizontal ? dy / scale : dx / scale;
+      const size = (horizontal ? current.element.height : current.element.width) ?? 0;
+      const threshold = Math.max(24, size / 2);
+      let preview: LaneDropPreview | null = null;
+      if (Math.abs(along) >= threshold) {
+        const plan = planLaneMove(current.lanes, current.element.id, along > 0 ? 1 : -1);
+        const moved = plan?.updates.find((update) => update.id === current.element.id);
+        const target = plan?.updates.find((update) => update.id !== current.element.id);
+        if (moved) {
+          preview = {
+            laneId: current.element.id,
+            targetId: target?.id ?? null,
+            ...moved.bounds,
+          };
+        }
+      }
+      setLaneDropPreview((previous) =>
+        sameLaneDropPreview(previous, preview) ? previous : preview,
+      );
     };
     const onLaneUp = (event: MouseEvent) => {
       const current = laneDrag;
@@ -2033,6 +2095,7 @@ export function DiagramEditor({
       host.classList.remove('canvas__host--lane-drag');
       document.removeEventListener('mousemove', onLaneMove, true);
       document.removeEventListener('mouseup', onLaneUp, true);
+      setLaneDropPreview(null);
       if (!current) {
         return;
       }
@@ -2105,7 +2168,35 @@ export function DiagramEditor({
             point,
           );
         if (grip) {
-          laneDrag = { element: laneElement, startX: event.clientX, startY: event.clientY };
+          const registry = modeler.get<ElementRegistryLike>('elementRegistry');
+          const rootId = modeler.get<CanvasLike>('canvas').getRootElement()?.id;
+          const lanes = registry
+            .getAll()
+            .filter(
+              (item) =>
+                item.type === 'bpmn:Lane' &&
+                belongsToRoot(item, rootId) &&
+                typeof item.x === 'number' &&
+                typeof item.y === 'number' &&
+                typeof item.width === 'number' &&
+                typeof item.height === 'number',
+            )
+            .map((item) =>
+              laneGeometry({
+                id: item.id,
+                x: item.x!,
+                y: item.y!,
+                width: item.width!,
+                height: item.height!,
+                di: item.di,
+              }),
+            );
+          laneDrag = {
+            element: laneElement,
+            startX: event.clientX,
+            startY: event.clientY,
+            lanes,
+          };
           modeler.get<SelectionLike>('selection').select([laneElement]);
           // bpmn-js снимает выделение по click с уже выделенного элемента:
           // без этого флага выбор дорожки сразу пропадал.
@@ -3690,39 +3781,51 @@ export function DiagramEditor({
     }
     if (patch.markdown !== undefined && bo.$type === 'bpmn:TextAnnotation') {
       const markdown = patch.markdown.trim() ? patch.markdown : '';
-      // `bs:markdown` пишем в `$attrs`, а не через моддл-расширение: иначе
-      // bpmn-js сериализует заметку как `<bpmn:TextAnnotation>` и XSD её
-      // отклоняет. Обёртка get/set делает запись одной командой undo вместе
-      // с plain-text fallback в `bpmn:text`.
-      const attrs = (bo.$attrs ??= {});
-      const target = {
-        get: (name: string) => (name === 'text' ? bo.text : attrs[name]),
-        set: (name: string, value: unknown) => {
-          if (name === 'text') {
-            bo.text = typeof value === 'string' ? value : undefined;
-            return;
-          }
-          if (name === 'bs:markdown') {
-            attrs[name] = typeof value === 'string' ? value : '';
-            return;
-          }
-          if (value === undefined || value === '') {
-            delete attrs[name];
-          } else {
-            attrs[name] = String(value);
-          }
-        },
-      };
+      const commandStack = modeler.get<CommandStackLike>('commandStack');
+      const note = isAnnotationNote(bo);
       annotationMarkdownSyncRef.current = element.id;
       try {
-        modeler.get<CommandStackLike>('commandStack').execute('element.updateModdleProperties', {
-          element,
-          moddleElement: target,
-          properties: {
-            text: markdown ? markdownToPlainText(markdown) : '',
-            'bs:markdown': markdown || '',
-          },
-        });
+        if (!note) {
+          // Стандартный комментарий BPMN: меняем только plain-text `text`.
+          // LabelBehavior пересчитает высоту, а `bs:markdown` не появится.
+          commandStack.execute('element.updateModdleProperties', {
+            element,
+            moddleElement: bo,
+            properties: { text: markdown },
+          });
+        } else {
+          // `bs:markdown` пишем в `$attrs`, а не через моддл-расширение: иначе
+          // bpmn-js сериализует заметку как `<bpmn:TextAnnotation>` и XSD её
+          // отклоняет. Обёртка get/set делает запись одной командой undo вместе
+          // с plain-text fallback в `bpmn:text`.
+          const attrs = (bo.$attrs ??= {});
+          const target = {
+            get: (name: string) => (name === 'text' ? bo.text : attrs[name]),
+            set: (name: string, value: unknown) => {
+              if (name === 'text') {
+                bo.text = typeof value === 'string' ? value : undefined;
+                return;
+              }
+              if (name === 'bs:markdown') {
+                attrs[name] = typeof value === 'string' ? value : '';
+                return;
+              }
+              if (value === undefined || value === '') {
+                delete attrs[name];
+              } else {
+                attrs[name] = String(value);
+              }
+            },
+          };
+          commandStack.execute('element.updateModdleProperties', {
+            element,
+            moddleElement: target,
+            properties: {
+              text: markdown ? markdownToPlainText(markdown) : '',
+              'bs:markdown': markdown || '',
+            },
+          });
+        }
       } finally {
         annotationMarkdownSyncRef.current = null;
       }
@@ -4810,6 +4913,21 @@ export function DiagramEditor({
                 }
               }}
             />
+            {laneDropPreview ? (
+              <div
+                className="lane-drop-preview"
+                data-testid="lane-drop-preview"
+                aria-hidden="true"
+                style={{
+                  left: (laneDropPreview.x - viewbox.x) * viewbox.scale,
+                  top: (laneDropPreview.y - viewbox.y) * viewbox.scale,
+                  width: laneDropPreview.width * viewbox.scale,
+                  height: laneDropPreview.height * viewbox.scale,
+                }}
+              >
+                <span className="lane-drop-preview__label">{t('Переместить сюда')}</span>
+              </div>
+            ) : null}
             {marquee ? (
               <div
                 className="canvas-marquee"

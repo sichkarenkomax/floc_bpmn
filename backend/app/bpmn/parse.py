@@ -18,6 +18,7 @@ from app.bpmn.model import (
     Choreography,
     Collaboration,
     ErrorDefinition,
+    EscalationDefinition,
     Flow,
     FlowType,
     Lane,
@@ -158,6 +159,14 @@ def parse_bpmn(payload: str | bytes, *, root: etree._Element | None = None) -> B
         )
         for index, element in enumerate(root.findall(q(BPMN, "error")))
     ]
+    escalations = [
+        EscalationDefinition(
+            id=element.get("id") or f"Escalation_{index + 1}",
+            name=element.get("name"),
+            escalation_code=element.get("escalationCode"),
+        )
+        for index, element in enumerate(root.findall(q(BPMN, "escalation")))
+    ]
     messages = [
         MessageDefinition(
             id=element.get("id") or f"Message_{index + 1}",
@@ -174,6 +183,7 @@ def parse_bpmn(payload: str | bytes, *, root: etree._Element | None = None) -> B
         choreographies=choreographies,
         collaboration=collaboration,
         errors=errors,
+        escalations=escalations,
         messages=messages,
     )
     return document.keep_source(raw.decode("utf-8"))
@@ -354,6 +364,11 @@ def _parse_node(element: etree._Element, node_type: NodeType, di: _DiIndex) -> N
         ],
         timer=_parse_timer(element),
         error_ref=_parse_error_ref(element),
+        escalation_ref=_parse_escalation_ref(element),
+        event_triggers=_parse_event_triggers(element),
+        triggered_by_event=element.get("triggeredByEvent") == "true",
+        is_interrupting=_optional_bool(element.get("isInterrupting")),
+        parallel_multiple=element.get("parallelMultiple") == "true",
         terminate=(
             node_type is NodeType.END_EVENT
             and element.find(q(BPMN, "terminateEventDefinition")) is not None
@@ -396,6 +411,38 @@ def _parse_error_ref(element: etree._Element) -> str | None:
     return definition.get("errorRef")
 
 
+def _parse_escalation_ref(element: etree._Element) -> str | None:
+    """Ссылка `escalationRef` из escalationEventDefinition."""
+    definition = element.find(q(BPMN, "escalationEventDefinition"))
+    if definition is None:
+        return None
+    return definition.get("escalationRef")
+
+
+_EVENT_DEFINITIONS = {
+    "messageEventDefinition": "message",
+    "timerEventDefinition": "timer",
+    "errorEventDefinition": "error",
+    "escalationEventDefinition": "escalation",
+    "compensateEventDefinition": "compensation",
+    "conditionalEventDefinition": "conditional",
+    "signalEventDefinition": "signal",
+    "cancelEventDefinition": "cancel",
+    "terminateEventDefinition": "terminate",
+    "linkEventDefinition": "link",
+}
+
+
+def _parse_event_triggers(element: etree._Element) -> list[str]:
+    """Виды определений события в порядке появления в XML."""
+    triggers: list[str] = []
+    for child in element:
+        trigger = _EVENT_DEFINITIONS.get(etree.QName(child).localname)
+        if trigger is not None:
+            triggers.append(trigger)
+    return triggers
+
+
 def _parse_link_name(element: etree._Element) -> str | None:
     """Имя linkEventDefinition: по нему событие-источник связывается с приёмником."""
     definition = element.find(q(BPMN, "linkEventDefinition"))
@@ -410,15 +457,25 @@ def _parse_loop(element: etree._Element) -> dict[str, object]:
     multi = element.find(q(BPMN, "multiInstanceLoopCharacteristics"))
     if multi is not None:
         cardinality_el = multi.find(q(BPMN, "loopCardinality"))
-        cardinality = _optional_positive_int(
-            cardinality_el.text if cardinality_el is not None else None
+        cardinality_text = (
+            cardinality_el.text.strip()
+            if cardinality_el is not None and cardinality_el.text
+            else None
+        )
+        cardinality = _optional_positive_int(cardinality_text)
+        collection_ref = multi.find(q(BPMN, "loopDataInputRef"))
+        collection = _local_attr(multi, "collection") or (
+            collection_ref.text.strip()
+            if collection_ref is not None and collection_ref.text and collection_ref.text.strip()
+            else None
         )
         return {
             "loop_type": (
                 LoopType.SEQUENTIAL if multi.get("isSequential") == "true" else LoopType.PARALLEL
             ),
             "loop_cardinality": cardinality,
-            "collection": _local_attr(multi, "collection"),
+            "loop_cardinality_expression": cardinality_text if cardinality is None else None,
+            "collection": collection,
             "element_variable": _local_attr(multi, "elementVariable"),
         }
     standard = element.find(q(BPMN, "standardLoopCharacteristics"))

@@ -1785,6 +1785,31 @@ code {
   cursor: grabbing !important;
 }
 
+/* Куда встанет дорожка при отпускании: подсвечиваем целевое место. */
+.lane-drop-preview {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border: 2px dashed var(--accent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  pointer-events: none;
+}
+
+.lane-drop-preview__label {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 1px 4px rgb(15 23 42 / 25%);
+}
+
 .canvas {
   position: relative;
   flex: 1;
@@ -3577,16 +3602,27 @@ code {
 
 /* --- Хлебные крошки drilldown --- */
 
-.bjs-breadcrumbs {
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
+/* Специфичность выше, чем у bpmn-js.css: он подключается после global.css и
+   иначе возвращает светлую плиту из --bio-surface-subtle даже в тёмной теме. */
+.canvas__host .bjs-breadcrumbs {
+  --breadcrumbs-background-color: transparent;
+  --breadcrumbs-border-color: var(--border);
+  --breadcrumbs-item-color: var(--accent);
+  --breadcrumbs-focus-outline-color: var(--accent);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
   border: 1px solid var(--border);
   border-radius: 7px;
   padding: 3px 8px;
   font-size: 12px;
+  color: var(--text);
 }
 
-.bjs-breadcrumbs a.bjs-crumb {
+.canvas__host .bjs-breadcrumbs a.bjs-crumb {
   color: var(--accent);
+}
+
+:root[data-theme='dark'] .canvas__host .bjs-breadcrumbs li:not(:first-child)::before {
+  filter: invert(1) brightness(1.5);
 }
 
 @media (max-width: 720px) {
@@ -5318,6 +5354,16 @@ code {
   white-space: pre-line;
 }
 
+/* Заметка в предпросмотре сохраняет пустые строки и переносы редактора. */
+.md-doc--notes p {
+  margin: 0;
+  min-height: 1.35em;
+}
+
+.md-doc--notes p.md-doc__blank {
+  min-height: 1.35em;
+}
+
 .md-doc ul,
 .md-doc ol {
   margin: 0 0 6px;
@@ -5941,6 +5987,19 @@ code {
   border: 2px solid rgb(37 99 235 / 45%);
   border-radius: 50%;
   animation: sim-token-pulse 1.6s ease-out infinite;
+}
+
+/* Токен дошёл до конечного события: он завершён и больше не пульсирует. */
+.sim-token--completed .sim-token__dot {
+  border-color: #cbd5e1;
+  background: #64748b;
+  color: #f8fafc;
+  box-shadow: 0 2px 6px rgb(15 23 42 / 25%);
+}
+
+.sim-token--completed .sim-token__dot::after {
+  display: none;
+  animation: none;
 }
 
 @keyframes sim-token-pulse {
@@ -7997,8 +8056,15 @@ input[type='checkbox']:disabled {
 .admin-update-progress__row {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 12px;
   font-size: 12px;
+}
+
+.admin-update-progress__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .admin-update-progress progress {
@@ -8295,4 +8361,514 @@ input[type='checkbox']:disabled {
 
 .admin-module__permissions-panel .dialog__error {
   margin: 0;
+}
+
+/* --- Адаптивность v0.7: телефоны, планшеты и широкие мониторы ------------- */
+
+/* Широкие мониторы: библиотека и документация занимают больше ширины. */
+@media (min-width: 1700px) {
+  .app-main {
+    padding: 20px var(--space-7) 28px;
+  }
+
+  .page--list,
+  .docs-page {
+    max-width: 1560px;
+  }
+
+  .diagram-grid {
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  }
+}
+
+/* Планшеты и ноутбуки: тулбары редактора листаются по горизонтали, а не
+   занимают пол-экрана переносами. */
+@media (max-width: 900px) {
+  .editor-toolbar,
+  .editor-toolbar--actions,
+  .editor-toolbar--format {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .editor-toolbar__section {
+    flex: none;
+  }
+
+  .admin-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .admin-tabs__item {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .admin-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  }
+
+  .diagram-table-wrap {
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* Телефоны: нижняя навигация вместо узкого левого рельса, компактная шапка,
+   панели на всю ширину и удобные поля ввода. */
+@media (max-width: 680px) {
+  html,
+  body {
+    overflow-x: clip;
+  }
+
+  .app-shell {
+    flex-direction: column;
+  }
+
+  .app-topbar {
+    height: 48px;
+    gap: 8px;
+    padding: 0 8px;
+    padding-right: max(8px, env(safe-area-inset-right));
+    padding-left: max(8px, env(safe-area-inset-left));
+  }
+
+  .app-main {
+    padding: 12px 10px calc(16px + env(safe-area-inset-bottom));
+  }
+
+  /* Рельс превращается в нижнюю полосу вкладок. */
+  .app-rail {
+    order: 2;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 0;
+    width: 100%;
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+    overflow-x: auto;
+    border-top: 1px solid var(--rail-border);
+    border-right: 0;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .app-rail::-webkit-scrollbar {
+    display: none;
+  }
+
+  .app-rail__brand,
+  .app-rail__footer {
+    display: none;
+  }
+
+  .app-rail__nav {
+    flex-direction: row;
+    gap: 2px;
+    width: 100%;
+    min-width: max-content;
+  }
+
+  .app-rail__link {
+    flex: 1 0 54px;
+    min-width: 54px;
+    padding: 6px 4px;
+    font-size: 10px;
+  }
+
+  .app-rail__label {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: hidden;
+    border: 0;
+    clip: auto;
+    white-space: nowrap;
+  }
+
+  .app-topbar__actions {
+    gap: 4px;
+  }
+
+  .app-status {
+    display: none;
+  }
+
+  .app-topbar__account {
+    max-width: none;
+  }
+
+  .app-topbar__account-button {
+    padding: 2px;
+  }
+
+  .app-topbar__account-name {
+    display: none;
+  }
+
+  .app-icon-button {
+    width: 36px;
+    height: 36px;
+  }
+
+  /* В редакторе шапка отдаёт всю ширину названию и кнопкам схемы. */
+  .app-shell--editor {
+    --topbar-height: 48px;
+  }
+
+  .app-shell--editor .app-main {
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+  }
+
+  .app-shell--editor .app-topbar {
+    height: auto;
+    min-height: 48px;
+    padding: 4px 8px;
+    padding-right: max(8px, env(safe-area-inset-right));
+    padding-left: max(8px, env(safe-area-inset-left));
+  }
+
+  .app-shell--editor .app-topbar__crumbs,
+  .app-shell--editor .app-topbar__actions {
+    display: none;
+  }
+
+  .app-topbar__diagram-inner {
+    gap: 4px;
+  }
+
+  .app-topbar__diagram-head {
+    flex: 1;
+  }
+
+  .app-topbar__diagram-title {
+    max-width: none;
+  }
+
+  .app-topbar__diagram-title-input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .app-topbar__diagram .diagram-card__status {
+    display: none;
+  }
+
+  .app-topbar__diagram-actions {
+    gap: 2px;
+  }
+
+  .app-shell--editor .app-topbar__icon-button {
+    min-height: 32px;
+    padding: 0 7px;
+  }
+
+  .workspace,
+  .workspace__main {
+    gap: 6px;
+  }
+
+  .editor-toolbar--format,
+  .editor-toolbar--actions {
+    padding: 4px 6px;
+  }
+
+  .editor-toolbar__label {
+    display: none;
+  }
+
+  .editor-canvas-row {
+    gap: 4px;
+  }
+
+  .editor-palette-rail {
+    width: 46px;
+    padding: 3px 0;
+  }
+
+  .editor-palette-rail .djs-palette,
+  .editor-palette-rail .djs-palette.two-column.open {
+    width: 40px;
+  }
+
+  .editor-palette-rail .djs-palette .entry {
+    width: 36px;
+    height: 36px;
+    margin: 0 2px;
+    font-size: 19px;
+    line-height: 36px;
+  }
+
+  .editor-palette-rail .djs-palette .entry img {
+    max-width: 20px;
+    max-height: 20px;
+  }
+
+  .canvas-panels {
+    inset: 6px;
+  }
+
+  .comments-panel,
+  .problems-panel,
+  .simulation-panel {
+    max-width: 100%;
+  }
+
+  /* Свойства на телефоне открываются снизу во всю ширину. */
+  .inspector {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-width: none;
+    max-height: 78vh;
+    max-height: 78dvh;
+    border-right: 0;
+    border-bottom: 0;
+    border-left: 0;
+    box-shadow: 0 -12px 40px rgb(16 24 40 / 28%);
+  }
+
+  .inspector__resize {
+    display: none;
+  }
+
+  .inspector-tab {
+    top: 8px;
+    padding: 8px 3px;
+  }
+
+  /* Библиотека и страницы. */
+  .page-head__actions {
+    gap: 6px;
+  }
+
+  .page-head__actions > * {
+    flex: 1 1 auto;
+  }
+
+  .page-head__actions .btn {
+    min-height: 40px;
+  }
+
+  .library-toolbar__search {
+    flex-basis: 100%;
+  }
+
+  .library-toolbar__sort {
+    flex: 1;
+    justify-content: space-between;
+  }
+
+  .library-toolbar .segmented {
+    min-height: 38px;
+  }
+
+  .library-crumbs__trash {
+    margin-left: 0;
+  }
+
+  .diagram-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  }
+
+  .diagram-card__link {
+    padding: 12px;
+  }
+
+  .empty-state {
+    padding: 24px 14px;
+  }
+
+  /* Админка, настройки, профиль и публичная страница. */
+  .admin-card {
+    padding: 12px;
+  }
+
+  .admin-actions,
+  .admin-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .admin-search {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .admin-card .settings-field > input:not([type='checkbox']):not([type='number']) {
+    flex: none;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .admin-headers div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .admin-user {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .admin-module__grant select {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .public-view__header {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 12px;
+  }
+
+  .public-view__actions {
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
+  }
+
+  .public-view__title {
+    flex: 1 1 100%;
+  }
+
+  .public-view__title h1 {
+    max-width: 100%;
+    font-size: 16px;
+  }
+
+  .public-view__body {
+    padding: 10px 12px 14px;
+  }
+
+  .public-view__canvas {
+    min-height: 55vh;
+  }
+
+  .public-view__password {
+    margin-top: 4vh;
+    padding: 16px;
+  }
+
+  /* Поля на 16 px: iOS не увеличивает страницу при фокусе. */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+
+  .btn {
+    min-height: 40px;
+  }
+
+  .ghost-button {
+    min-height: 36px;
+  }
+
+  .ghost-button--small {
+    min-height: 34px;
+  }
+}
+
+/* Узкие телефоны: прячем статус схемы и сжимаем отступы. */
+@media (max-width: 400px) {
+  .auth-page {
+    padding: 10px;
+  }
+
+  .auth-card {
+    padding: 16px;
+  }
+
+  .page-head__subtitle {
+    font-size: 13px;
+  }
+
+  .app-shell--editor .app-topbar__icon-button {
+    padding: 0 5px;
+  }
+
+  .editor-toolbar__auto span {
+    display: none;
+  }
+}
+
+/* Диалоги на телефоне: почти весь экран, кнопки в одну ширину. */
+@media (max-width: 560px) {
+  .dialog-backdrop {
+    padding: 8px;
+  }
+
+  .dialog {
+    width: 100%;
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
+    padding: 12px;
+  }
+
+  .dialog--preview {
+    height: calc(100vh - 16px);
+    height: calc(100dvh - 16px);
+    max-height: none;
+  }
+
+  .dialog--markdown {
+    height: calc(100vh - 16px);
+    height: calc(100dvh - 16px);
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
+  }
+
+  .dialog__footer {
+    flex-wrap: wrap;
+  }
+
+  .dialog__footer .btn {
+    flex: 1 1 auto;
+  }
+
+  .version-create {
+    flex-wrap: wrap;
+  }
+
+  .version-create__field {
+    flex: 1 1 160px;
+  }
+
+  .share-dialog__create {
+    flex-wrap: wrap;
+  }
+
+  .admin-module__grant-list li {
+    align-items: stretch;
+  }
+}
+
+/* Низкие окна (телефон в горизонтальной ориентации): меньше отступов у
+   редактора, чтобы холст оставался видимым. */
+@media (max-height: 520px) and (max-width: 900px) {
+  .app-shell--editor .app-main {
+    padding: 4px;
+  }
+
+  .workspace,
+  .workspace__main {
+    gap: 4px;
+  }
+
+  .editor-toolbar--format,
+  .editor-toolbar--actions {
+    padding: 3px 6px;
+  }
 }

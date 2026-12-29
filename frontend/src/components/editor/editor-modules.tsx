@@ -17,6 +17,7 @@ import {
   DEFAULT_RESIZE_OTHERS,
   DEFAULT_RESIZE_TASKS,
 } from '../../lib/diagram-settings';
+import { isAnnotationNote } from '../../lib/annotation-markdown';
 import { isElementLocked } from '../../lib/lock';
 import {
   isHorizontalLane,
@@ -939,7 +940,20 @@ export interface LayoutHintsLike {
 
 export interface LayoutContextLike {
   shape?: ShapeLike;
-  element?: { type?: string; businessObject?: { $type?: string } };
+  element?: {
+    type?: string;
+    x?: number;
+    y?: number;
+    width?: number;
+    height?: number;
+    businessObject?: {
+      $type?: string;
+      text?: unknown;
+      markdown?: unknown;
+      $attrs?: Record<string, string>;
+    };
+  };
+  newLabel?: string | null;
   newBounds?: Bounds | false;
   connection?: DiagramElement & {
     waypoints?: Point[];
@@ -949,21 +963,28 @@ export interface LayoutContextLike {
   hints?: LayoutHintsLike;
 }
 
+export interface TextRendererLike {
+  getTextAnnotationBounds: (bounds: Bounds, text: string) => Bounds;
+}
+
 /**
  * При ресайзе bpmn-js оставляет старую точку примыкания, если она попала
  * внутрь новой рамки (при сжатии снизу стрелка «съезжает» вниз).
  * Пересчитываем конец связи пропорционально старой рамке.
  */
 export class ResizeAnchorProvider {
-  static $inject = ['eventBus'];
+  static $inject = ['eventBus', 'textRenderer'];
 
-  constructor(eventBus: {
-    on: (
-      events: string,
-      priority: number,
-      handler: (event: { context?: LayoutContextLike }) => void,
-    ) => void;
-  }) {
+  constructor(
+    eventBus: {
+      on: (
+        events: string,
+        priority: number,
+        handler: (event: { context?: LayoutContextLike }) => void,
+      ) => void;
+    },
+    textRenderer: TextRendererLike,
+  ) {
     const oldBounds = new Map<string, Bounds>();
     const annotationBounds = new Map<string, Bounds>();
 
@@ -1003,16 +1024,35 @@ export class ResizeAnchorProvider {
     eventBus.on('commandStack.shape.resize.postExecuted', 100, () => annotationBounds.clear());
     eventBus.on('commandStack.shape.resize.reverted', 100, () => annotationBounds.clear());
 
-    // Правка текста заметки не должна менять её высоту: LabelBehavior
-    // пересчитывает рамку под число строк и передаёт её в updateLabel.
-    // `newBounds = false` отключает этот шаг у UpdateLabelHandler.
+    // Правка текста заметки FLOC не должна менять её высоту: у заметки
+    // фиксированная рамка, текст сам переносится. `newBounds = false`
+    // отключает шаг подгонки у UpdateLabelHandler.
+    // У стандартного BPMN-комментария высота, наоборот, подгоняется под
+    // текст: `getTextAnnotationBounds` сохраняет ширину и позицию.
     eventBus.on('commandStack.element.updateLabel.preExecute', 1500, (event) => {
       const context = event.context;
       const element = context?.element;
       const type = element?.businessObject?.$type ?? element?.type;
-      if (context && type === 'bpmn:TextAnnotation') {
-        context.newBounds = false;
+      if (!context || type !== 'bpmn:TextAnnotation') {
+        return;
       }
+      if (isAnnotationNote(element?.businessObject)) {
+        context.newBounds = false;
+        return;
+      }
+      const bounds: Bounds = {
+        x: element?.x ?? 0,
+        y: element?.y ?? 0,
+        width: element?.width ?? 0,
+        height: element?.height ?? 0,
+      };
+      const label =
+        context.newLabel ??
+        (typeof element?.businessObject?.text === 'string' ? element.businessObject.text : '');
+      const fitted = textRenderer.getTextAnnotationBounds(bounds, label ?? '');
+      // Растём под текст, но не сжимаем комментарий, который пользователь
+      // намеренно растянул вручную.
+      context.newBounds = { ...fitted, height: Math.max(bounds.height, fitted.height) };
     });
 
     eventBus.on('commandStack.connection.layout.preExecute', 1500, (event) => {

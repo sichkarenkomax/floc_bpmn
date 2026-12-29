@@ -22,6 +22,8 @@ export interface InspectorElement {
   customType: string;
   link: string;
   markdown: string;
+  /** Заметка FLOC с Markdown; false — стандартный комментарий BPMN. */
+  isNote: boolean;
   documentation: string;
   assignee: string;
   candidateGroups: string;

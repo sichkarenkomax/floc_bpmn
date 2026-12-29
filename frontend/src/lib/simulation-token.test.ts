@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { centerOf, latestTokenSteps, pointAlong, tokenRoute } from './simulation-token';
+import {
+  centerOf,
+  completedTokenIds,
+  latestTokenSteps,
+  pointAlong,
+  tokenRoute,
+} from './simulation-token';
 
 describe('simulation-token', () => {
   it('оставляет последний шаг для каждого токена', () => {
@@ -15,6 +21,18 @@ describe('simulation-token', () => {
       { token: 2, node_id: 'Start' },
     ]);
     expect(latestTokenSteps(steps, 99).map((step) => step.token)).toEqual([1, 2]);
+  });
+
+  it('помечает завершёнными токены на конечном событии', () => {
+    const steps = [
+      { token: 1, node_id: 'Start', node_type: 'startEvent' },
+      { token: 2, node_id: 'Start', node_type: 'startEvent' },
+      { token: 1, node_id: 'End', node_type: 'endEvent' },
+      { token: 2, node_id: 'Task', node_type: 'task' },
+    ];
+    expect([...completedTokenIds(steps, 2)]).toEqual([1]);
+    expect([...completedTokenIds(steps, 3)]).toEqual([1]);
+    expect([...completedTokenIds([{ token: 1, node_type: 'bpmn:endEvent' }], 0)]).toEqual([1]);
   });
 
   it('считает точку по длине ломаной, а не по числу вершин', () => {

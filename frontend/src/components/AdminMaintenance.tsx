@@ -80,6 +80,7 @@ export function UpdateTab() {
     setConfirmOpen(false);
     setBusy(true);
     setError(null);
+    setStatus(null);
     try {
       const next = await runUpdate(info?.tag ?? info?.latest_version ?? undefined);
       setStatus(next);
@@ -161,15 +162,26 @@ export function UpdateTab() {
             <div className="admin-update-progress">
               <div className="admin-update-progress__row">
                 <span>{t('Ход обновления')}</span>
-                <strong>
-                  {status.state === 'done'
-                    ? t('Готово')
-                    : status.state === 'failed'
-                      ? t('Ошибка')
-                      : status.state === 'starting'
-                        ? t('Запуск…')
-                        : t('Выполняется…')}
-                </strong>
+                <span className="admin-update-progress__actions">
+                  <strong>
+                    {status.state === 'done'
+                      ? t('Готово')
+                      : status.state === 'failed'
+                        ? t('Ошибка')
+                        : status.state === 'starting'
+                          ? t('Запуск…')
+                          : t('Выполняется…')}
+                  </strong>
+                  {!running ? (
+                    <button
+                      type="button"
+                      className="ghost-button ghost-button--small"
+                      onClick={() => setStatus(null)}
+                    >
+                      {t('Скрыть')}
+                    </button>
+                  ) : null}
+                </span>
               </div>
               <progress
                 max={100}

@@ -25,7 +25,7 @@ import {
 } from '../../lib/pool-layout';
 import { laneBoundsOutsidePoolHeader } from '../../lib/pool-layout';
 import { parseAttributeType } from '../../lib/attributes';
-import { readAnnotationMarkdown } from '../../lib/annotation-markdown';
+import { isAnnotationNote, readAnnotationMarkdown } from '../../lib/annotation-markdown';
 import { readExtendedStyle } from '../../lib/style-extra';
 import type { ReplaceEntry } from '../ReplaceMenu';
 import type {
@@ -78,6 +78,7 @@ export function toInspector(
     customType: readCustomTypeId(bo),
     link: bo.$attrs?.['bs:link'] ?? '',
     markdown: readAnnotationMarkdown(bo),
+    isNote: isAnnotationNote(bo),
     documentation: bo.documentation?.[0]?.text ?? '',
     assignee: bo.assignee ?? '',
     candidateGroups: bo.candidateGroups ?? '',

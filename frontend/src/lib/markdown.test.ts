@@ -74,6 +74,15 @@ describe('parseMarkdown', () => {
     ]);
   });
 
+  it('в режиме заметки сохраняет пустую строку между текстом', () => {
+    const blocks = parseMarkdown('Первая\n\nВторая', { preserveLineBreaks: true });
+    expect(blocks).toEqual([
+      { kind: 'paragraph', inlines: [{ kind: 'text', value: 'Первая' }] },
+      { kind: 'paragraph', inlines: [] },
+      { kind: 'paragraph', inlines: [{ kind: 'text', value: 'Вторая' }] },
+    ]);
+  });
+
   it('пустой и неопределённый текст дают пустой документ', () => {
     expect(parseMarkdown('')).toEqual([]);
     expect(parseMarkdown('   \n\n  ')).toEqual([]);

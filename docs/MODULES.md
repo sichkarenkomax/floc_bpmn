@@ -176,8 +176,22 @@ principal, module_id, permission_key)` и `granted_permission_keys(...)`.
   `window.FLOC_UI.diagramUrl`.
 - Интерфейс — `/m/kb` (`frontend/module.js`, готовый ES-модуль без сборки).
 
+## Модуль «MCP-сервер»
+
+Исходники — `modules/mcp/`, контракт и подключение — `modules/mcp/README.md`.
+Модуль объявляет права `mcp.read` и `mcp.write`, таблиц в БД нет. Точка входа —
+`POST /api/v1/mcp` (JSON-RPC 2.0, Streamable HTTP с ответом JSON); без
+Bearer-токена сессии — 401, без права модуля инструмент возвращает `isError`.
+
+Инструменты: `list_diagrams`, `get_diagram`, `validate_xml`,
+`validate_diagram` (чтение и проверки, `mcp.read`), `create_diagram`,
+`save_diagram_xml` (`mcp.write`). Доступ к диаграммам проверяет ACL ядра;
+сохранение отказывает, если схема открыта для совместного редактирования.
+
 ## Что дальше
 
 - Развитие модуля «База знаний»: вложения, совместное редактирование, импорт
   из Confluence/Notion, ссылки на страницы из заметок диаграмм.
+- Развитие MCP-модуля: отдельный stdio-транспорт, инструменты комментариев,
+  версий и симуляции.
 - Следующие внешние модули — по идеям из `docs/module-ideas/`.
