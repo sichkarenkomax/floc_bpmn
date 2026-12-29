@@ -21,7 +21,7 @@ from sqlalchemy.pool import StaticPool
 
 API = "/api/v1"
 MODULE_ID = "kb"
-MODULE_VERSION = "0.3.1"
+MODULE_VERSION = "0.4.0"
 PASSWORD = "correct-horse-battery"
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MODULE_ROOT = REPO_ROOT / "modules" / MODULE_ID
@@ -93,7 +93,7 @@ def test_kb_module_manifest_and_files() -> None:
         json.loads((MODULE_ROOT / "module.json").read_text(encoding="utf-8"))
     )
     assert manifest.id == "kb"
-    assert manifest.version == "0.3.1"
+    assert manifest.version == "0.4.0"
     assert [item.key for item in manifest.permissions] == ["kb.read", "kb.edit"]
     assert manifest.compatible_with("0.7.3")
     assert manifest.icon is not None

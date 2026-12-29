@@ -30,6 +30,7 @@ from .access import (
     load_page_access,
 )
 from .markdown import extract_toc, snippet
+from .names import subject_options, user_names
 from .models import (
     ACTIVE,
     DRAFT,
@@ -55,6 +56,8 @@ from .schemas import (
     SpaceCreate,
     SpaceInfo,
     SpaceUpdate,
+    SubjectInfo,
+    SubjectList,
     TocItem,
     VersionSummary,
 )
@@ -96,12 +99,12 @@ def _link_info(link: KbPageLink) -> LinkInfo:
     )
 
 
-def _version_summary(version: KbPageVersion) -> VersionSummary:
+def _version_summary(version: KbPageVersion, names: dict[str, str]) -> VersionSummary:
     return VersionSummary(
         version=version.version,
         title=version.title,
         author_id=version.author_id,
-        author_name=version.author_name,
+        author_name=version.author_name or names.get(version.author_id or ""),
         status=version.status or DRAFT,
         created_at=version.created_at,
     )
@@ -175,6 +178,7 @@ async def _page_detail(
     )
     active_content = active.content_md if active is not None else page.content_md
     role = access.role_for(page.id)
+    names = await user_names(session, {item.author_id or "" for item in versions})
     return PageDetail(
         id=page.id,
         space_id=page.space_id,
@@ -200,7 +204,7 @@ async def _page_detail(
             for item in extract_toc(active_content)
         ],
         links=[_link_info(link) for link in await _page_links(session, page.id)],
-        versions=[_version_summary(item) for item in versions],
+        versions=[_version_summary(item, names) for item in versions],
         related=await subroutes.page_refs_out(session, page.id, access),
         backlinks=await subroutes.page_refs_in(session, page.id, access),
         comments=await subroutes.page_comments(
@@ -264,6 +268,7 @@ async def _save_new_version(
         title=page.title,
         content_md=page.content_md,
         author_id=principal.id,
+        author_name=principal.display_name,
         status=status_value,
     )
     session.add(version)
@@ -298,6 +303,20 @@ async def list_spaces(
         )
         for space in spaces
     ]
+
+
+@router.get(
+    "/subjects",
+    response_model=SubjectList,
+    summary="Пользователи и группы для выдачи прав",
+    dependencies=[Depends(_READ)],
+)
+async def list_subjects(session: AsyncSession = Depends(get_session)) -> SubjectList:
+    users, groups = await subject_options(session)
+    return SubjectList(
+        users=[SubjectInfo(id=item_id, name=name) for item_id, name in users],
+        groups=[SubjectInfo(id=item_id, name=name) for item_id, name in groups],
+    )
 
 
 @router.post(
@@ -627,6 +646,7 @@ async def create_page(
             title=page.title,
             content_md=page.content_md,
             author_id=principal.id,
+            author_name=principal.display_name,
             status=ACTIVE,
         )
     )
@@ -740,7 +760,9 @@ async def list_versions(
 ) -> list[VersionSummary]:
     page = await _get_page(session, page_id)
     _require_page(await load_page_access(session, principal), page.id)
-    return [_version_summary(version) for version in await _page_versions(session, page.id)]
+    versions = await _page_versions(session, page.id)
+    names = await user_names(session, {item.author_id or "" for item in versions})
+    return [_version_summary(version, names) for version in versions]
 
 
 router.include_router(subroutes.router)
