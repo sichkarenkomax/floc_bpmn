@@ -2080,8 +2080,7 @@ export function DiagramEditor({
       // Дорожка: перенос начинается только у её края или на подписи. В
       // остальной части дорожка ведёт себя как полотно — там начинается
       // рамка выделения (1.10.1: раньше протяжка внутри дорожки тянула её).
-      const isLaneLabel =
-        element?.type === 'label' && element.labelTarget?.type === 'bpmn:Lane';
+      const isLaneLabel = element?.type === 'label' && element.labelTarget?.type === 'bpmn:Lane';
       const laneElement =
         element?.type === 'bpmn:Lane' ? element : isLaneLabel ? element.labelTarget : undefined;
       if (laneElement) {
