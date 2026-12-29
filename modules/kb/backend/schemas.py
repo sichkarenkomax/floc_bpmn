@@ -160,6 +160,8 @@ class PageSummary(BaseModel):
     snippet: str
     version: int
     active_version: int
+    active_label: str
+    draft_label: str | None
     active_status: str
     has_draft: bool
     updated_at: datetime
@@ -174,6 +176,8 @@ class TocItem(BaseModel):
 
 class VersionSummary(BaseModel):
     version: int
+    revision: int = 0
+    label: str
     title: str
     author_id: str | None
     author_name: str | None
@@ -183,6 +187,8 @@ class VersionSummary(BaseModel):
 
 class VersionInfo(BaseModel):
     version: int
+    revision: int = 0
+    label: str
     title: str
     content_md: str
     author_id: str | None
@@ -194,6 +200,8 @@ class VersionInfo(BaseModel):
 class VersionUpdate(BaseModel):
     status: VersionStatus | None = None
     author_name: str | None = Field(default=None, max_length=255)
+    #: Номер редакции для промежуточной версии: 1, 2, …
+    revision: int | None = Field(default=None, ge=1, le=999)
 
     @field_validator("author_name")
     @classmethod
@@ -287,6 +295,9 @@ class PageDetail(BaseModel):
     content_md: str
     version: int
     active_version: int
+    active_label: str
+    draft_label: str | None
+    next_version_label: str
     active_title: str
     active_content_md: str
     active_status: str

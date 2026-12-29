@@ -992,7 +992,7 @@ const STYLES = `
 .kb-tab { padding: 7px 14px; border: 1px solid transparent; border-bottom: 0; background: transparent; color: var(--text-muted); cursor: pointer; font-size: 13px; }
 .kb-tab:hover { color: var(--accent); }
 .kb-tab--active { margin-bottom: -1px; border-color: var(--border); background: var(--surface); color: var(--text); font-weight: 600; }
-.kb-panel { display: flex; flex-direction: column; gap: 12px; padding: 14px 0; min-width: 0; }
+.kb-panel { display: flex; flex-direction: column; gap: 12px; padding: 22px 0 14px; min-width: 0; }
 .kb-list { display: flex; flex-direction: column; gap: 6px; }
 .kb-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border: 1px solid var(--border); background: var(--surface-muted); font-size: 12.5px; }
 .kb-item--current { border-left: 3px solid var(--accent); background: var(--accent-soft); }
@@ -1013,16 +1013,16 @@ const STYLES = `
 .kb-chip__remove { padding: 0 3px; border: 0; background: transparent; color: var(--text-muted); cursor: pointer; font-size: 14px; line-height: 1; }
 .kb-chip__remove:hover { color: var(--error); }
 .kb-empty { padding: 24px 18px; border: 1px dashed var(--border-strong); color: var(--text-muted); text-align: center; }
-.kb-doc-layout { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 24px; align-items: start; min-width: 0; }
-.kb-toc { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 8px; }
-.kb-toc__title { margin: 0; font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); }
-.kb-toc__list { display: flex; flex-direction: column; gap: 4px; }
-.kb-toc__link { color: var(--text-muted); text-decoration: none; font-size: 12.5px; line-height: 1.4; }
-.kb-toc__link:hover { color: var(--accent); text-decoration: underline; }
-.kb-toc__link--l1 { font-weight: 600; color: var(--text); }
-.kb-toc__link--l2 { padding-left: 10px; }
-.kb-toc__link--l3 { padding-left: 20px; }
-.kb-toc__link--l4, .kb-toc__link--l5, .kb-toc__link--l6 { padding-left: 30px; font-size: 12px; }
+.kb-doc-layout { margin-top: 22px; display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 28px; align-items: start; min-width: 0; }
+.kb-toc { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 1px; max-height: calc(100vh - 140px); overflow: auto; padding: 12px 10px 12px 12px; border: 1px solid var(--border); border-top: 2px solid var(--accent); background: var(--surface); }
+.kb-toc__title { margin: 0 0 8px; padding: 0 8px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; color: var(--text-muted); }
+.kb-toc__link { display: block; width: 100%; padding: 5px 8px; border: 0; border-left: 2px solid transparent; background: transparent; color: var(--text-muted); font: inherit; font-size: 12.5px; line-height: 1.35; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.kb-toc__link:hover { border-left-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.kb-toc__link:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.kb-toc__link--l1 { color: var(--text); font-weight: 600; }
+.kb-toc__link--l2 { padding-left: 18px; }
+.kb-toc__link--l3 { padding-left: 30px; }
+.kb-toc__link--l4, .kb-toc__link--l5, .kb-toc__link--l6 { padding-left: 40px; font-size: 12px; color: var(--text-subtle); }
 .kb-doc { max-width: 74ch; font-size: 15px; line-height: 1.7; color: var(--text); overflow-wrap: anywhere; }
 .kb-doc > *:first-child { margin-top: 0; }
 .kb-doc p { margin: 0 0 0.9em; }
@@ -1079,6 +1079,7 @@ const STYLES = `
 .kb-segmented .kb-tab:first-child { margin-left: 0; }
 .kb-table-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .kb-note { margin: 0 0 10px; color: var(--text-muted); font-size: 12.5px; }
+.kb-note--quiet { margin-top: -4px; font-size: 12px; }
 .kb-panel__title { margin: 0 0 8px; font-size: 13.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
 .kb-panel__subtitle { margin: 12px 0 6px; font-size: 12.5px; font-weight: 600; }
 .kb-panel--split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
@@ -1273,8 +1274,8 @@ export default function KbModule({ module }) {
       setSelectedVersion(null);
       setDiff(null);
       setAcl(null);
-      setCompareLeft(String(detail.active_version));
-      setCompareRight(String(detail.version));
+      setCompareLeft(detail.active_label || String(detail.active_version));
+      setCompareRight(detail.draft_label || detail.active_label || String(detail.active_version));
       setTab('content');
       setMode('view');
       setQueryParam('page', detail.id);
@@ -1465,17 +1466,17 @@ export default function KbModule({ module }) {
     setMode('edit');
   }
 
-  function startEditVersion(versionNumber) {
+  function startEditVersion(versionLabel) {
     if (!page) {
       return;
     }
-    if (versionNumber === page.version) {
+    if (versionLabel === page.active_label) {
       startEdit();
       return;
     }
-    void apiRequest(`/kb/pages/${encodeURIComponent(page.id)}/versions/${versionNumber}`)
+    void apiRequest(`/kb/pages/${encodeURIComponent(page.id)}/versions/${versionLabel}`)
       .then((info) => {
-        setPage({ ...page, title: info.title, content_md: info.content_md, version: info.version });
+        setPage({ ...page, title: info.title, content_md: info.content_md });
         setDraftTitle(info.title);
         setDraftContent(info.content_md);
         setDraftSpaceId(page.space_id);
@@ -1567,8 +1568,8 @@ export default function KbModule({ module }) {
         setDraftContent(detail.content_md);
         setDraftSpaceId(detail.space_id);
         setDraftFolderId(detail.folder_id || '');
-        setCompareLeft(String(detail.active_version));
-        setCompareRight(String(detail.version));
+        setCompareLeft(detail.active_label || String(detail.active_version));
+        setCompareRight(detail.draft_label || detail.active_label || String(detail.active_version));
         setMode('view');
         setActiveSpaceId(detail.space_id);
         setQueryParam('page', detail.id);
@@ -1744,14 +1745,14 @@ export default function KbModule({ module }) {
     }
   }
 
-  async function openVersion(versionNumber) {
+  async function openVersion(versionLabel) {
     if (!page) {
       return;
     }
     setError('');
     try {
       const info = await apiRequest(
-        `/kb/pages/${encodeURIComponent(page.id)}/versions/${versionNumber}`,
+        `/kb/pages/${encodeURIComponent(page.id)}/versions/${versionLabel}`,
       );
       setSelectedVersion(info);
     } catch (err) {
@@ -1759,21 +1760,21 @@ export default function KbModule({ module }) {
     }
   }
 
-  async function patchVersion(versionNumber, payload) {
+  async function patchVersion(versionLabel, payload) {
     if (!page) {
       return;
     }
     setBusy(true);
     setError('');
     try {
-      await apiRequest(`/kb/pages/${encodeURIComponent(page.id)}/versions/${versionNumber}`, {
+      await apiRequest(`/kb/pages/${encodeURIComponent(page.id)}/versions/${versionLabel}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
       await reloadPage();
-      if (selectedVersion && selectedVersion.version === versionNumber) {
-        await openVersion(versionNumber);
+      if (selectedVersion && selectedVersion.label === versionLabel && !payload.revision) {
+        await openVersion(versionLabel);
       }
     } catch (err) {
       setError(errorText(err));
@@ -1782,11 +1783,11 @@ export default function KbModule({ module }) {
     }
   }
 
-  async function deleteVersion(versionNumber) {
+  async function deleteVersion(versionLabel) {
     if (!page) {
       return;
     }
-    const question = t('Удалить версию {0}?', { 0: versionNumber });
+    const question = t('Удалить версию v{0}?', { 0: versionLabel });
     if (!window.confirm(question)) {
       return;
     }
@@ -1794,10 +1795,10 @@ export default function KbModule({ module }) {
     setError('');
     try {
       await requestNoContent(
-        `/kb/pages/${encodeURIComponent(page.id)}/versions/${versionNumber}`,
+        `/kb/pages/${encodeURIComponent(page.id)}/versions/${versionLabel}`,
         { method: 'DELETE' },
       );
-      if (selectedVersion && selectedVersion.version === versionNumber) {
+      if (selectedVersion && selectedVersion.label === versionLabel) {
         setSelectedVersion(null);
       }
       await reloadPage();
@@ -1809,7 +1810,7 @@ export default function KbModule({ module }) {
     }
   }
 
-  async function restoreVersion(versionNumber) {
+  async function restoreVersion(versionLabel) {
     if (!page) {
       return;
     }
@@ -1817,7 +1818,7 @@ export default function KbModule({ module }) {
     setError('');
     try {
       await apiRequest(
-        `/kb/pages/${encodeURIComponent(page.id)}/versions/${versionNumber}/restore`,
+        `/kb/pages/${encodeURIComponent(page.id)}/versions/${versionLabel}/restore`,
         { method: 'POST' },
       );
       setSelectedVersion(null);
@@ -1830,6 +1831,25 @@ export default function KbModule({ module }) {
     }
   }
 
+  function askRevision(item) {
+    const answer = window.prompt(
+      t('Номер редакции версии v{0} (1…999). Метка станет как {1}.', {
+        0: item.label,
+        1: `${item.version}.N`,
+      }),
+      String(item.revision > 0 ? item.revision : 1),
+    );
+    if (answer === null) {
+      return;
+    }
+    const value = Number.parseInt(answer.trim(), 10);
+    if (!Number.isInteger(value) || value < 1 || value > 999) {
+      setError(t('Номер редакции — целое число от 1 до 999.'));
+      return;
+    }
+    void patchVersion(item.label, { revision: value });
+  }
+
   async function runCompare() {
     if (!page || !compareLeft || !compareRight) {
       return;
@@ -1838,7 +1858,7 @@ export default function KbModule({ module }) {
     setError('');
     try {
       const result = await apiRequest(
-        `/kb/pages/${encodeURIComponent(page.id)}/compare?left=${compareLeft}&right=${compareRight}`,
+        `/kb/pages/${encodeURIComponent(page.id)}/compare?left=${encodeURIComponent(compareLeft)}&right=${encodeURIComponent(compareRight)}`,
       );
       setDiff(result);
     } catch (err) {
@@ -2327,7 +2347,15 @@ export default function KbModule({ module }) {
         ),
       ),
       h('td', null, searchAll && item.space_name ? item.space_name : item.folder_id ? folderName(item.folder_id) || '—' : t('Без папки')),
-      h('td', null, `v${item.active_version}${item.has_draft ? ` + v${item.version}` : ''}`),
+      h(
+        'td',
+        null,
+        `v${item.active_label || item.active_version}${
+          item.has_draft && item.draft_label && item.draft_label !== item.active_label
+            ? ` + v${item.draft_label}`
+            : ''
+        }`,
+      ),
       h('td', null, statusBadge(item.active_status)),
       h('td', null, formatDate(item.updated_at)),
       h(
@@ -2476,8 +2504,8 @@ const MARKDOWN_BUTTONS = [
   ['table', '▦', 'Таблица'],
 ];
 
-function versionAuthor(versions, number) {
-  const found = (versions || []).find((item) => item.version === number);
+function versionAuthor(versions, label) {
+  const found = (versions || []).find((item) => item.label === label);
   return found ? authorLabel(found) : '';
 }
 
@@ -2495,7 +2523,7 @@ function tocPanel(toc) {
         {
           key: item.id,
           type: 'button',
-          className: `kb-toc__link kb-toc__link--${item.level}`,
+          className: `kb-toc__link kb-toc__link--l${item.level}`,
           onClick: () => scrollToHeading(item.id),
         },
         item.text,
@@ -2513,12 +2541,13 @@ function versionRow(item, state) {
     onRestore,
     onDelete,
     onPublish,
+    onRevision,
     canEdit,
   } = state;
   return h(
     'tr',
-    { key: item.version, className: current ? 'kb-version-row--current' : undefined },
-    h('td', null, `v${item.version}`),
+    { key: item.label, className: current ? 'kb-version-row--current' : undefined },
+    h('td', null, `v${item.label}`),
     h('td', null, item.title),
     h('td', null, statusBadge(item.status)),
     h('td', null, authorLabel(item)),
@@ -2531,27 +2560,34 @@ function versionRow(item, state) {
         { className: 'kb-table-actions' },
         h(
           'button',
-          { type: 'button', className: 'btn btn--ghost', onClick: () => onOpen(item.version) },
+          { type: 'button', className: 'btn btn--ghost', onClick: () => onOpen(item.label) },
           t('Смотреть'),
         ),
         canEdit
           ? h(
               'button',
-              { type: 'button', className: 'btn btn--ghost', onClick: () => onEdit(item.version) },
+              { type: 'button', className: 'btn btn--ghost', onClick: () => onEdit(item.label) },
               t('Изменить'),
             )
           : null,
         canEdit && item.status !== 'active'
           ? h(
               'button',
-              { type: 'button', className: 'btn btn--ghost', onClick: () => onPublish(item.version) },
+              { type: 'button', className: 'btn btn--ghost', onClick: () => onPublish(item.label) },
               t('Опубликовать'),
+            )
+          : null,
+        canEdit && item.status !== 'active'
+          ? h(
+              'button',
+              { type: 'button', className: 'btn btn--ghost', onClick: () => onRevision(item) },
+              t('Редакция'),
             )
           : null,
         canEdit
           ? h(
               'button',
-              { type: 'button', className: 'btn btn--ghost', onClick: () => onRestore(item.version) },
+              { type: 'button', className: 'btn btn--ghost', onClick: () => onRestore(item.label) },
               t('Вернуть как новую'),
             )
           : null,
@@ -2562,7 +2598,7 @@ function versionRow(item, state) {
                 type: 'button',
                 className: 'btn btn--ghost btn--danger',
                 disabled: isBusy,
-                onClick: () => onDelete(item.version),
+                onClick: () => onDelete(item.label),
               },
               t('Удалить'),
             )
@@ -2626,10 +2662,21 @@ function versionRow(item, state) {
     h(
       'p',
       { className: 'kb-note' },
-      t('Действующая версия: v{0}. Черновик: v{1}.', {
-        0: page.active_version,
-        1: page.version,
-      }),
+      page.has_draft && page.draft_label !== page.active_label
+        ? t('Действующая версия: v{0}. В работе: v{1}. Новая публикация получит номер v{2}.', {
+            0: page.active_label,
+            1: page.draft_label,
+            2: page.next_version_label,
+          })
+        : t('Действующая версия: v{0}. Новая публикация получит номер v{1}.', {
+            0: page.active_label,
+            1: page.next_version_label,
+          }),
+    ),
+    h(
+      'p',
+      { className: 'kb-note kb-note--quiet' },
+      t('Счетчик считает только действующие версии. Номер редакции пишется через точку: 1, 1.1, 1.2.'),
     ),
     page.versions && page.versions.length
       ? h(
@@ -2657,14 +2704,15 @@ function versionRow(item, state) {
               null,
               page.versions.map((item) =>
                 versionRow(item, {
-                  current: item.version === page.version,
+                  current: item.label === page.active_label,
                   busy,
                   canEdit: canManagePage,
-                  onOpen: (number) => void openVersion(number),
+                  onOpen: (label) => void openVersion(label),
                   onEdit: startEditVersion,
-                  onRestore: (number) => void restoreVersion(number),
-                  onDelete: (number) => void deleteVersion(number),
-                  onPublish: (number) => void patchVersion(number, { status: 'active' }),
+                  onRestore: (label) => void restoreVersion(label),
+                  onDelete: (label) => void deleteVersion(label),
+                  onPublish: (label) => void patchVersion(label, { status: 'active' }),
+                  onRevision: askRevision,
                 }),
               ),
             ),
@@ -2678,12 +2726,12 @@ function versionRow(item, state) {
       h(
         'select',
         { value: compareLeft, onChange: (event) => setCompareLeft(event.target.value) },
-        page.versions.map((item) => h('option', { key: item.version, value: item.version }, `v${item.version}`)),
+        page.versions.map((item) => h('option', { key: item.label, value: item.label }, `v${item.label}`)),
       ),
       h(
         'select',
         { value: compareRight, onChange: (event) => setCompareRight(event.target.value) },
-        page.versions.map((item) => h('option', { key: item.version, value: item.version }, `v${item.version}`)),
+        page.versions.map((item) => h('option', { key: item.label, value: item.label }, `v${item.label}`)),
       ),
       h('button', { type: 'submit', className: 'btn btn--ghost', disabled: busy }, t('Сравнить')),
     ),
@@ -2712,7 +2760,7 @@ function versionRow(item, state) {
             h(
               'strong',
               null,
-              t('Версия v{0} · {1}', { 0: selectedVersion.version, 1: t(STATUS_LABELS[selectedVersion.status] || 'Черновик') }),
+              t('Версия v{0} · {1}', { 0: selectedVersion.label, 1: t(STATUS_LABELS[selectedVersion.status] || 'Черновик') }),
             ),
             h('span', { className: 'kb-muted' }, authorLabel(selectedVersion)),
             h(
@@ -3026,13 +3074,13 @@ function versionRow(item, state) {
         h(
           'span',
           { className: 'page-head__eyebrow' },
-          `v${page.active_version} · ${t(STATUS_LABELS[page.active_status] || 'Черновик')}`,
+          `v${page.active_label || page.active_version} · ${t(STATUS_LABELS[page.active_status] || 'Черновик')}`,
         ),
         h('h1', { className: 'page-head__title' }, page.title),
         h(
           'p',
           { className: 'page-head__subtitle' },
-          [page.updated_by_name || versionAuthor(page.versions, page.version), formatDate(page.updated_at)]
+          [page.updated_by_name || versionAuthor(page.versions, page.active_label), formatDate(page.updated_at)]
             .filter(Boolean)
             .join(' · '),
         ),
@@ -3062,7 +3110,7 @@ function versionRow(item, state) {
   );
 
   const editing = mode === 'create' || mode === 'edit';
-  const currentVersion = page ? page.version : 0;
+  const currentLabel = page ? page.active_label || String(page.version) : '';
   const versionBanner = editing
     ? h(
         'div',
@@ -3072,21 +3120,21 @@ function versionRow(item, state) {
           null,
           mode === 'create'
             ? t('Новая страница')
-            : t('Изменяется версия v{0}', { 0: currentVersion }),
+            : t('Изменяется версия v{0}', { 0: currentLabel }),
         ),
         h(
           'span',
           null,
           mode === 'create'
             ? t('При сохранении появится версия v1 в разработке.')
-            : t('При сохранении появится версия v{0} в разработке. Действующая остаётся v{1}.', {
-                0: currentVersion + 1,
-                1: page.active_version,
+            : t('При сохранении появится черновик v{0}. Действующая остаётся v{1}.', {
+                0: page.next_version_label,
+                1: currentLabel,
               }),
         ),
         mode === 'edit'
           ? h('span', { className: 'kb-muted' }, t('Автор версии: {0}', {
-              0: versionAuthor(page.versions, currentVersion) || t('вы'),
+              0: versionAuthor(page.versions, currentLabel) || t('вы'),
             }))
           : null,
       )

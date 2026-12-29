@@ -74,9 +74,11 @@ class KbFolder(Base):
 
 
 class KbPage(Base):
-    """Страница базы знаний; версия растёт при изменении заголовка или текста.
+    """Страница базы знаний.
 
-    `active_version` — номер действующей версии: её видят читатели.
+    `active_version` — номер действующей версии: её видят читатели. Номер
+    растёт только при публикации редакции, поэтому счётчик считает лишь
+    действующие версии. `version` хранит тот же номер для совместимости.
     `content_md` — рабочая копия (последняя правка).
     """
 
@@ -102,16 +104,25 @@ class KbPage(Base):
 
 
 class KbPageVersion(Base):
-    """Сохранённая версия страницы (история правок)."""
+    """Сохранённая версия страницы (история правок).
+
+    `version` — номер действующей версии, к которой относится правка.
+    `revision` — номер редакции: 0 у самой действующей версии, 1, 2, … у
+    промежуточных. Метка версии: `1` или `1.2`.
+    """
 
     __tablename__ = "kb_page_version"
-    __table_args__ = (UniqueConstraint("page_id", "version", name="uq_kb_page_version"),)
+    __table_args__ = (
+        UniqueConstraint("page_id", "version", "revision", name="uq_kb_page_version"),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
     page_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("kb_page.id", ondelete="CASCADE"), index=True
     )
     version: Mapped[int] = mapped_column(Integer)
+    #: Номер редакции внутри действующей версии: 0 — сама версия, дальше 1, 2, …
+    revision: Mapped[int] = mapped_column(Integer, default=0)
     title: Mapped[str] = mapped_column(String(255))
     content_md: Mapped[str] = mapped_column(Text, default="")
     author_id: Mapped[str | None] = mapped_column(String(36), default=None)

@@ -99,9 +99,22 @@ def _link_info(link: KbPageLink) -> LinkInfo:
     )
 
 
+def version_label(version: int, revision: int) -> str:
+    """Метка версии: `1` у действующей версии, `1.2` у второй редакции."""
+    return f"{version}" if revision <= 0 else f"{version}.{revision}"
+
+
+def _next_revision_of(version: int, versions: list[KbPageVersion]) -> int:
+    """Следующий номер редакции для действующей версии."""
+    used = [item.revision for item in versions if item.version == version]
+    return max(used, default=0) + 1
+
+
 def _version_summary(version: KbPageVersion, names: dict[str, str]) -> VersionSummary:
     return VersionSummary(
         version=version.version,
+        revision=version.revision,
+        label=version_label(version.version, version.revision),
         title=version.title,
         author_id=version.author_id,
         author_name=version.author_name or names.get(version.author_id or ""),
@@ -158,7 +171,7 @@ async def _page_versions(session: AsyncSession, page_id: str) -> list[KbPageVers
     rows = await session.scalars(
         select(KbPageVersion)
         .where(KbPageVersion.page_id == page_id)
-        .order_by(KbPageVersion.version.desc())
+        .order_by(KbPageVersion.version.desc(), KbPageVersion.revision.desc())
     )
     return list(rows.all())
 
@@ -173,9 +186,19 @@ async def _page_detail(
     folder = await session.get(KbFolder, page.folder_id) if page.folder_id else None
     versions = await _page_versions(session, page.id)
     active = next(
-        (item for item in versions if item.version == page.active_version),
+        (
+            item
+            for item in versions
+            if item.version == page.active_version and item.revision == 0
+        ),
         versions[-1] if versions else None,
     )
+    # Черновик — только запись новее действующей версии: старые версии — история.
+    drafts = [
+        item
+        for item in versions
+        if item.status != ACTIVE and (item.version, item.revision) > (page.active_version, 0)
+    ]
     active_content = active.content_md if active is not None else page.content_md
     role = access.role_for(page.id)
     names = await user_names(session, {item.author_id or "" for item in versions})
@@ -187,13 +210,17 @@ async def _page_detail(
         folder_name=folder.name if folder is not None else "",
         title=page.title,
         content_md=page.content_md,
-        version=page.version,
+        version=page.active_version,
         active_version=page.active_version,
+        active_label=version_label(page.active_version, 0),
+        draft_label=version_label(drafts[0].version, drafts[0].revision) if drafts else None,
+        next_version_label=version_label(
+            page.active_version, _next_revision_of(page.active_version, versions)
+        ),
         active_title=active.title if active is not None else page.title,
         active_content_md=active_content,
         active_status=active.status if active is not None else DRAFT,
-        has_draft=active_content != page.content_md
-        or (active is not None and active.title != page.title),
+        has_draft=bool(drafts),
         created_at=page.created_at,
         updated_at=page.updated_at,
         created_by=page.created_by,
@@ -259,12 +286,18 @@ async def _save_new_version(
     principal: Principal,
     status_value: str = DRAFT,
 ) -> KbPageVersion:
-    page.version += 1
+    """Создать промежуточную версию: номер действующей не меняется.
+
+    Счётчик версий растёт только при публикации редакции, поэтому новая
+    запись получает номер действующей версии и следующую редакцию.
+    """
     page.updated_by = principal.id
     page.updated_at = datetime.now(UTC)
+    versions = await _page_versions(session, page.id)
     version = KbPageVersion(
         page_id=page.id,
-        version=page.version,
+        version=page.active_version,
+        revision=_next_revision_of(page.active_version, versions),
         title=page.title,
         content_md=page.content_md,
         author_id=principal.id,
@@ -578,18 +611,35 @@ async def list_pages(
     names = dict((await session.execute(select(KbSpace.id, KbSpace.name))).all())
     access = await load_page_access(session, principal)
     statuses = {
-        (row[0], row[1]): row[2]
+        (row[0], row[1], row[2]): row[3]
         for row in (
             await session.execute(
-                select(KbPageVersion.page_id, KbPageVersion.version, KbPageVersion.status)
+                select(
+                    KbPageVersion.page_id,
+                    KbPageVersion.version,
+                    KbPageVersion.revision,
+                    KbPageVersion.status,
+                )
             )
         ).all()
     }
+    drafts: dict[str, tuple[int, int]] = {}
+    active_versions = {item.id: item.active_version for item in pages}
+    for (row_page, row_version, row_revision), row_status in statuses.items():
+        if row_status == ACTIVE:
+            continue
+        active = active_versions.get(row_page, 0)
+        if (row_version, row_revision) <= (active, 0):
+            continue
+        key = drafts.get(row_page)
+        if key is None or (row_version, row_revision) > key:
+            drafts[row_page] = (row_version, row_revision)
     result: list[PageSummary] = []
     for page in pages:
         if not can_read(access, page.id):
             continue
-        active_status = statuses.get((page.id, page.active_version), ACTIVE)
+        active_status = statuses.get((page.id, page.active_version, 0), ACTIVE)
+        draft = drafts.get(page.id)
         result.append(
             PageSummary(
                 id=page.id,
@@ -598,10 +648,12 @@ async def list_pages(
                 folder_id=page.folder_id,
                 title=page.title,
                 snippet=snippet(page.content_md),
-                version=page.version,
+                version=page.active_version,
                 active_version=page.active_version,
+                active_label=version_label(page.active_version, 0),
+                draft_label=version_label(draft[0], draft[1]) if draft else None,
                 active_status=str(active_status or ACTIVE),
-                has_draft=page.version > page.active_version,
+                has_draft=draft is not None,
                 updated_at=page.updated_at,
                 updated_by=page.updated_by,
             )
