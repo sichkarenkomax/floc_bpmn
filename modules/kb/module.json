@@ -1,14 +1,15 @@
 {
   "id": "kb",
   "name": "База знаний",
-  "version": "0.1.0",
-  "description": "Страницы документации процессов: пространства, Markdown, оглавление, версии, привязка к диаграммам и элементам.",
-  "min_core_version": "0.6.4",
+  "version": "0.2.0",
+  "description": "Страницы документации процессов: пространства, Markdown, оглавление, версии, привязка к диаграммам и элементам, MCP-инструменты.",
+  "min_core_version": "0.7.3",
   "permissions": [
     {"key": "kb.read", "title": "Чтение базы знаний"},
     {"key": "kb.edit", "title": "Изменение базы знаний"}
   ],
   "backend": "backend",
   "frontend_entry": "frontend/module.js",
-  "migrations": "backend/migrations/versions"
+  "migrations": "backend/migrations/versions",
+  "icon": "book"
 }

@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 from app.core.contracts import ModuleSpec
+from app.core.mcp_tools import register_tools
 from fastapi import APIRouter
 
+from .mcp import tools as mcp_tools
 from .routes import router
 
 
 def create_module() -> ModuleSpec:
     """Паспорт модуля для ядра: роуты `/api/v1/kb/...` и префикс таблиц `kb_`."""
+    # Страницы базы знаний доступны агентам через MCP-модуль.
+    register_tools("kb", mcp_tools())
     return ModuleSpec(
         name="kb",
         title="База знаний",
@@ -17,7 +21,7 @@ def create_module() -> ModuleSpec:
         router=router,
         description=(
             "Страницы документации процессов: пространства, Markdown, оглавление, "
-            "версии, привязка к диаграммам."
+            "версии, привязка к диаграммам, MCP-инструменты."
         ),
     )
 

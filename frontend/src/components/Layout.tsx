@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type ComponentType, type FormEvent } from 'react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 
 import { useBackendHealth } from '../hooks/useBackendHealth';
@@ -20,8 +20,8 @@ import { t } from '../lib/i18n';
 function DiagramsIcon() {
   return (
     <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
-      <rect x="3.5" y="4.5" width="17" height="6" rx="2" />
-      <rect x="3.5" y="13.5" width="10" height="6" rx="2" />
+      <rect x="3.5" y="4.5" width="17" height="6" />
+      <rect x="3.5" y="13.5" width="10" height="6" />
       <path d="M17.5 14v6M14.5 17h6" />
     </svg>
   );
@@ -39,13 +39,40 @@ function SettingsIcon() {
 function ModuleIcon() {
   return (
     <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
-      <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
-      <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
-      <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
-      <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
+      <rect x="3.5" y="3.5" width="7" height="7" />
+      <rect x="13.5" y="3.5" width="7" height="7" />
+      <rect x="3.5" y="13.5" width="7" height="7" />
+      <rect x="13.5" y="13.5" width="7" height="7" />
     </svg>
   );
 }
+
+/** Иконка «книга»: база знаний. */
+function BookIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+      <path d="M4.5 5.5h6.2a1.8 1.8 0 0 1 1.8 1.8v12H6.3a1.8 1.8 0 0 0-1.8 1.8z" />
+      <path d="M19.5 5.5h-6.2v13.8h6.2z" />
+      <path d="M12.7 7.3h1.4" />
+    </svg>
+  );
+}
+
+/** Иконка «терминал»: MCP-сервер и токены доступа. */
+function TerminalIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+      <rect x="3.5" y="4.5" width="17" height="15" />
+      <path d="m7 10 2.5 2.5L7 15" />
+      <path d="M12.5 15.5h4" />
+    </svg>
+  );
+}
+
+const MODULE_ICONS: Record<string, ComponentType> = {
+  book: BookIcon,
+  terminal: TerminalIcon,
+};
 
 function DocsIcon() {
   return (
@@ -399,6 +426,7 @@ export function Layout() {
             .map((module) => {
               const path = `/m/${module.name}`;
               const active = pathname === path;
+              const Icon = (module.icon && MODULE_ICONS[module.icon]) || ModuleIcon;
               return (
                 <Link
                   key={module.name}
@@ -407,7 +435,7 @@ export function Layout() {
                   aria-current={active ? 'page' : undefined}
                 >
                   <span className="app-rail__icon" aria-hidden="true">
-                    <ModuleIcon />
+                    <Icon />
                   </span>
                   <span className="app-rail__label">{module.title}</span>
                 </Link>
@@ -462,7 +490,7 @@ export function Layout() {
 
         <div className="app-rail__footer">
           <Link className="app-rail__version" to="/about" title={t('О программе')}>
-            v0.7.2
+            v0.7.3
           </Link>
         </div>
       </aside>

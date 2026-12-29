@@ -21,7 +21,7 @@ from sqlalchemy.pool import StaticPool
 
 API = "/api/v1"
 MODULE_ID = "mcp"
-MODULE_VERSION = "0.2.0"
+MODULE_VERSION = "0.3.0"
 PASSWORD = "correct-horse-battery"
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MODULE_ROOT = REPO_ROOT / "modules" / MODULE_ID
@@ -136,9 +136,10 @@ def test_mcp_module_manifest_and_files() -> None:
         json.loads((MODULE_ROOT / "module.json").read_text(encoding="utf-8"))
     )
     assert manifest.id == "mcp"
-    assert manifest.version == "0.2.0"
+    assert manifest.version == "0.3.0"
     assert [item.key for item in manifest.permissions] == ["mcp.read", "mcp.write"]
-    assert manifest.compatible_with("0.6.4")
+    assert manifest.compatible_with("0.7.3")
+    assert manifest.icon is not None
     assert manifest.backend == "backend"
     assert (MODULE_ROOT / manifest.backend / "__init__.py").is_file()
     assert (MODULE_ROOT / manifest.backend / "routes.py").is_file()
@@ -191,14 +192,17 @@ async def test_mcp_jsonrpc_tools_and_permissions(tmp_path: Path) -> None:
             listing = await api.post(f"{API}/mcp", json=_rpc("tools/list"), headers=admin_h)
             assert listing.status_code == 200
             names = [item["name"] for item in listing.json()["result"]["tools"]]
-            assert names == [
-                "list_diagrams",
-                "get_diagram",
-                "validate_xml",
-                "validate_diagram",
+            # Установленный модуль «База знаний» добавляет свои инструменты.
+            assert {
                 "create_diagram",
+                "get_diagram",
+                "get_diagram_version",
+                "list_diagram_versions",
+                "list_diagrams",
                 "save_diagram_xml",
-            ]
+                "validate_diagram",
+                "validate_xml",
+            } <= set(names)
 
             # Валидация XML без диаграммы.
             valid = await api.post(

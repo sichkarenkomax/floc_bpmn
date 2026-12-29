@@ -3,9 +3,9 @@
     {
       "id": "kb",
       "name": "База знаний",
-      "version": "0.1.0",
-      "description": "Страницы документации процессов: пространства, Markdown, оглавление, версии, привязка к диаграммам и элементам.",
-      "min_core_version": "0.6.4",
+      "version": "0.2.0",
+      "description": "Страницы документации процессов: пространства, Markdown, оглавление, версии, привязка к диаграммам и элементам, MCP-инструменты.",
+      "min_core_version": "0.7.3",
       "permissions": [
         {
           "key": "kb.read",
@@ -17,15 +17,15 @@
         }
       ],
       "frontend_entry": "frontend/module.js",
-      "download_url": "https://github.com/sichkarenkomax/floc_bpmn/releases/download/v0.7.2/kb-0.1.0.tar.gz",
-      "sha256": "19b46cbc1b47fdce9ded37988da492e762e34a9470065b2005bff2a88effe325"
+      "download_url": "https://github.com/sichkarenkomax/floc_bpmn/releases/download/v0.7.3/kb-0.2.0.tar.gz",
+      "sha256": "382b7855e89b5ddc64597726db8f66db773894b9164a3242070b1de3e1e81c4f"
     },
     {
       "id": "mcp",
       "name": "MCP-сервер",
-      "version": "0.2.0",
-      "description": "MCP-сервер для агентов и внешних инструментов: чтение и создание диаграмм, сохранение XML, проверки BPMN.",
-      "min_core_version": "0.6.4",
+      "version": "0.3.0",
+      "description": "MCP-сервер для агентов и внешних инструментов: чтение и создание диаграмм, страницы базы знаний, сохранение XML, проверки BPMN.",
+      "min_core_version": "0.7.3",
       "permissions": [
         {
           "key": "mcp.read",
@@ -37,8 +37,8 @@
         }
       ],
       "frontend_entry": "frontend/module.js",
-      "download_url": "https://github.com/sichkarenkomax/floc_bpmn/releases/download/v0.7.2/mcp-0.2.0.tar.gz",
-      "sha256": "f916d5191e725073c0503aa4bc6419ce8a3c83060da923ed7e594a11a2d1e442"
+      "download_url": "https://github.com/sichkarenkomax/floc_bpmn/releases/download/v0.7.3/mcp-0.3.0.tar.gz",
+      "sha256": "1dce1908003926277600bd508e4dad82f4a83391ae0303f44b57956944247c22"
     }
   ]
 }

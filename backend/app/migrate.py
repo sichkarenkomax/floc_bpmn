@@ -100,6 +100,31 @@ def stamp_module_migrations(settings: Settings, module_id: str) -> bool:
     return True
 
 
+def stamp_core_migrations(settings: Settings | None = None) -> bool:
+    """Помечает головную ревизию ядра применённой без `upgrade`.
+
+    Нужно, когда `upgrade` упал на таблице модуля, а таблица ядра уже создалась:
+    повторный `upgrade` падает на `CREATE TABLE` ревизии ядра.
+    """
+    settings = settings or get_settings()
+    backend_dir = Path(__file__).resolve().parents[1]
+    core_folder = (backend_dir / "migrations" / "versions").resolve()
+    config = build_config(settings)
+    script = ScriptDirectory.from_config(config)
+    heads: list[str] = []
+    for head in script.get_heads():
+        try:
+            path = Path(script.get_revision(head).path).resolve()
+        except (AttributeError, OSError):  # ревизия не из файла — не наша
+            continue
+        if path.is_relative_to(core_folder):
+            heads.append(head)
+    if len(heads) != 1:
+        return False
+    command.stamp(config, heads[0])
+    return True
+
+
 def main() -> None:
     apply_migrations()
 

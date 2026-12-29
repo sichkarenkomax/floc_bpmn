@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field, field_validator
 
 _ID_RE = re.compile(r"^[a-z][a-z0-9_-]{0,47}$")
 _PERMISSION_RE = re.compile(r"^[a-z][a-z0-9_.-]{0,63}$")
+_ICON_RE = re.compile(r"^[a-z][a-z0-9_-]{0,23}$")
 
 
 def version_tuple(value: str) -> tuple[int, ...]:
@@ -70,6 +71,18 @@ class ModuleManifest(BaseModel):
     backend: str | None = None
     frontend_entry: str | None = None
     migrations: str | None = None
+    #: Ключ иконки из набора ядра (`book`, `terminal`, ...). Неизвестный
+    #: ключ ядро показывает общей иконкой модуля.
+    icon: str | None = None
+
+    @field_validator("icon")
+    @classmethod
+    def _validate_icon(cls, value: str | None) -> str | None:
+        if value is None or value.strip() == "":
+            return None
+        if not _ICON_RE.match(value):
+            raise ValueError("иконка: строчные латинские буквы, цифры, - и _")
+        return value
 
     @field_validator("id")
     @classmethod
@@ -97,6 +110,7 @@ class CatalogEntry(BaseModel):
     min_core_version: str = ""
     permissions: list[ModulePermissionSpec] = Field(default_factory=list)
     frontend_entry: str | None = None
+    icon: str | None = None
     download_url: str = Field(min_length=1)
     sha256: str = Field(min_length=64, max_length=64)
 

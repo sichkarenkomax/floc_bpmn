@@ -14,6 +14,7 @@ from starlette.routing import BaseRoute
 
 from app.core.config import Settings
 from app.core.contracts import ModuleSpec
+from app.core.mcp_tools import prune_modules
 from app.core.module_manager import list_installed, load_module_backend
 
 
@@ -88,6 +89,7 @@ def sync_installed_modules(app: FastAPI) -> list[str]:
     app.state.modules = builtin + tuple(desired)
     app.state.module_routes = routes
     app.state.module_errors = errors
+    prune_modules({spec.name for spec in builtin + tuple(desired)})
     return errors
 
 

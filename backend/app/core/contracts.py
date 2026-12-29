@@ -66,6 +66,7 @@ class ModuleSpec:
     source: str = "builtin"
     frontend_entry: str | None = None
     checksum: str = ""
+    icon: str | None = None
 
 
 @dataclass(frozen=True)

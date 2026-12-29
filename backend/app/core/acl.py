@@ -41,6 +41,19 @@ class Principal:
     must_set_password: bool = False
     #: Аватар для присутствия на схеме.
     avatar: str | None = None
+    #: Ключ доступа: id ключа. `None` — обычная сессия пользователя.
+    token_id: str | None = None
+    #: Области ключа: разрешённые инструменты. Пустой кортеж — все.
+    token_scopes: tuple[str, ...] | None = None
+
+
+def token_allows(principal: Principal, tool: str) -> bool:
+    """Разрешён ли инструмент для текущего ключа (сессия — всегда да)."""
+    if principal.token_scopes is None:
+        return True
+    if not principal.token_scopes:
+        return True
+    return tool in principal.token_scopes
 
 
 def role_allows(actual: Role | None, minimum: Role) -> bool:

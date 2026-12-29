@@ -2029,6 +2029,17 @@ self-hosted через Docker; целевые пользователи — би�
   этого `latest` указывал на `v0.2`, так как у `v0.3` не было release-объекта).
   Проверки: CI PR (backend, frontend, миграции, образы, CodeQL),
   `docker compose config` production-профиля, `bash -n scripts/*.sh`.
+- **29.12.2026 (выпуск `v0.7.3`)** — версия поднята до 0.7.3, релиз-ноты —
+  `docs/releases/v0.7.3.md`. Ключи доступа MCP (`api_token`, миграция `0026`,
+  `/api/v1/tokens`, области по инструментам) и карточка «Ключи доступа» на
+  `/m/mcp`. Реестр инструментов ядра `app/core/mcp_tools.py`; MCP 0.3.0
+  добавил `list_diagram_versions` и `get_diagram_version`, база знаний 0.2.0 —
+  пять инструментов и редактор в две панели с живым предпросмотром и панелью
+  версий. Поле `icon` в паспорте модуля (`book`, `terminal`). Все скругления
+  убраны. `stamp_core_migrations` чинит повторную установку модуля с
+  сохранёнными данными после новой миграции ядра. Проверки: полный pytest,
+  ruff, ruff format, mypy, tsc, eslint, prettier,
+  `build_module_archives.py --check`; в браузере не смотрел.
 - **29.12.2026 (выпуск `v0.7.2`)** — версия поднята до 0.7.2, релиз-ноты —
   `docs/releases/v0.7.2.md`. Исправлено обновление из интерфейса: `.dockerignore`
   исключает `.floc-update-state*` и `.floc-backup.tar.gz`, контекст сборки

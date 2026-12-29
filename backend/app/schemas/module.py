@@ -25,6 +25,8 @@ class ModuleInfo(BaseModel):
     granted_permissions: list[str] = Field(default_factory=list)
     has_frontend: bool = False
     frontend_entry: str | None = None
+    #: Ключ иконки из набора ядра; null — общая иконка модуля.
+    icon: str | None = None
 
 
 class ModuleAdminItem(BaseModel):
