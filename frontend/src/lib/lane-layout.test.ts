@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   isHorizontalLane,
+  isLaneGripPoint,
   planLaneMove,
   planLaneResize,
   planPoolFit,
@@ -247,5 +248,31 @@ describe('подгонка пула под дорожки', () => {
     );
 
     expect(fit).toEqual({ x: 160, y: 80, width: 360, height: 600 });
+  });
+});
+
+describe('край дорожки для переноса', () => {
+  const horizontal = { x: 190, y: 100, width: 670, height: 120 };
+  const vertical = { x: 100, y: 190, width: 120, height: 670 };
+
+  it('горизонтальная дорожка тянется за верхний и нижний край', () => {
+    expect(isLaneGripPoint(horizontal, true, { x: 400, y: 104 })).toBe(true);
+    expect(isLaneGripPoint(horizontal, true, { x: 400, y: 216 })).toBe(true);
+  });
+
+  it('середина горизонтальной дорожки оставлена для рамки выделения', () => {
+    expect(isLaneGripPoint(horizontal, true, { x: 400, y: 160 })).toBe(false);
+    expect(isLaneGripPoint(horizontal, true, { x: 400, y: 100 + 120 / 2 - 20 })).toBe(false);
+  });
+
+  it('вертикальная дорожка тянется за левый и правый край', () => {
+    expect(isLaneGripPoint(vertical, false, { x: 104, y: 400 })).toBe(true);
+    expect(isLaneGripPoint(vertical, false, { x: 216, y: 400 })).toBe(true);
+    expect(isLaneGripPoint(vertical, false, { x: 160, y: 400 })).toBe(false);
+  });
+
+  it('точка вне дорожки не считается краем', () => {
+    expect(isLaneGripPoint(horizontal, true, { x: 400, y: 98 })).toBe(false);
+    expect(isLaneGripPoint(horizontal, true, { x: 100, y: 104 })).toBe(false);
   });
 });

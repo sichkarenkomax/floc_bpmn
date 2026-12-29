@@ -17,7 +17,7 @@
         }
       ],
       "frontend_entry": "frontend/module.js",
-      "download_url": "https://github.com/sichkarenkomax/floc_bpmn/releases/download/v0.6.7/kb-0.1.0.tar.gz",
+      "download_url": "https://github.com/sichkarenkomax/floc_bpmn/releases/download/v0.6.8/kb-0.1.0.tar.gz",
       "sha256": "ba1bfe4a99df51b620340fd21b48b4697766a143da0d0509b4278c65b0a20b7d"
     }
   ]

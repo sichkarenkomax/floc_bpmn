@@ -147,9 +147,20 @@ mv "$BACKUP_TMP" .floc-backup.tar.gz
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 echo "Скачиваю FLOC ${LABEL}…"
+# Архив GitHub задаёт своему корневому каталогу права 700 и владельца root.
+# Запоминаем прежние значения и возвращаем их после распаковки: иначе
+# пользователь хоста теряет доступ к каталогу установки.
+ROOT_OWNER="$(stat -c '%u:%g' "$ROOT" 2>/dev/null || true)"
+ROOT_MODE="$(stat -c '%a' "$ROOT" 2>/dev/null || true)"
 curl -fsSL "$TARBALL" | tar -xz -C "$TMP" --strip-components=1
 # .env и .env.production не перезаписываются; данные лежат в томах Docker.
 tar -C "$TMP" --exclude=.env --exclude=.env.production -cf - . | tar -C "$ROOT" -xf -
+if [ -n "$ROOT_OWNER" ]; then
+  chown "$ROOT_OWNER" "$ROOT" 2>/dev/null || true
+fi
+if [ -n "$ROOT_MODE" ]; then
+  chmod "$ROOT_MODE" "$ROOT" 2>/dev/null || true
+fi
 
 prepare_modules_dir
 ensure_production_env
