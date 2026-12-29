@@ -70,7 +70,13 @@ PY
   Все правки — в конце `frontend/src/styles/global.css` (раздел «Адаптивность
   v0.7»). В релиз также вошли накопленные изменения: правила BPMN, статус
   обновления с «Скрыть», модуль `mcp`, исправления v0.6.9-сессии. Проверки:
-  см. финальное сообщение; UI в браузере не проверялся (нет Chromium).
+  полный pytest, ruff/format, `uv run mypy` (app и tests), tsc/eslint/vitest/build,
+  pip-audit (игнорируется CVE-2026-137940 в pillow 13.0.0), npm audit; UI в
+  браузере не проверялся (нет Chromium). Релиз `v0.7` опубликован, архивы
+  `kb-0.1.0.tar.gz` и `mcp-0.1.0.tar.gz` приложены; все ветки GitHub сведены в
+  `main` и удалены. Безопасность: раздел обслуживания (`/admin/backups*`,
+  `/admin/update/status`) закрыт `require_admin` — раньше отвечал без входа;
+  добавлен тест `test_maintenance_endpoints_require_admin`.
 
 - **29.12.2026 (продолжение сессии, Buffy):** добавлены правила проверки BPMN
   (`backend/app/validation/subprocess.py`): событийный подпроцесс (нет
