@@ -802,7 +802,7 @@ def _refs_match(
         return True
     throw_id = _local_ref(throw_ref)
     catcher_id = _local_ref(catcher_ref)
-    if throw_id is None:
+    if throw_id is None or catcher_id is None:
         return False
     if throw_id == catcher_id:
         return True
