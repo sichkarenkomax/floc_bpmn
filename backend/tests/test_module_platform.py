@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import sqlite3
 import tarfile
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -14,7 +15,7 @@ from typing import Any
 import pytest
 from app.api.deps import get_session
 from app.core.config import Settings, get_settings
-from app.core.module_manager import read_state
+from app.core.module_manager import read_state, write_state
 from app.core.module_manifest import ModuleManifest, version_at_least
 from app.db.base import Base
 from app.main import create_app
@@ -111,7 +112,7 @@ def _write_catalog(
 
 @asynccontextmanager
 async def _app_client(settings: Settings) -> AsyncIterator[AsyncClient]:
-    engine = create_async_engine("sqlite+aiosqlite://", poolclass=StaticPool)
+    engine = create_async_engine(settings.database_url, poolclass=StaticPool)
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
     factory = async_sessionmaker(engine, expire_on_commit=False)
@@ -342,3 +343,148 @@ async def test_restart_requires_updater_and_proxies(
     assert result.status_code == 200
     assert result.json() == {"restarting": True}
     assert calls == [("POST", "/restart", {})]
+
+
+DEMO_MIGRATION = """
+import sqlalchemy as sa
+from alembic import op
+
+revision = "demo0001"
+down_revision = "0025"
+branch_labels = None
+depends_on = None
+
+
+def upgrade() -> None:
+    op.create_table("demo_item", sa.Column("id", sa.String(length=36), primary_key=True))
+
+
+def downgrade() -> None:
+    op.drop_table("demo_item")
+"""
+
+
+def _write_installed_module(settings: Settings) -> Path:
+    """Установленный модуль demo с собственной веткой миграций (demo0001)."""
+    root = Path(settings.modules_dir) / "installed" / "demo" / "0.1.0"
+    (root / "backend").mkdir(parents=True)
+    (root / "backend" / "__init__.py").write_text(BACKEND_SOURCE, encoding="utf-8")
+    (root / "migrations" / "versions").mkdir(parents=True)
+    (root / "migrations" / "versions" / "demo0001_initial.py").write_text(
+        DEMO_MIGRATION, encoding="utf-8"
+    )
+    manifest = {
+        "id": "demo",
+        "name": "Демо",
+        "version": "0.1.0",
+        "min_core_version": "0.6.0",
+        "permissions": [{"key": "demo.read", "title": "Чтение"}],
+        "backend": "backend",
+        "migrations": "migrations/versions",
+    }
+    (root / "module.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+    write_state(
+        settings,
+        {"demo": {"version": "0.1.0", "enabled": True, "checksum": "test", "source": "catalog"}},
+    )
+    return root
+
+
+def _prepare_db(db_path: Path) -> None:
+    """База как после применения миграции модуля: ревизия demo0001 и его таблица."""
+    with sqlite3.connect(db_path) as connection:
+        connection.execute(
+            "create table alembic_version (version_num varchar(32) not null primary key)"
+        )
+        connection.execute("insert into alembic_version (version_num) values ('demo0001')")
+        connection.execute("create table demo_item (id varchar(36) not null primary key)")
+
+
+def _db_state(db_path: Path) -> tuple[list[str], bool]:
+    with sqlite3.connect(db_path) as connection:
+        versions = [row[0] for row in connection.execute("select version_num from alembic_version")]
+        has_item = (
+            connection.execute(
+                "select name from sqlite_master where type='table' and name='demo_item'"
+            ).fetchone()
+            is not None
+        )
+    return versions, has_item
+
+
+def _file_settings(tmp_path: Path, catalog: Path, db_path: Path) -> Settings:
+    return Settings(
+        environment="test",
+        auth_allow_anonymous=True,
+        modules_dir=str(tmp_path / "modules"),
+        modules_catalog_url=catalog.as_uri(),
+        database_url=f"sqlite+aiosqlite:///{db_path}",
+    )
+
+
+async def test_uninstall_without_drop_data_clears_module_revision(tmp_path: Path) -> None:
+    catalog, _digest = _write_catalog(tmp_path)
+    db_path = tmp_path / "app.db"
+    settings = _file_settings(tmp_path, catalog, db_path)
+    root = _write_installed_module(settings)
+    _prepare_db(db_path)
+
+    async with _app_client(settings) as api:
+        response = await api.post(f"{API}/admin/modules/demo/uninstall", json={"drop_data": False})
+    assert response.status_code == 200, response.text
+    assert response.json()["installed"] is False
+    assert not root.exists()
+    versions, has_item = _db_state(db_path)
+    assert versions == ["0025"]
+    assert has_item is True
+
+
+async def test_uninstall_with_drop_data_rolls_back_module_migrations(tmp_path: Path) -> None:
+    catalog, _digest = _write_catalog(tmp_path)
+    db_path = tmp_path / "app.db"
+    settings = _file_settings(tmp_path, catalog, db_path)
+    root = _write_installed_module(settings)
+    _prepare_db(db_path)
+
+    async with _app_client(settings) as api:
+        response = await api.post(f"{API}/admin/modules/demo/uninstall", json={"drop_data": True})
+    assert response.status_code == 200, response.text
+    assert not root.exists()
+    versions, has_item = _db_state(db_path)
+    assert versions == ["0025"]
+    assert has_item is False
+
+
+async def test_reinstall_after_keeping_data_keeps_tables(tmp_path: Path) -> None:
+    db_path = tmp_path / "app.db"
+    settings_probe = _file_settings(tmp_path, tmp_path / "catalog.json", db_path)
+    _write_installed_module(settings_probe)
+    _prepare_db(db_path)
+    manifest = json.dumps(
+        {
+            "id": "demo",
+            "name": "Демо",
+            "version": "0.1.0",
+            "min_core_version": "0.6.0",
+            "permissions": [{"key": "demo.read", "title": "Чтение"}],
+            "backend": "backend",
+            "migrations": "migrations/versions",
+        },
+        ensure_ascii=False,
+    ).encode("utf-8")
+    files = _module_files(
+        extra={
+            "module.json": manifest,
+            "migrations/versions/demo0001_initial.py": DEMO_MIGRATION.encode("utf-8"),
+        }
+    )
+    catalog, _digest = _write_catalog(tmp_path, files=files)
+    settings = _file_settings(tmp_path, catalog, db_path)
+
+    async with _app_client(settings) as api:
+        removed = await api.post(f"{API}/admin/modules/demo/uninstall", json={"drop_data": False})
+        assert removed.status_code == 200, removed.text
+        again = await api.post(f"{API}/admin/modules/demo/install", json={})
+    assert again.status_code == 200, again.text
+    _versions, has_item = _db_state(db_path)
+    assert has_item is True

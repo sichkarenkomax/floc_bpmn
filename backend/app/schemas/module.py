@@ -57,6 +57,12 @@ class ModuleInstallRequest(BaseModel):
     version: str | None = Field(default=None, max_length=64)
 
 
+class ModuleUninstallRequest(BaseModel):
+    """Удаление модуля: `drop_data` удаляет таблицы модуля вместе с данными."""
+
+    drop_data: bool = False
+
+
 class ModuleActionResult(BaseModel):
     module_id: str
     version: str | None = None
@@ -105,4 +111,5 @@ __all__ = [
     "ModulePermissionList",
     "ModulePermissionSubjectInfo",
     "ModuleRestartResult",
+    "ModuleUninstallRequest",
 ]

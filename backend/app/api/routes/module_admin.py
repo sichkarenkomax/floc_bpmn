@@ -32,6 +32,7 @@ from app.core.module_manifest import ModulePermissionSpec, version_tuple
 from app.core.module_permissions import SUBJECT_GROUP, SUBJECT_USER
 from app.core.module_runtime import sync_installed_modules
 from app.db.models import AccessGroup, ModuleInstallation, ModulePermissionGrant, User
+from app.migrate import downgrade_module_migrations, module_migration_state
 from app.schemas.module import (
     ModuleActionResult,
     ModuleAdminItem,
@@ -43,10 +44,12 @@ from app.schemas.module import (
     ModulePermissionList,
     ModulePermissionSubjectInfo,
     ModuleRestartResult,
+    ModuleUninstallRequest,
 )
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import select
+from sqlalchemy import bindparam, inspect, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 router = APIRouter(
     prefix="/admin/modules",
@@ -80,20 +83,92 @@ def _installed_item(item: InstalledModule, app_version: str) -> ModuleAdminItem:
     )
 
 
+def _upgrade_or_stamp(settings: Settings, item: InstalledModule) -> None:
+    """Применяет миграции модуля; если таблицы уже есть — только помечает их."""
+    from app.migrate import apply_migrations, stamp_module_migrations
+
+    try:
+        apply_migrations(settings)
+    except Exception as exc:
+        if "already exists" not in str(exc).lower():
+            raise
+        if not stamp_module_migrations(settings, item.manifest.id):
+            raise
+        apply_migrations(settings)
+
+
 async def _apply_module_migrations(settings: Settings, item: InstalledModule) -> None:
     """Применяет миграции модуля, если они есть, без перезапуска backend."""
     if item.manifest.migrations is None:
         return
-    from app.migrate import apply_migrations
 
     try:
-        await asyncio.to_thread(apply_migrations, settings)
+        await asyncio.to_thread(_upgrade_or_stamp, settings, item)
     except Exception as exc:  # ошибка схемы БД должна быть видна администратору
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail={
                 "code": "MigrationFailed",
                 "message": f"модуль установлен, но миграции не применились: {exc}",
+            },
+        ) from exc
+
+
+def _has_version_table(sync_session: Session) -> bool:
+    return inspect(sync_session.get_bind()).has_table("alembic_version")
+
+
+async def _detach_module_migrations(
+    session: AsyncSession,
+    settings: Settings,
+    module_id: str,
+) -> None:
+    """Убирает ревизии модуля из `alembic_version`; таблицы модуля остаются.
+
+    Иначе `alembic upgrade heads` на старте backend не найдёт файлы ревизий и
+    API перестанет подниматься после удаления модуля.
+    """
+    revisions, parent = await asyncio.to_thread(module_migration_state, settings, module_id)
+    if not revisions:
+        return
+    if not await session.run_sync(_has_version_table):
+        return
+    rows = set((await session.execute(text("select version_num from alembic_version"))).scalars())
+    if not rows & set(revisions):
+        return
+    remaining = rows - set(revisions)
+    if not remaining and parent is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "MigrationDetached",
+                "message": "у модуля своя ветка миграций; удалите его вместе с данными",
+            },
+        )
+    await session.execute(
+        text("delete from alembic_version where version_num in :revs").bindparams(
+            bindparam("revs", expanding=True)
+        ),
+        {"revs": list(revisions)},
+    )
+    if not remaining and parent is not None:
+        await session.execute(
+            text("insert into alembic_version (version_num) values (:rev)"),
+            {"rev": parent},
+        )
+    await session.commit()
+
+
+async def _drop_module_data(settings: Settings, module_id: str) -> None:
+    """Откатывает миграции модуля: таблицы модуля и их данные удаляются."""
+    try:
+        await asyncio.to_thread(downgrade_module_migrations, settings, module_id)
+    except Exception as exc:  # ошибка схемы БД не должна ломать старт backend
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail={
+                "code": "MigrationFailed",
+                "message": f"не удалось откатить миграции модуля: {exc}",
             },
         ) from exc
 
@@ -317,14 +392,21 @@ async def disable_module(
 @router.post(
     "/{module_id}/uninstall",
     response_model=ModuleActionResult,
-    summary="Удалить модуль (данные в БД сохраняются)",
+    summary="Удалить модуль (код; данные — по выбору: drop_data)",
 )
 async def uninstall_module(
     module_id: str,
     request: Request,
+    payload: ModuleUninstallRequest | None = None,
     settings: Settings = Depends(get_settings),
     session: AsyncSession = Depends(get_session),
 ) -> ModuleActionResult:
+    if find_installed(settings, module_id) is None:
+        _raise_not_installed(module_id)
+    if payload is not None and payload.drop_data:
+        await _drop_module_data(settings, module_id)
+    else:
+        await _detach_module_migrations(session, settings, module_id)
     try:
         remove_module(settings, module_id)
     except ModuleInstallError as exc:
@@ -340,6 +422,10 @@ async def uninstall_module(
         enabled=False,
         restart_required=False,
     )
+
+
+def _raise_not_installed(module_id: str) -> None:
+    raise _error(ModuleInstallError(f"модуль {module_id} не установлен", "ModuleNotInstalled"))
 
 
 def _module_permission_defs(

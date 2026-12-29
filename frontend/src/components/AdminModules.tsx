@@ -295,12 +295,14 @@ export function ModulesTab() {
         : t('Модуль «{0}» включён.', { 0: item.name }),
     );
 
-  const remove = (item: AdminModuleItem) => {
+  const remove = (item: AdminModuleItem, dropData: boolean) => {
     setRemovingId(null);
     void run(
       item.id,
-      () => uninstallModule(item.id),
-      t('Модуль «{0}» удалён с сервера. Данные в БД сохранены.', { 0: item.name }),
+      () => uninstallModule(item.id, dropData),
+      dropData
+        ? t('Модуль «{0}» удалён с сервера вместе с данными.', { 0: item.name })
+        : t('Модуль «{0}» удалён с сервера. Данные в БД сохранены.', { 0: item.name }),
     );
   };
 
@@ -446,14 +448,22 @@ export function ModulesTab() {
                 </div>
                 {removingId === item.id ? (
                   <p className="admin-module__confirm">
-                    {t('Удалить модуль «{0}»? Данные в БД останутся.', { 0: item.name })}{' '}
+                    {t('Удалить модуль «{0}»?', { 0: item.name })}{' '}
                     <button
                       type="button"
                       className="ghost-button ghost-button--small"
                       disabled={busy || busyId !== null}
-                      onClick={() => remove(item)}
+                      onClick={() => remove(item, false)}
                     >
-                      {t('Да, удалить')}
+                      {t('Удалить, данные сохранить')}
+                    </button>{' '}
+                    <button
+                      type="button"
+                      className="ghost-button ghost-button--small"
+                      disabled={busy || busyId !== null}
+                      onClick={() => remove(item, true)}
+                    >
+                      {t('Удалить вместе с данными')}
                     </button>{' '}
                     <button
                       type="button"

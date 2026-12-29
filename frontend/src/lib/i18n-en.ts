@@ -1354,6 +1354,8 @@ export const EN: Record<string, string> = {
   'Модуль «{0}» включён.': 'Module “{0}” is enabled.',
   'Модуль «{0}» удалён с сервера. Данные в БД сохранены.':
     'Module “{0}” was removed from the server. Data in the database is kept.',
+  'Модуль «{0}» удалён с сервера вместе с данными.':
+    'Module “{0}” was removed from the server together with its data.',
   включён: 'enabled',
   выключен: 'disabled',
   'есть обновление': 'update available',
@@ -1364,8 +1366,9 @@ export const EN: Record<string, string> = {
   'Обновляю…': 'Updating…',
   'Обновить до v{0}': 'Update to v{0}',
   Выключить: 'Disable',
-  'Удалить модуль «{0}»? Данные в БД останутся.':
-    'Remove module “{0}”? Data in the database will be kept.',
+  'Удалить модуль «{0}»?': 'Remove module “{0}”?',
+  'Удалить, данные сохранить': 'Remove, keep data',
+  'Удалить вместе с данными': 'Remove with data',
   'Да, удалить': 'Yes, remove',
   'Модуль не найден или выключен.': 'Module is not found or disabled.',
   'У модуля нет страницы интерфейса.': 'This module has no interface page.',

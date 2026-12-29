@@ -151,8 +151,12 @@ principal, module_id, permission_key)` и `granted_permission_keys(...)`.
 - `GET /api/v1/admin/modules?refresh=true` — каталог и установленные модули.
 - `POST /api/v1/admin/modules/{id}/install` — установить или обновить.
 - `POST /api/v1/admin/modules/{id}/enable|disable` — включить/выключить.
-- `POST /api/v1/admin/modules/{id}/uninstall` — удалить код (данные в БД
-  сохраняются).
+- `POST /api/v1/admin/modules/{id}/uninstall` — удалить код. Тело
+  `{"drop_data": false}` (по умолчанию) сохраняет таблицы и данные модуля:
+  `alembic_version` возвращается к ревизии ядра. Тело `{"drop_data": true}`
+  откатывает миграции модуля: таблицы и данные удаляются.
+  Если модуль ставил свои таблицы, после сохранения данных повторная
+  установка вернёт только код, а данные останутся на месте.
 - `POST /api/v1/admin/modules/restart` — перезапустить backend через updater
   (production). Для модулей перезапуск не нужен.
 
