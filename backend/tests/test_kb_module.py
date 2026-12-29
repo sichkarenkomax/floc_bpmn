@@ -516,13 +516,9 @@ async def test_kb_folders_refs_comments_and_page_rights(tmp_path: Path) -> None:
                 headers=admin_h,
             )
             assert self_ref.status_code == 409
-            source_detail = (
-                await api.get(f"{API}/kb/pages/{page_id}", headers=admin_h)
-            ).json()
+            source_detail = (await api.get(f"{API}/kb/pages/{page_id}", headers=admin_h)).json()
             assert [item["page_title"] for item in source_detail["related"]] == ["Согласование"]
-            target_detail = (
-                await api.get(f"{API}/kb/pages/{other['id']}", headers=admin_h)
-            ).json()
+            target_detail = (await api.get(f"{API}/kb/pages/{other['id']}", headers=admin_h)).json()
             assert [item["page_title"] for item in target_detail["backlinks"]] == ["Договор"]
 
             # Комментарии читаются и пишутся вне редактора.
@@ -540,9 +536,9 @@ async def test_kb_folders_refs_comments_and_page_rights(tmp_path: Path) -> None:
                 f"{API}/kb/pages/{page_id}/comments/{comment.json()['id']}", headers=admin_h
             )
             assert removed_comment.status_code == 204
-            assert (
-                await api.get(f"{API}/kb/pages/{page_id}", headers=reader_h)
-            ).json()["comments"] == []
+            assert (await api.get(f"{API}/kb/pages/{page_id}", headers=reader_h)).json()[
+                "comments"
+            ] == []
 
             # Удаление папки переносит страницы на уровень выше.
             removed_ref = await api.delete(
