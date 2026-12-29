@@ -2,15 +2,14 @@
 
 Роуты модулей лежат в общем списке `app.router.routes`. При установке,
 включении, выключении, обновлении и удалении модуля ядро сверяет желаемый
-набор с загруженным и заменяет только изменившиеся роуты. Список маршрутов
-заменяется целиком, чтобы запрос не увидел половину новых роутов.
+набор с загруженным и заменяет только изменившиеся роуты.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable
 
-from fastapi import APIRouter, FastAPI
+from fastapi import FastAPI
 from starlette.routing import BaseRoute
 
 from app.core.config import Settings
@@ -18,11 +17,11 @@ from app.core.contracts import ModuleSpec
 from app.core.module_manager import list_installed, load_module_backend
 
 
-def _module_routes(router: APIRouter, prefix: str) -> tuple[BaseRoute, ...]:
-    """Собирает роуты модуля с общим префиксом API во временном роутере."""
-    holder = APIRouter()
-    holder.include_router(router, prefix=prefix)
-    return tuple(holder.routes)
+def _include_module(app: FastAPI, module: ModuleSpec, prefix: str) -> tuple[BaseRoute, ...]:
+    """Подключает роуты модуля к приложению и возвращает добавленные объекты."""
+    before = {id(route) for route in app.router.routes}
+    app.include_router(module.router, prefix=prefix)
+    return tuple(route for route in app.router.routes if id(route) not in before)
 
 
 def mount_modules(
@@ -31,9 +30,7 @@ def mount_modules(
     """Подключает модули при старте приложения и запоминает их роуты."""
     routes_by_module: dict[str, tuple[BaseRoute, ...]] = {}
     for spec in specs:
-        routes = _module_routes(spec.router, prefix)
-        app.router.routes.extend(routes)
-        routes_by_module[spec.name] = routes
+        routes_by_module[spec.name] = _include_module(app, spec, prefix)
     app.state.module_routes = routes_by_module
     return routes_by_module
 
@@ -80,15 +77,13 @@ def sync_installed_modules(app: FastAPI) -> list[str]:
         replacement = desired_by_name.get(name)
         if replacement is None or replacement is not current:
             removed_ids.update(id(route) for route in routes.pop(name, ()))
-    added: list[BaseRoute] = []
+    if removed_ids:
+        app.router.routes = [route for route in app.router.routes if id(route) not in removed_ids]
+        app.openapi_schema = None
     for spec in desired:
         if spec.name in routes:
             continue
-        routes[spec.name] = _module_routes(spec.router, prefix)
-        added.extend(routes[spec.name])
-    if removed_ids or added:
-        kept = [route for route in app.router.routes if id(route) not in removed_ids]
-        app.router.routes = [*kept, *added]
+        routes[spec.name] = _include_module(app, spec, prefix)
         app.openapi_schema = None
     app.state.modules = builtin + tuple(desired)
     app.state.module_routes = routes
