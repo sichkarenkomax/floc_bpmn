@@ -1349,10 +1349,9 @@ export const EN: Record<string, string> = {
   'Каталог модулей недоступен.': 'Module catalog is unavailable.',
   'Не удалось загрузить список модулей': 'Could not load the module list',
   'Не удалось выполнить действие с модулем': 'Could not complete the module action',
-  'Модуль «{0}» установлен. Перезапустите backend, чтобы он включился.':
-    'Module “{0}” is installed. Restart the backend to enable it.',
-  'Модуль «{0}» выключен. Перезапустите backend.': 'Module “{0}” is disabled. Restart the backend.',
-  'Модуль «{0}» включён. Перезапустите backend.': 'Module “{0}” is enabled. Restart the backend.',
+  'Модуль «{0}» установлен и включён.': 'Module “{0}” is installed and enabled.',
+  'Модуль «{0}» выключен.': 'Module “{0}” is disabled.',
+  'Модуль «{0}» включён.': 'Module “{0}” is enabled.',
   'Модуль «{0}» удалён с сервера. Данные в БД сохранены.':
     'Module “{0}” was removed from the server. Data in the database is kept.',
   включён: 'enabled',

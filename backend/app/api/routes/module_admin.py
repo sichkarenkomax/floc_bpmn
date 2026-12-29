@@ -1,8 +1,8 @@
 """Админка модулей: каталог GitHub, установка, включение и удаление.
 
-Файлы модуля пишутся в `MODULES_DIR` (постоянная папка установки). После
-установки, включения, выключения или удаления нужен перезапуск backend:
-роуты модулей собираются при старте приложения.
+Файлы модуля пишутся в `MODULES_DIR` (постоянная папка установки). Установка,
+включение, выключение, обновление и удаление сразу применяются в работающем
+backend: роуты модулей заменяются через `sync_installed_modules`.
 """
 
 from __future__ import annotations
@@ -30,6 +30,7 @@ from app.core.module_manager import (
 )
 from app.core.module_manifest import ModulePermissionSpec, version_tuple
 from app.core.module_permissions import SUBJECT_GROUP, SUBJECT_USER
+from app.core.module_runtime import sync_installed_modules
 from app.db.models import AccessGroup, ModuleInstallation, ModulePermissionGrant, User
 from app.schemas.module import (
     ModuleActionResult,
@@ -77,6 +78,24 @@ def _installed_item(item: InstalledModule, app_version: str) -> ModuleAdminItem:
         checksum=item.checksum,
         installed_at=item.installed_at,
     )
+
+
+async def _apply_module_migrations(settings: Settings, item: InstalledModule) -> None:
+    """Применяет миграции модуля, если они есть, без перезапуска backend."""
+    if item.manifest.migrations is None:
+        return
+    from app.migrate import apply_migrations
+
+    try:
+        await asyncio.to_thread(apply_migrations, settings)
+    except Exception as exc:  # ошибка схемы БД должна быть видна администратору
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail={
+                "code": "MigrationFailed",
+                "message": f"модуль установлен, но миграции не применились: {exc}",
+            },
+        ) from exc
 
 
 def _error(exc: ModuleInstallError) -> HTTPException:
@@ -192,6 +211,7 @@ async def admin_modules(
 )
 async def install_module(
     module_id: str,
+    request: Request,
     payload: ModuleInstallRequest | None = None,
     settings: Settings = Depends(get_settings),
     session: AsyncSession = Depends(get_session),
@@ -230,12 +250,14 @@ async def install_module(
     except ModuleInstallError as exc:
         raise _error(exc) from exc
     await _sync_db(session, installed)
+    await _apply_module_migrations(settings, installed)
+    sync_installed_modules(request.app)
     return ModuleActionResult(
         module_id=installed.manifest.id,
         version=installed.manifest.version,
         installed=True,
         enabled=installed.enabled,
-        restart_required=True,
+        restart_required=False,
     )
 
 
@@ -246,6 +268,7 @@ async def install_module(
 )
 async def enable_module(
     module_id: str,
+    request: Request,
     settings: Settings = Depends(get_settings),
     session: AsyncSession = Depends(get_session),
 ) -> ModuleActionResult:
@@ -254,12 +277,14 @@ async def enable_module(
     except ModuleInstallError as exc:
         raise _error(exc) from exc
     await _sync_db(session, installed)
+    await _apply_module_migrations(settings, installed)
+    sync_installed_modules(request.app)
     return ModuleActionResult(
         module_id=module_id,
         version=installed.manifest.version,
         installed=True,
         enabled=True,
-        restart_required=True,
+        restart_required=False,
     )
 
 
@@ -270,6 +295,7 @@ async def enable_module(
 )
 async def disable_module(
     module_id: str,
+    request: Request,
     settings: Settings = Depends(get_settings),
     session: AsyncSession = Depends(get_session),
 ) -> ModuleActionResult:
@@ -278,12 +304,13 @@ async def disable_module(
     except ModuleInstallError as exc:
         raise _error(exc) from exc
     await _sync_db(session, installed)
+    sync_installed_modules(request.app)
     return ModuleActionResult(
         module_id=module_id,
         version=installed.manifest.version,
         installed=True,
         enabled=False,
-        restart_required=True,
+        restart_required=False,
     )
 
 
@@ -294,6 +321,7 @@ async def disable_module(
 )
 async def uninstall_module(
     module_id: str,
+    request: Request,
     settings: Settings = Depends(get_settings),
     session: AsyncSession = Depends(get_session),
 ) -> ModuleActionResult:
@@ -305,11 +333,12 @@ async def uninstall_module(
     if row is not None:
         await session.delete(row)
         await session.commit()
+    sync_installed_modules(request.app)
     return ModuleActionResult(
         module_id=module_id,
         installed=False,
         enabled=False,
-        restart_required=True,
+        restart_required=False,
     )
 
 

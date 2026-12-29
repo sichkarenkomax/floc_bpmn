@@ -183,7 +183,7 @@ async def test_install_enable_disable_uninstall_flow(tmp_path: Path) -> None:
         assert payload["version"] == "0.1.0"
         assert payload["installed"] is True
         assert payload["enabled"] is True
-        assert payload["restart_required"] is True
+        assert payload["restart_required"] is False
 
         state = read_state(settings)
         assert state["demo"]["version"] == "0.1.0"
@@ -200,8 +200,7 @@ async def test_install_enable_disable_uninstall_flow(tmp_path: Path) -> None:
         traversal = await api.get(f"{API}/modules/demo/assets/frontend/%2e%2e/%2e%2e/module.json")
         assert traversal.status_code == 404
 
-    # Перезапуск backend: модуль появился в списке и его роуты доступны.
-    async with _app_client(settings) as api:
+        # Модуль включился без перезапуска backend.
         modules = (await api.get(f"{API}/modules")).json()
         assert [item["name"] for item in modules] == ["demo"]
         assert modules[0]["version"] == "0.1.0"
@@ -213,23 +212,50 @@ async def test_install_enable_disable_uninstall_flow(tmp_path: Path) -> None:
         disabled = await api.post(f"{API}/admin/modules/demo/disable")
         assert disabled.status_code == 200
         assert disabled.json()["enabled"] is False
-
-    async with _app_client(settings) as api:
+        assert disabled.json()["restart_required"] is False
         assert (await api.get(f"{API}/modules")).json() == []
         assert (await api.get(f"{API}/demo/ping")).status_code == 404
+
         enabled = await api.post(f"{API}/admin/modules/demo/enable")
         assert enabled.status_code == 200
-
-    async with _app_client(settings) as api:
+        assert enabled.json()["restart_required"] is False
         assert (await api.get(f"{API}/demo/ping")).status_code == 200
+
         removed = await api.post(f"{API}/admin/modules/demo/uninstall")
         assert removed.status_code == 200
         assert removed.json()["installed"] is False
+        assert removed.json()["restart_required"] is False
         assert read_state(settings) == {}
         assert not (tmp_path / "modules" / "installed" / "demo").exists()
+        assert (await api.get(f"{API}/modules")).json() == []
+        assert (await api.get(f"{API}/demo/ping")).status_code == 404
 
+    # После перезапуска backend состояние сохраняется.
     async with _app_client(settings) as api:
         assert (await api.get(f"{API}/demo/ping")).status_code == 404
+        assert (await api.get(f"{API}/modules")).json() == []
+
+
+async def test_update_reloads_module_without_restart(tmp_path: Path) -> None:
+    catalog, _digest = _write_catalog(tmp_path)
+    settings = _settings(tmp_path, catalog)
+    async with _app_client(settings) as api:
+        first = await api.post(f"{API}/admin/modules/demo/install", json={})
+        assert first.status_code == 200, first.text
+        assert (await api.get(f"{API}/demo/ping")).json() == {"ok": "1"}
+
+        new_source = BACKEND_SOURCE.replace('"1"', '"2"')
+        files = _module_files(
+            version="0.2.0",
+            extra={"backend/__init__.py": new_source.encode("utf-8")},
+        )
+        _write_catalog(tmp_path, files=files, entry_overrides={"version": "0.2.0"})
+        second = await api.post(f"{API}/admin/modules/demo/install", json={"version": "0.2.0"})
+        assert second.status_code == 200, second.text
+        assert second.json()["version"] == "0.2.0"
+        assert second.json()["restart_required"] is False
+        assert (await api.get(f"{API}/modules")).json()[0]["version"] == "0.2.0"
+        assert (await api.get(f"{API}/demo/ping")).json() == {"ok": "2"}
 
 
 async def test_install_checksum_and_compatibility_errors(tmp_path: Path) -> None:

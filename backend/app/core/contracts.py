@@ -65,6 +65,7 @@ class ModuleSpec:
     permissions: tuple[ModulePermission, ...] = ()
     source: str = "builtin"
     frontend_entry: str | None = None
+    checksum: str = ""
 
 
 @dataclass(frozen=True)

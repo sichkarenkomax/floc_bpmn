@@ -7,11 +7,9 @@ import {
   fetchAccessGroups,
   fetchAdminModules,
   fetchAdminUsers,
-  fetchHealth,
   fetchModulePermissions,
   grantModulePermission,
   installModule,
-  restartBackend,
   revokeModulePermission,
   uninstallModule,
   type AccessGroup,
@@ -22,7 +20,7 @@ import {
   type ModulePermissionSubjectType,
 } from '../lib/api';
 import { t } from '../lib/i18n';
-import { invalidateModules } from '../lib/module-platform';
+import { invalidateModules, loadModules } from '../lib/module-platform';
 
 function userOptionLabel(user: AdminUser): string {
   const detail = user.email ?? user.username;
@@ -243,7 +241,6 @@ export function ModulesTab() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
-  const [restarting, setRestarting] = useState(false);
   const [permissionsId, setPermissionsId] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
 
@@ -272,6 +269,7 @@ export function ModulesTab() {
     try {
       await action();
       invalidateModules();
+      await loadModules(true).catch(() => undefined);
       setNotice(done);
       await load(false);
     } catch (exc) {
@@ -285,9 +283,7 @@ export function ModulesTab() {
     void run(
       item.id,
       () => installModule(item.id, item.version ?? undefined),
-      t('Модуль «{0}» установлен. Перезапустите backend, чтобы он включился.', {
-        0: item.name,
-      }),
+      t('Модуль «{0}» установлен и включён.', { 0: item.name }),
     );
 
   const toggle = (item: AdminModuleItem) =>
@@ -295,8 +291,8 @@ export function ModulesTab() {
       item.id,
       () => (item.installed_enabled ? disableModule(item.id) : enableModule(item.id)),
       item.installed_enabled
-        ? t('Модуль «{0}» выключен. Перезапустите backend.', { 0: item.name })
-        : t('Модуль «{0}» включён. Перезапустите backend.', { 0: item.name }),
+        ? t('Модуль «{0}» выключен.', { 0: item.name })
+        : t('Модуль «{0}» включён.', { 0: item.name }),
     );
 
   const remove = (item: AdminModuleItem) => {
@@ -306,33 +302,6 @@ export function ModulesTab() {
       () => uninstallModule(item.id),
       t('Модуль «{0}» удалён с сервера. Данные в БД сохранены.', { 0: item.name }),
     );
-  };
-
-  const restart = async () => {
-    setRestarting(true);
-    setError(null);
-    try {
-      await restartBackend();
-      setNotice(t('Backend перезапускается. Страница обновится, когда он ответит.'));
-      const poll = (attempt: number) => {
-        if (attempt > 20) {
-          setRestarting(false);
-          setError(t('Backend долго не отвечает. Обновите страницу вручную.'));
-          return;
-        }
-        window.setTimeout(() => {
-          void fetchHealth()
-            .then(() => {
-              window.location.reload();
-            })
-            .catch(() => poll(attempt + 1));
-        }, 1500);
-      };
-      poll(0);
-    } catch (exc) {
-      setRestarting(false);
-      setError(apiErrorMessage(exc, t('Не удалось перезапустить backend')));
-    }
   };
 
   return (
@@ -360,14 +329,6 @@ export function ModulesTab() {
       {notice ? (
         <div className="admin-module-notice">
           <p className="settings-saved">{notice}</p>
-          <button
-            type="button"
-            className="btn btn--primary"
-            disabled={restarting}
-            onClick={() => void restart()}
-          >
-            {restarting ? t('Перезапускаю…') : t('Перезапустить backend')}
-          </button>
         </div>
       ) : null}
       {catalogError && items.length === 0 ? (

@@ -25,16 +25,19 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+import warnings
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
 
 from fastapi import APIRouter
+from sqlalchemy.exc import SAWarning
 
 from app.core.config import Settings
 from app.core.contracts import ModulePermission, ModuleSpec
 from app.core.module_manifest import CatalogEntry, CatalogFile, ModuleManifest, version_at_least
+from app.db.base import Base
 
 _STATE_NAME = "installed.json"
 _CATALOG_TTL_SECONDS = 600.0
@@ -43,6 +46,8 @@ _MAX_UNPACKED_BYTES = 64 * 1024 * 1024
 _MAX_ARCHIVE_MEMBERS = 2000
 _BACKEND_ALIAS_RE = re.compile(r"[^a-zA-Z0-9_]")
 _catalog_cache: dict[str, tuple[float, CatalogFile | None, str | None]] = {}
+#: Таблицы, которые модуль добавил в метаданные: при перезагрузке их убираем.
+_loaded_tables: dict[str, tuple[str, ...]] = {}
 
 
 class ModuleInstallError(ValueError):
@@ -190,7 +195,27 @@ def frontend_asset_path(settings: Settings, module_id: str, asset: str) -> Path 
     return None
 
 
-def _load_backend(item: InstalledModule) -> ModuleSpec:
+def _purge_backend(alias: str) -> None:
+    """Убирает старый код модуля и его таблицы перед повторной загрузкой."""
+    for name in [key for key in sys.modules if key == alias or key.startswith(alias + ".")]:
+        sys.modules.pop(name, None)
+    registry = Base.registry._class_registry  # noqa: SLF001 — очистка старых классов модуля
+    module_tree = registry.get("_sa_module_registry")
+    contents = getattr(module_tree, "contents", None)
+    if isinstance(contents, dict):
+        contents.pop(alias, None)
+    for key in list(registry):
+        value = registry[key]
+        if isinstance(value, type) and getattr(value, "__module__", "").startswith(alias):
+            registry.pop(key, None)
+    for table_name in _loaded_tables.pop(alias, ()):
+        table = Base.metadata.tables.get(table_name)
+        if table is not None:
+            Base.metadata.remove(table)
+
+
+def load_module_backend(item: InstalledModule) -> ModuleSpec:
+    """Загружает backend установленного модуля; повторный вызов заменяет код."""
     manifest = item.manifest
     if manifest.backend is None:
         return ModuleSpec(
@@ -198,9 +223,13 @@ def _load_backend(item: InstalledModule) -> ModuleSpec:
             title=manifest.name,
             table_prefix="",
             router=APIRouter(),
+            checksum=item.checksum,
+            frontend_entry=manifest.frontend_entry,
         )
     entry = item.root / manifest.backend
     alias = "floc_module_" + _BACKEND_ALIAS_RE.sub("_", manifest.id)
+    _purge_backend(alias)
+    tables_before = set(Base.metadata.tables)
     if entry.is_dir():
         entry_file = entry / "__init__.py"
         if not entry_file.is_file():
@@ -219,16 +248,27 @@ def _load_backend(item: InstalledModule) -> ModuleSpec:
     module = importlib.util.module_from_spec(spec)
     sys.modules[alias] = module
     try:
-        spec.loader.exec_module(module)
+        with warnings.catch_warnings():
+            # При перезагрузке модуля его модели объявляются заново в тех же
+            # таблицах; старое имя класса в реестре SQLAlchemy ожидаемо заменяется.
+            warnings.filterwarnings(
+                "ignore",
+                message="This declarative base already contains a class",
+                category=SAWarning,
+            )
+            spec.loader.exec_module(module)
+            factory = getattr(module, "create_module", None)
+            if not callable(factory):
+                raise ModuleInstallError("backend модуля должен объявлять create_module()")
+            base = factory()
+        if not isinstance(base, ModuleSpec):
+            raise ModuleInstallError("create_module() должен вернуть ModuleSpec")
     except Exception as exc:
-        sys.modules.pop(alias, None)
+        _purge_backend(alias)
+        if isinstance(exc, ModuleInstallError):
+            raise
         raise ModuleInstallError(f"ошибка загрузки backend: {exc}") from exc
-    factory = getattr(module, "create_module", None)
-    if not callable(factory):
-        raise ModuleInstallError("backend модуля должен объявлять create_module()")
-    base = factory()
-    if not isinstance(base, ModuleSpec):
-        raise ModuleInstallError("create_module() должен вернуть ModuleSpec")
+    _loaded_tables[alias] = tuple(sorted(set(Base.metadata.tables) - tables_before))
     permissions = tuple(
         ModulePermission(key=perm.key, title=perm.title) for perm in manifest.permissions
     )
@@ -241,6 +281,7 @@ def _load_backend(item: InstalledModule) -> ModuleSpec:
         permissions=permissions,
         source="installed",
         frontend_entry=manifest.frontend_entry,
+        checksum=item.checksum,
     )
 
 
@@ -259,7 +300,7 @@ def load_installed_modules(settings: Settings) -> tuple[tuple[ModuleSpec, ...], 
             )
             continue
         try:
-            specs.append(_load_backend(item))
+            specs.append(load_module_backend(item))
         except Exception as exc:  # сторонний модуль не должен ронять старт ядра
             errors.append(f"{manifest.id}: {exc}")
     return tuple(specs), errors
@@ -476,6 +517,7 @@ __all__ = [
     "installed_root",
     "list_installed",
     "load_installed_modules",
+    "load_module_backend",
     "module_version_dir",
     "read_state",
     "remove_module",

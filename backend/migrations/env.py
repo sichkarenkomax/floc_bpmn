@@ -20,6 +20,9 @@ def _database_url() -> str:
     override = context.get_x_argument(as_dictionary=True).get("db_url")
     if override:
         return override
+    configured = config.attributes.get("db_url")
+    if isinstance(configured, str) and configured:
+        return configured
     return get_settings().database_url
 
 

@@ -2029,6 +2029,12 @@ self-hosted через Docker; целевые пользователи — би�
   этого `latest` указывал на `v0.2`, так как у `v0.3` не было release-объекта).
   Проверки: CI PR (backend, frontend, миграции, образы, CodeQL),
   `docker compose config` production-профиля, `bash -n scripts/*.sh`.
+- **29.12.2026 (выпуск `v0.7.1`)** — версия поднята до 0.7.1
+  (`pyproject.toml`, `uv.lock`, `package.json`, `package-lock.json`,
+  `config.py`, `test_health.py`, `.env.example`, бейдж рельса), релиз-ноты —
+  `docs/releases/v0.7.1.md`. Модули устанавливаются, включаются, выключаются,
+  обновляются и удаляются без перезапуска backend; миграции модуля применяются
+  при установке и включении. URL каталога модулей — на `v0.7.1`.
 - **29.12.2026 (выпуск `v0.7.0`)** — версия поднята до 0.7.0
   (`pyproject.toml`, `uv.lock`, `package.json`, `package-lock.json`,
   `config.py`, `test_health.py`, `.env.example`, бейдж рельса), релиз-ноты —

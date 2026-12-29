@@ -62,7 +62,7 @@ class ModuleActionResult(BaseModel):
     version: str | None = None
     installed: bool = False
     enabled: bool = False
-    restart_required: bool = True
+    restart_required: bool = False
 
 
 class ModuleRestartResult(BaseModel):
