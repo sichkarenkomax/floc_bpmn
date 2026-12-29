@@ -60,6 +60,15 @@ PY
 
 ## Текущее состояние проекта (обновлено 2026-12-28, Freebuff/Buffy + OpenCode)
 
+- **29.12.2026 (выпуск `v0.6.7`, Buffy):** версия 0.6.7, релиз-ноты —
+  `docs/releases/v0.6.7.md`. Исправлен сбой обновления из интерфейса:
+  busybox `mktemp` в образе updater не принимает шаблон с суффиксом
+  (`Invalid argument`), теперь резервная копия пишется в
+  `/tmp/floc-backup.<PID>.tar.gz`; в `infra/updater/Dockerfile` добавлен
+  `curl` (без него скачивание релиза падало). С 0.6.6 нужен один запуск
+  `./scripts/update.sh v0.6.7` с хоста. Прогон update.sh в
+  `python:3.12-alpine` с заглушкой docker проходит, `--rollback` работает.
+
 - **28.12.2026 (выпуск `v0.6.6`, Buffy):** версия 0.6.6, релиз-ноты —
   `docs/releases/v0.6.6.md`. В релиз вошли: подгонка пула под края дорожек
   после удаления дорожки (`planPoolFit` в `frontend/src/lib/lane-layout.ts`,

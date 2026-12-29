@@ -136,8 +136,10 @@ fi
 
 echo "Сохраняю текущий код в .floc-backup.tar.gz…"
 # Архив пишем вне каталога установки: иначе GNU tar видит меняющийся файл
-# внутри обходимого дерева и завершается с ошибкой.
-BACKUP_TMP="$(mktemp "${TMPDIR:-/tmp}/floc-backup.XXXXXX.tar.gz")"
+# внутри обходимого дерева и завершается с ошибкой. Путь с PID вместо
+# mktemp: busybox mktemp в образе updater не принимает шаблон с суффиксом
+# («XXXXXX.tar.gz» → «Invalid argument», обновление из интерфейса падало).
+BACKUP_TMP="${TMPDIR:-/tmp}/floc-backup.$$.tar.gz"
 tar --exclude=.env --exclude=.env.production --exclude=.git --exclude=node_modules \
   --exclude=.floc-backup.tar.gz -czf "$BACKUP_TMP" .
 mv "$BACKUP_TMP" .floc-backup.tar.gz

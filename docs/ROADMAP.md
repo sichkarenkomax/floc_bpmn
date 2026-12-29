@@ -2029,6 +2029,16 @@ self-hosted через Docker; целевые пользователи — би�
   этого `latest` указывал на `v0.2`, так как у `v0.3` не было release-объекта).
   Проверки: CI PR (backend, frontend, миграции, образы, CodeQL),
   `docker compose config` production-профиля, `bash -n scripts/*.sh`.
+- **29.12.2026 (выпуск `v0.6.7`)** — версия поднята до 0.6.7
+  (`pyproject.toml`, `uv.lock`, `package.json`, `package-lock.json`,
+  `config.py`, `test_health.py`, `.env.example`, бейдж рельса), релиз-ноты —
+  `docs/releases/v0.6.7.md`. Обновление из интерфейса падало в контейнере
+  updater (Alpine, busybox): `mktemp "/tmp/floc-backup.XXXXXX.tar.gz"` →
+  `Invalid argument`, а `curl` в образе не было. Теперь резервная копия
+  пишется в `/tmp/floc-backup.<PID>.tar.gz`, в образ добавлен `curl`.
+  Проверка: update.sh целиком прогнан в `python:3.12-alpine` с заглушкой
+  вместо `docker compose` — копия, скачивание, распаковка, `--rollback`.
+  UI в браузере не проверялся: Chromium в окружении нет.
 - **28.12.2026 (выпуск `v0.6.6`)** — версия поднята до 0.6.6
   (`pyproject.toml`, `uv.lock`, `package.json`, `package-lock.json`,
   `config.py`, `test_health.py`, `.env.example`, бейдж рельса), релиз-ноты —
