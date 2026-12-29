@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  belongsToRoot,
   isHorizontalLane,
   isLaneGripPoint,
   planLaneMove,
@@ -274,5 +275,33 @@ describe('край дорожки для переноса', () => {
   it('точка вне дорожки не считается краем', () => {
     expect(isLaneGripPoint(horizontal, true, { x: 400, y: 98 })).toBe(false);
     expect(isLaneGripPoint(horizontal, true, { x: 100, y: 104 })).toBe(false);
+  });
+});
+
+describe('элементы текущей плоскости', () => {
+  const root = { id: 'SP_plane' };
+  const lane = { id: 'Lane_1', parent: root };
+  const task = { id: 'Task_1', parent: lane };
+  const parentLane = { id: 'Lane_parent', parent: { id: 'Plane_main' } };
+
+  it('элемент и его дети принадлежат корню', () => {
+    expect(belongsToRoot(root, root.id)).toBe(true);
+    expect(belongsToRoot(lane, root.id)).toBe(true);
+    expect(belongsToRoot(task, root.id)).toBe(true);
+  });
+
+  it('элементы соседней плоскости не принадлежат корню', () => {
+    expect(belongsToRoot(parentLane, root.id)).toBe(false);
+    expect(
+      belongsToRoot(
+        { id: 'Lane_main', parent: { id: 'P_1', parent: { id: 'Plane_main' } } },
+        root.id,
+      ),
+    ).toBe(false);
+  });
+
+  it('без корня пропускает всё', () => {
+    expect(belongsToRoot(parentLane, undefined)).toBe(true);
+    expect(belongsToRoot(undefined, 'SP_plane')).toBe(false);
   });
 });

@@ -53,6 +53,9 @@ export function LaneRoleStrip({
         if (height < 18) {
           return null;
         }
+        // Ярлык стоит посередине дорожки: `top` задаёт его середину, а
+        // translate в CSS поднимает его на половину собственной высоты.
+        const center = top + height / 2;
         return (
           <button
             key={lane.id}
@@ -60,7 +63,7 @@ export function LaneRoleStrip({
             className={['lane-role', lane.id === selectedId ? 'lane-role--selected' : '']
               .filter(Boolean)
               .join(' ')}
-            style={{ top: top + 2, maxHeight: Math.max(20, height - 4) }}
+            style={{ top: center, maxHeight: Math.max(20, height - 4) }}
             title={t('{0} — дорожка; двойной щелчок, чтобы переименовать', { 0: lane.name })}
             aria-label={t('Роль «{0}»', { 0: lane.name })}
             data-lane-role={lane.id}

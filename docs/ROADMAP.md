@@ -2029,6 +2029,13 @@ self-hosted через Docker; целевые пользователи — би�
   этого `latest` указывал на `v0.2`, так как у `v0.3` не было release-объекта).
   Проверки: CI PR (backend, frontend, миграции, образы, CodeQL),
   `docker compose config` production-профиля, `bash -n scripts/*.sh`.
+- **29.12.2026 (выпуск `v0.6.9`)** — версия поднята до 0.6.9
+  (`pyproject.toml`, `uv.lock`, `package.json`, `package-lock.json`,
+  `config.py`, `test_health.py`, `.env.example`, бейдж рельса), релиз-ноты —
+  `docs/releases/v0.6.9.md`. Внутри подпроцесса нет дорожек и этапов
+  родительской плоскости: `belongsToRoot` отбирает элементы текущего корня,
+  пересчёт по `root.set`. Ярлык роли стоит посередине дорожки. Белый фон
+  подпроцесса не воспроизведён, исправление не сделано.
 - **29.12.2026 (выпуск `v0.6.8`)** — версия поднята до 0.6.8
   (`pyproject.toml`, `uv.lock`, `package.json`, `package-lock.json`,
   `config.py`, `test_health.py`, `.env.example`, бейдж рельса), релиз-ноты —

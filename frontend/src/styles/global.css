@@ -1881,9 +1881,10 @@ code {
   font-size: 11.5px;
   font-weight: 650;
   line-height: 1.1;
-  /* Как у подписей дорожек BPMN: чтение снизу вверх. */
+  /* Как у подписей дорожек BPMN: чтение снизу вверх. Сдвиг по Y поднимает
+     ярлык на половину его высоты: `top` задаёт середину, а не верх. */
   writing-mode: vertical-rl;
-  transform: rotate(180deg);
+  transform: translateY(-50%) rotate(180deg);
   text-align: center;
   white-space: nowrap;
   cursor: pointer;
