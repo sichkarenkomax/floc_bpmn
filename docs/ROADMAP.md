@@ -2029,6 +2029,16 @@ self-hosted через Docker; целевые пользователи — би�
   этого `latest` указывал на `v0.2`, так как у `v0.3` не было release-объекта).
   Проверки: CI PR (backend, frontend, миграции, образы, CodeQL),
   `docker compose config` production-профиля, `bash -n scripts/*.sh`.
+- **29.12.2026 (выпуск `v0.7.2`)** — версия поднята до 0.7.2, релиз-ноты —
+  `docs/releases/v0.7.2.md`. Исправлено обновление из интерфейса: `.dockerignore`
+  исключает `.floc-update-state*` и `.floc-backup.tar.gz`, контекст сборки
+  `updater` больше не ломается на исчезающем файле состояния. Интерфейс модуля
+  снова загружается: в `frontend/nginx.conf` у `/api/` префикс `^~`, иначе
+  регулярка статических расширений отвечала 404 на `module.js`. Модуль
+  «MCP-сервер» 0.2.0 получил страницу `/m/mcp`. Проверки: `test_health.py`,
+  `test_module_platform.py`, `build_module_archives.py --check`, ruff, mypy,
+  tsc, eslint, prettier; маршрут nginx проверен в контейнере, страница MCP —
+  в `react-dom/server`; в браузере не смотрел.
 - **29.12.2026 (выпуск `v0.7.1`)** — версия поднята до 0.7.1
   (`pyproject.toml`, `uv.lock`, `package.json`, `package-lock.json`,
   `config.py`, `test_health.py`, `.env.example`, бейдж рельса), релиз-ноты —
