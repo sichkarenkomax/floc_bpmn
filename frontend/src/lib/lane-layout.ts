@@ -82,6 +82,30 @@ export function isLaneGripPoint(
   return point.x - lane.x <= depth || lane.x + lane.width - point.x <= depth;
 }
 
+type AncestorLike = { id?: string; parent?: AncestorLike };
+
+/**
+ * Лежит ли элемент на текущей плоскости холста: цепочка parent доходит до
+ * корня. Внутри подпроцесса реестр по-прежнему хранит дорожки и пулы
+ * родительской плоскости, и без этой проверки они рисовались поверх.
+ */
+export function belongsToRoot(
+  element: AncestorLike | undefined,
+  rootId: string | undefined,
+): boolean {
+  if (!rootId) {
+    return true;
+  }
+  let node: AncestorLike | undefined = element;
+  while (node) {
+    if (node.id === rootId) {
+      return true;
+    }
+    node = node.parent;
+  }
+  return false;
+}
+
 export function laneGeometry(lane: {
   id: string;
   x: number;

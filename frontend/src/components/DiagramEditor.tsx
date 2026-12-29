@@ -191,6 +191,7 @@ import { StageDocumentationDialog } from './StageDocumentationDialog';
 import { SimulationPanel } from './SimulationPanel';
 import { SimulationTokens } from './SimulationTokens';
 import {
+  belongsToRoot,
   collectLaneRoles,
   isHorizontalLane,
   isLaneGripPoint,
@@ -2991,14 +2992,24 @@ export function DiagramEditor({
 
   // Этапы привязаны к пулам: пересчитываем их границы после перетаскивания,
   // изменения размера пула и добавления/удаления участников.
+  // Берём только элементы текущей плоскости: внутри подпроцесса реестр
+  // хранит и дорожки, и пулы родительской плоскости, а рисовать их там нельзя.
   useEffect(() => {
     const modeler = modelerRef.current;
     if (!ready || !modeler) {
       return;
     }
-    const all = modeler.get<ElementRegistryLike>('elementRegistry').getAll();
-    setStagePools(collectStagePools(all));
-    setLaneRoles(collectLaneRoles(all));
+    const registry = modeler.get<ElementRegistryLike>('elementRegistry');
+    const syncPlaneElements = () => {
+      const rootId = modeler.get<CanvasLike>('canvas').getRootElement()?.id;
+      const all = registry.getAll().filter((element) => belongsToRoot(element, rootId));
+      setStagePools(collectStagePools(all));
+      setLaneRoles(collectLaneRoles(all));
+    };
+    syncPlaneElements();
+    const eventBus = modeler.get<EventBusLike>('eventBus');
+    eventBus.on('root.set', syncPlaneElements);
+    return () => eventBus.off?.('root.set', syncPlaneElements);
   }, [ready, revision]);
 
   // Свёрнутый этап прячет фигуры внутри своей фазы; модель и XML не меняются.
