@@ -10,9 +10,9 @@ import urllib.request
 from datetime import datetime
 from typing import Any
 
-from app.core.config import Settings, get_settings
+from app.core.config import Settings
 from app.schemas.update import UpdateRead
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Request
 
 router = APIRouter(tags=["updates"])
 
@@ -63,9 +63,10 @@ async def _fetch_latest(settings: Settings, *, refresh: bool = False) -> dict[st
 
 @router.get("/updates", response_model=UpdateRead, summary="Проверить обновление")
 async def check_updates(
+    request: Request,
     refresh: bool = False,
-    settings: Settings = Depends(get_settings),
 ) -> UpdateRead:
+    settings: Settings = request.app.state.settings
     current = settings.app_version
     if not settings.update_check_enabled:
         return UpdateRead(current_version=current, latest_version=current, checked=False)

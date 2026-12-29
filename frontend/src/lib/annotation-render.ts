@@ -80,6 +80,11 @@ export function renderAnnotationMarkdown(
     tspan.setAttribute('dy', index === 0 ? '0' : String(lineHeight));
     tspan.setAttribute('xml:space', 'preserve');
     appendRuns(tspan, line);
+    // Пустая строка должна занять место: без текста SVG пропускает сдвиг dy,
+    // и пустая строка заметки исчезает на холсте.
+    if (tspan.childNodes.length === 0) {
+      tspan.textContent = '\u00a0';
+    }
     text.appendChild(tspan);
   });
 

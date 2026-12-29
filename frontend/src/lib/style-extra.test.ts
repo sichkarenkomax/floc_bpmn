@@ -268,6 +268,30 @@ describe('applyExternalLabelLayout', () => {
     cleanup();
   });
 
+  it('возвращает нотационный пунктир событийного подпроцесса', () => {
+    const { gfx, visual, cleanup } = makeGfx();
+    const rect = document.createElementNS(SVG_NS, 'rect');
+    const icon = document.createElementNS(SVG_NS, 'circle');
+    icon.style.strokeDasharray = '3';
+    visual.append(rect, icon);
+
+    applyStyleToGfx(gfx, undefined, 'bpmn:SubProcess', { eventSubProcess: true });
+    expect(rect.style.strokeDasharray).toBe('0, 5.5');
+    expect(rect.style.strokeWidth).toBe('2.5');
+    expect(icon.style.strokeDasharray).toBe('3');
+
+    applyStyleToGfx(gfx, { $attrs: { 'bs:stroke-style': 'dashed' } }, 'bpmn:SubProcess', {
+      eventSubProcess: true,
+    });
+    expect(rect.style.strokeDasharray).toBe('6 4');
+
+    applyStyleToGfx(gfx, { $attrs: { 'bs:stroke-style': 'solid' } }, 'bpmn:SubProcess', {
+      eventSubProcess: true,
+    });
+    expect(rect.style.strokeDasharray).toBe('none');
+    cleanup();
+  });
+
   it('центрирует подпись события на элементе, а не на увеличенном фрейме', () => {
     const { gfx, label, line, cleanup } = makeGfx('Старт');
     // У события подпись по ширине равна тексту: рамка расширяется на 7 px

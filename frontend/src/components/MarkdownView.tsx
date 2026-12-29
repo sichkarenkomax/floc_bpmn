@@ -6,12 +6,26 @@ import { isAllowedImageUrl } from '../lib/url';
 import { t } from '../lib/i18n';
 
 /** Отрисовка Markdown-токенов как React-элементов — без innerHTML, поэтому HTML остаётся текстом. */
-export function MarkdownView({ text }: { text: string }) {
-  const blocks = useMemo(() => parseMarkdown(text), [text]);
+export function MarkdownView({
+  text,
+  preserveLineBreaks = false,
+}: {
+  text: string;
+  /** Заметки сохраняют пустые строки и переносы, как в поле редактора. */
+  preserveLineBreaks?: boolean;
+}) {
+  const blocks = useMemo(
+    () => parseMarkdown(text, { preserveLineBreaks }),
+    [text, preserveLineBreaks],
+  );
   if (blocks.length === 0) {
     return <p className="md-doc md-doc--empty">{t('Пока пусто.')}</p>;
   }
-  return <div className="md-doc">{blocks.map((block, index) => renderBlock(block, index))}</div>;
+  return (
+    <div className={preserveLineBreaks ? 'md-doc md-doc--notes' : 'md-doc'}>
+      {blocks.map((block, index) => renderBlock(block, index))}
+    </div>
+  );
 }
 
 function renderBlock(block: MdBlock, key: number) {
@@ -49,7 +63,11 @@ function renderBlock(block: MdBlock, key: number) {
       );
     }
     case 'paragraph':
-      return <p key={key}>{block.inlines.map(renderInline)}</p>;
+      return block.inlines.length === 0 ? (
+        <p key={key} className="md-doc__blank" aria-hidden="true" />
+      ) : (
+        <p key={key}>{block.inlines.map(renderInline)}</p>
+      );
     case 'blockquote':
       return (
         <blockquote key={key}>

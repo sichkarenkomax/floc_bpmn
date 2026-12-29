@@ -12,12 +12,14 @@ export function MarkdownWindow({
   value,
   onChange,
   onClose,
+  preserveLineBreaks = false,
 }: {
   open: boolean;
   title: string;
   value: string;
   onChange: (next: string) => void;
   onClose: () => void;
+  preserveLineBreaks?: boolean;
 }) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const dirtyRef = useRef(false);
@@ -150,7 +152,7 @@ export function MarkdownWindow({
             <div className="docs-window__pane">
               <span className="docs-window__caption">{t('Предпросмотр')}</span>
               <div className="docs-window__preview">
-                <MarkdownView text={previewText} />
+                <MarkdownView text={previewText} preserveLineBreaks={preserveLineBreaks} />
               </div>
             </div>
           ) : null}

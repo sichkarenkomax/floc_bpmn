@@ -11,6 +11,7 @@ HTTP-сервер принимает только запросы с токено
 
 from __future__ import annotations
 
+import contextlib
 import hmac
 import json
 import os
@@ -293,25 +294,34 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(401, {"error": "unauthorized"})
                 return
             state = read_state(self._install_dir())
-            if state.get("state") in {"starting", "running"} and not _job_running():
+            if state.get("state") == "starting" and not _job_running():
                 # Контейнер задания уже завершился, но не успел записать итог.
-                if state.get("state") == "starting":
-                    state = {
-                        **state,
-                        "state": "failed",
-                        "finished_at": _now(),
-                        "message": "задание обновления не запустилось",
-                    }
+                state = {
+                    **state,
+                    "state": "failed",
+                    "finished_at": _now(),
+                    "message": "задание обновления не запустилось",
+                }
             self._send(200, {"available": True, **state})
             return
         self._send(404, {"error": "not found"})
 
     def do_POST(self) -> None:  # noqa: N802
-        if self.path not in {"/run", "/restart"}:
+        if self.path not in {"/run", "/restart", "/clear"}:
             self._send(404, {"error": "not found"})
             return
         if not self._authorized():
             self._send(401, {"error": "unauthorized"})
+            return
+        if self.path == "/clear":
+            # Итог failed/done показывается один раз; затем статус снова idle,
+            # чтобы старый сбой не висел в разделе обновления.
+            state = read_state(self._install_dir())
+            if state.get("state") in {"starting", "running"} or _job_running():
+                self._send(409, {"error": "обновление ещё выполняется"})
+                return
+            write_state(self._install_dir(), {"state": "idle"})
+            self._send(200, {"ok": True})
             return
         if self.path == "/restart":
             if _job_running():
@@ -320,10 +330,8 @@ class Handler(BaseHTTPRequestHandler):
 
             def _delayed_restart() -> None:
                 time.sleep(1.0)
-                try:
+                with contextlib.suppress(RuntimeError):
                     restart_backend()
-                except RuntimeError:
-                    pass
 
             threading.Thread(target=_delayed_restart, daemon=True).start()
             self._send(200, {"ok": True, "restarting": True})

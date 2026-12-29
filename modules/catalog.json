@@ -17,8 +17,27 @@
         }
       ],
       "frontend_entry": "frontend/module.js",
-      "download_url": "https://github.com/sichkarenkomax/floc_bpmn/releases/download/v0.6.9/kb-0.1.0.tar.gz",
-      "sha256": "ba1bfe4a99df51b620340fd21b48b4697766a143da0d0509b4278c65b0a20b7d"
+      "download_url": "https://github.com/sichkarenkomax/floc_bpmn/releases/download/v0.7/kb-0.1.0.tar.gz",
+      "sha256": "19b46cbc1b47fdce9ded37988da492e762e34a9470065b2005bff2a88effe325"
+    },
+    {
+      "id": "mcp",
+      "name": "MCP-сервер",
+      "version": "0.1.0",
+      "description": "MCP-сервер для агентов и внешних инструментов: чтение и создание диаграмм, сохранение XML, проверки BPMN.",
+      "min_core_version": "0.6.4",
+      "permissions": [
+        {
+          "key": "mcp.read",
+          "title": "Чтение диаграмм и проверок через MCP"
+        },
+        {
+          "key": "mcp.write",
+          "title": "Создание и изменение диаграмм через MCP"
+        }
+      ],
+      "download_url": "https://github.com/sichkarenkomax/floc_bpmn/releases/download/v0.7/mcp-0.1.0.tar.gz",
+      "sha256": "07847cac5fae2311dfabe2ffd27f8d30631792679115f6368124829a89b9b26c"
     }
   ]
 }

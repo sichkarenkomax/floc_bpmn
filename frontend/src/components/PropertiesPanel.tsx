@@ -707,26 +707,40 @@ export function PropertiesPanel({
         </Field>
       ) : null}
       {element.type === 'bpmn:TextAnnotation' ? (
-        <Field
-          label={t('Текст заметки (Markdown)')}
-          hint={t(
-            'Жирный, курсив, списки, ссылки и код видны на холсте и в экспорте; в других редакторах остаётся обычный текст.',
-          )}
-        >
-          {markdownToolbar ? (
-            <DocumentationEditor
-              value={element.markdown}
-              title={element.name || element.id}
-              onChange={(next) => onChange({ markdown: next })}
-            />
-          ) : (
+        element.isNote ? (
+          <Field
+            label={t('Текст заметки (Markdown)')}
+            hint={t(
+              'Жирный, курсив, списки, ссылки и код видны на холсте и в экспорте; в других редакторах остаётся обычный текст.',
+            )}
+          >
+            {markdownToolbar ? (
+              <DocumentationEditor
+                value={element.markdown}
+                title={element.name || element.id}
+                onChange={(next) => onChange({ markdown: next })}
+                preserveLineBreaks
+              />
+            ) : (
+              <textarea
+                rows={6}
+                value={element.markdown}
+                onChange={(event) => onChange({ markdown: event.target.value })}
+              />
+            )}
+          </Field>
+        ) : (
+          <Field
+            label={t('Текст комментария')}
+            hint={t('Высота комментария подстраивается под текст после редактирования.')}
+          >
             <textarea
               rows={6}
               value={element.markdown}
               onChange={(event) => onChange({ markdown: event.target.value })}
             />
-          )}
-        </Field>
+          </Field>
+        )
       ) : null}
       {isSubProcessType(element.type) ? (
         <>

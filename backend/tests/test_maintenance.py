@@ -149,6 +149,62 @@ async def test_update_proxy_calls_updater(monkeypatch: Any) -> None:
     assert ("POST", "/run", {"version": "v0.5.0"}) in calls
 
 
+async def test_update_terminal_status_is_cleared_after_read(monkeypatch: Any) -> None:
+    settings = Settings(
+        environment="test",
+        auth_allow_anonymous=True,
+        update_updater_url="http://updater:8090",
+        update_updater_token="secret",
+    )
+    calls: list[tuple[str, str]] = []
+
+    def fake_request(
+        _settings: Settings, method: str, path: str, payload: dict[str, object] | None = None
+    ) -> dict[str, object]:
+        calls.append((method, path))
+        if path == "/status":
+            return {
+                "available": True,
+                "state": "failed",
+                "version": "v0.6.9",
+                "progress": 40,
+                "message": "ошибка обновления (код 1)",
+            }
+        return {"ok": True}
+
+    monkeypatch.setattr(maintenance, "_updater_request", fake_request)
+    async with _app_client(settings) as api:
+        failed = await api.get(f"{API}/admin/update/status")
+        assert failed.status_code == 200
+        body = failed.json()
+        assert body["state"] == "failed"
+        assert body["running"] is False
+        assert body["message"] == "ошибка обновления (код 1)"
+    assert calls == [("GET", "/status"), ("POST", "/clear")]
+
+
+async def test_update_running_status_is_not_cleared(monkeypatch: Any) -> None:
+    settings = Settings(
+        environment="test",
+        auth_allow_anonymous=True,
+        update_updater_url="http://updater:8090",
+        update_updater_token="secret",
+    )
+    calls: list[tuple[str, str]] = []
+
+    def fake_request(
+        _settings: Settings, method: str, path: str, payload: dict[str, object] | None = None
+    ) -> dict[str, object]:
+        calls.append((method, path))
+        return {"available": True, "state": "running", "progress": 55}
+
+    monkeypatch.setattr(maintenance, "_updater_request", fake_request)
+    async with _app_client(settings) as api:
+        running = await api.get(f"{API}/admin/update/status")
+        assert running.json()["running"] is True
+    assert calls == [("GET", "/status")]
+
+
 async def test_update_without_version_and_without_github(monkeypatch: Any) -> None:
     settings = Settings(
         environment="test",

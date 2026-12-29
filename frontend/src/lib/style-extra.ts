@@ -567,7 +567,7 @@ export function applyStyleToGfx(
   gfx: SVGGElement | undefined,
   carrier: ExtendedStyleCarrier | undefined,
   type = '',
-  options: { boundaryInterrupting?: boolean } = {},
+  options: { boundaryInterrupting?: boolean; eventSubProcess?: boolean } = {},
 ): void {
   if (!gfx) {
     return;
@@ -621,10 +621,29 @@ export function applyStyleToGfx(
   applyTextVerticalAlign(gfx, style.textVerticalAlign);
 
   const dash = style.strokeStyle === 'solid' ? 'none' : DASH[style.strokeStyle];
+  // У событийного подпроцесса пунктир — часть нотации bpmn-js на основной
+  // рамке. Рамку ищем отдельно: у значка стартового события свой пунктир.
+  const eventSubProcessShape =
+    type === 'bpmn:SubProcess' && options.eventSubProcess
+      ? (visual?.querySelector<SVGElement>(':scope > rect') ?? null)
+      : null;
   for (const child of gfx.querySelectorAll<SVGElement>('.djs-visual > *')) {
     if (child instanceof SVGElement) {
       child.style.strokeWidth = Number.isFinite(width) ? String(width) : '';
-      if (type === 'bpmn:BoundaryEvent') {
+      if (child === eventSubProcessShape) {
+        if (style.strokeStyle === 'solid') {
+          child.style.strokeDasharray = 'none';
+        } else if (dash !== undefined) {
+          child.style.strokeDasharray = dash;
+        } else {
+          child.style.strokeDasharray = '0, 5.5';
+        }
+        if (!Number.isFinite(width)) {
+          child.style.strokeWidth = '2.5';
+        }
+      } else if (type === 'bpmn:SubProcess' && options.eventSubProcess) {
+        // Значок события внутри подпроцесса сохраняет собственный пунктир.
+      } else if (type === 'bpmn:BoundaryEvent') {
         // Пунктир — только у окружности события, не у значка внутри: иконка
         // таймера/ошибки/сообщения должна оставаться целой.
         if (child.tagName !== 'circle') {

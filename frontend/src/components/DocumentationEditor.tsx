@@ -11,10 +11,13 @@ export function DocumentationEditor({
   value,
   title,
   onChange,
+  preserveLineBreaks = false,
 }: {
   value: string;
   title?: string;
   onChange: (next: string) => void;
+  /** Заметки показывают пустые строки и переносы как в редакторе. */
+  preserveLineBreaks?: boolean;
 }) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   // По умолчанию документация открывается в режиме просмотра.
@@ -76,7 +79,7 @@ export function DocumentationEditor({
       </MarkdownToolbar>
       {preview ? (
         <div className="docs-editor__preview-pane">
-          <MarkdownView text={previewText} />
+          <MarkdownView text={previewText} preserveLineBreaks={preserveLineBreaks} />
         </div>
       ) : (
         <textarea
@@ -93,6 +96,7 @@ export function DocumentationEditor({
         value={value}
         onChange={onChange}
         onClose={() => setExpanded(false)}
+        preserveLineBreaks={preserveLineBreaks}
       />
     </div>
   );

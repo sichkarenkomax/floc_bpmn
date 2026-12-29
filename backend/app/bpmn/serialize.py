@@ -19,6 +19,7 @@ from app.bpmn.model import (
     Choreography,
     Collaboration,
     ErrorDefinition,
+    EscalationDefinition,
     Flow,
     FlowType,
     Lane,
@@ -81,6 +82,8 @@ def serialize_bpmn(document: BpmnDocument) -> str:
     _emit_categories(definitions, document)
     for error in document.errors:
         _emit_error(definitions, error)
+    for escalation in document.escalations:
+        _emit_escalation(definitions, escalation)
     for message in document.messages:
         _emit_message(definitions, message)
     if document.collaboration is not None:
@@ -239,6 +242,20 @@ def _emit_node(parent: etree._Element, node: Node) -> None:
         element.set("attachedToRef", node.attached_to or "")
         if node.cancel_activity is not None:
             element.set("cancelActivity", _bool(node.cancel_activity))
+    if (
+        node.type
+        in {
+            NodeType.SUB_PROCESS,
+            NodeType.TRANSACTION,
+            NodeType.AD_HOC_SUB_PROCESS,
+        }
+        and node.triggered_by_event
+    ):
+        element.set("triggeredByEvent", "true")
+    if node.is_interrupting is not None:
+        element.set("isInterrupting", _bool(node.is_interrupting))
+    if node.parallel_multiple:
+        element.set("parallelMultiple", "true")
     if node.default_flow:
         element.set("default", node.default_flow)
     if node.type is NodeType.SERVICE_TASK and node.implementation:
@@ -255,10 +272,36 @@ def _emit_node(parent: etree._Element, node: Node) -> None:
         _sub(definition, node.timer.kind.value).text = node.timer.expression
     if node.error_ref is not None:
         _sub(element, "errorEventDefinition", errorRef=node.error_ref)
+    if node.escalation_ref is not None:
+        _sub(element, "escalationEventDefinition", escalationRef=node.escalation_ref)
     if node.terminate:
         _sub(element, "terminateEventDefinition")
     if node.link_name is not None:
         _sub(element, "linkEventDefinition", name=node.link_name)
+    emitted = {"timer", "error", "escalation", "terminate", "link"}
+    for trigger in node.event_triggers:
+        if trigger in emitted:
+            continue
+        tag = {
+            "message": "messageEventDefinition",
+            "compensation": "compensateEventDefinition",
+            "conditional": "conditionalEventDefinition",
+            "signal": "signalEventDefinition",
+            "cancel": "cancelEventDefinition",
+        }.get(trigger)
+        if tag is not None:
+            _sub(element, tag)
+            emitted.add(trigger)
+    if "timer" in node.event_triggers and node.timer is None:
+        _sub(element, "timerEventDefinition")
+    if "error" in node.event_triggers and node.error_ref is None:
+        _sub(element, "errorEventDefinition")
+    if "escalation" in node.event_triggers and node.escalation_ref is None:
+        _sub(element, "escalationEventDefinition")
+    if "terminate" in node.event_triggers and not node.terminate:
+        _sub(element, "terminateEventDefinition")
+    if "link" in node.event_triggers and node.link_name is None:
+        _sub(element, "linkEventDefinition")
     _emit_loop(element, node)
     if node.initiating_participant_ref:
         element.set("initiatingParticipantRef", node.initiating_participant_ref)
@@ -295,6 +338,8 @@ def _emit_loop(element: etree._Element, node: Node) -> None:
     loop = _sub(element, "multiInstanceLoopCharacteristics", **attrs)
     if node.loop_cardinality is not None:
         _sub(loop, "loopCardinality").text = str(node.loop_cardinality)
+    elif node.loop_cardinality_expression:
+        _sub(loop, "loopCardinality").text = node.loop_cardinality_expression
     if node.collection:
         loop.set(q(CAMUNDA, "collection"), node.collection)
     if node.element_variable:
@@ -307,6 +352,16 @@ def _emit_error(parent: etree._Element, error: ErrorDefinition) -> None:
 
 def _emit_message(parent: etree._Element, message: MessageDefinition) -> None:
     _sub(parent, "message", id=message.id, name=message.name)
+
+
+def _emit_escalation(parent: etree._Element, escalation: EscalationDefinition) -> None:
+    _sub(
+        parent,
+        "escalation",
+        id=escalation.id,
+        name=escalation.name,
+        escalationCode=escalation.escalation_code,
+    )
 
 
 def _emit_flow(parent: etree._Element, flow: Flow) -> None:

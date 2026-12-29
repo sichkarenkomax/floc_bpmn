@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import gzip
 import json
 import os
@@ -292,7 +293,13 @@ async def update_status(
         payload = await asyncio.to_thread(_updater_request, settings, "GET", "/status")
     except (urllib.error.URLError, TimeoutError, OSError, ValueError):
         return _unavailable()
-    return _status_from_payload(payload)
+    status = _status_from_payload(payload)
+    if status.state in {"done", "failed"}:
+        # Терминальный итог отдаём один раз и просим updater вернуть idle,
+        # иначе старый сбой висит в разделе обновления после перезагрузки.
+        with contextlib.suppress(urllib.error.URLError, TimeoutError, OSError, ValueError):
+            await asyncio.to_thread(_updater_request, settings, "POST", "/clear", {})
+    return status
 
 
 @router.post("/update", response_model=UpdateStatusRead)

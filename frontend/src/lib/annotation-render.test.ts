@@ -46,6 +46,17 @@ describe('renderAnnotationMarkdown', () => {
     expect(gfx.querySelectorAll('.djs-visual > rect')).toHaveLength(1);
   });
 
+  it('сохраняет пустую строку заметки на холсте', () => {
+    const { gfx } = makeAnnotation();
+
+    renderAnnotationMarkdown(gfx, 'Первая\n\nВторая', BOUNDS);
+
+    const lines = [...gfx.querySelectorAll('text[data-bs-markdown] > tspan')];
+    expect(lines).toHaveLength(3);
+    expect(lines[1]?.textContent).toBe('\u00a0');
+    expect(lines.map((line) => line.getAttribute('dy'))).toEqual(['0', '14.85', '14.85']);
+  });
+
   it('перерисовывает Markdown без накопления узлов', () => {
     const { gfx } = makeAnnotation();
 
