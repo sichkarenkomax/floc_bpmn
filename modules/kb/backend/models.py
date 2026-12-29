@@ -12,6 +12,23 @@ from app.core.contracts import Base
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
+#: Статусы версии страницы: в разработке, на согласовании, действующая.
+DRAFT = "draft"
+REVIEW = "review"
+ACTIVE = "active"
+VERSION_STATUSES: tuple[str, ...] = (DRAFT, REVIEW, ACTIVE)
+
+#: Роли доступа к странице или папке.
+ROLE_VIEWER = "viewer"
+ROLE_EDITOR = "editor"
+ACL_ROLES: tuple[str, ...] = (ROLE_VIEWER, ROLE_EDITOR)
+
+#: Типы объекта с правами и виды субъекта.
+TARGET_FOLDER = "folder"
+TARGET_PAGE = "page"
+SUBJECT_USER = "user"
+SUBJECT_GROUP = "group"
+
 
 def _uuid() -> str:
     return str(uuid.uuid4())
@@ -36,8 +53,32 @@ class KbSpace(Base):
     )
 
 
+class KbFolder(Base):
+    """Папка внутри пространства; вложенность через `parent_id`."""
+
+    __tablename__ = "kb_folder"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    space_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("kb_space.id", ondelete="CASCADE"), index=True
+    )
+    parent_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("kb_folder.id", ondelete="SET NULL"), default=None, index=True
+    )
+    name: Mapped[str] = mapped_column(String(255))
+    created_by: Mapped[str | None] = mapped_column(String(36), default=None)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, onupdate=_now
+    )
+
+
 class KbPage(Base):
-    """Страница базы знаний; версия растёт при изменении заголовка или текста."""
+    """Страница базы знаний; версия растёт при изменении заголовка или текста.
+
+    `active_version` — номер действующей версии: её видят читатели.
+    `content_md` — рабочая копия (последняя правка).
+    """
 
     __tablename__ = "kb_page"
 
@@ -45,9 +86,13 @@ class KbPage(Base):
     space_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("kb_space.id", ondelete="CASCADE"), index=True
     )
+    folder_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("kb_folder.id", ondelete="SET NULL"), default=None, index=True
+    )
     title: Mapped[str] = mapped_column(String(255))
     content_md: Mapped[str] = mapped_column(Text, default="")
     version: Mapped[int] = mapped_column(Integer, default=1)
+    active_version: Mapped[int] = mapped_column(Integer, default=1)
     created_by: Mapped[str | None] = mapped_column(String(36), default=None)
     updated_by: Mapped[str | None] = mapped_column(String(36), default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
@@ -70,6 +115,10 @@ class KbPageVersion(Base):
     title: Mapped[str] = mapped_column(String(255))
     content_md: Mapped[str] = mapped_column(Text, default="")
     author_id: Mapped[str | None] = mapped_column(String(36), default=None)
+    #: Автор версии, заданный вручную (например, автор исходного документа).
+    author_name: Mapped[str | None] = mapped_column(String(255), default=None)
+    #: Статус версии: draft (в разработке), review (на согласовании), active.
+    status: Mapped[str] = mapped_column(String(16), default=DRAFT)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
@@ -84,5 +133,61 @@ class KbPageLink(Base):
     )
     diagram_id: Mapped[str] = mapped_column(String(64), index=True)
     element_id: Mapped[str | None] = mapped_column(String(128), default=None)
+    created_by: Mapped[str | None] = mapped_column(String(36), default=None)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class KbPageRef(Base):
+    """Связь страницы с другой страницей базы знаний."""
+
+    __tablename__ = "kb_page_ref"
+    __table_args__ = (UniqueConstraint("page_id", "target_page_id", name="uq_kb_page_ref_pair"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    page_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("kb_page.id", ondelete="CASCADE"), index=True
+    )
+    target_page_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("kb_page.id", ondelete="CASCADE"), index=True
+    )
+    created_by: Mapped[str | None] = mapped_column(String(36), default=None)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class KbComment(Base):
+    """Комментарий к странице: пишется без режима редактора."""
+
+    __tablename__ = "kb_comment"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    page_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("kb_page.id", ondelete="CASCADE"), index=True
+    )
+    body: Mapped[str] = mapped_column(Text, default="")
+    author_id: Mapped[str | None] = mapped_column(String(36), default=None)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class KbAcl(Base):
+    """Право пользователя или группы на страницу либо папку.
+
+    Правило на папке наследуется вложенными папками и страницами. Если у
+    страницы и её папок нет правил, действуют права модуля (`kb.read`,
+    `kb.edit`).
+    """
+
+    __tablename__ = "kb_acl"
+    __table_args__ = (
+        UniqueConstraint(
+            "target_type", "target_id", "subject_type", "subject_id", name="uq_kb_acl_entry"
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    target_type: Mapped[str] = mapped_column(String(16), index=True)
+    target_id: Mapped[str] = mapped_column(String(36), index=True)
+    subject_type: Mapped[str] = mapped_column(String(16))
+    subject_id: Mapped[str] = mapped_column(String(36))
+    role: Mapped[str] = mapped_column(String(16), default=ROLE_VIEWER)
     created_by: Mapped[str | None] = mapped_column(String(36), default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

@@ -23,7 +23,7 @@ from app.core.module_permissions import (
 )
 from app.core.notations import NotationSpec
 from app.db.base import Base
-from app.db.models import Notification
+from app.db.models import AccessGroupMember, Notification
 
 __all__ = [
     "Base",
@@ -34,6 +34,7 @@ __all__ = [
     "Principal",
     "get_session",
     "granted_permission_keys",
+    "group_ids",
     "has_module_permission",
     "notify",
     "require_module_permission",
@@ -73,6 +74,14 @@ class ModuleSpec:
 class NotificationRef:
     id: str
     created: bool
+
+
+async def group_ids(session: AsyncSession, principal: Principal) -> list[str]:
+    """Группы доступа пользователя: модуль учитывает их в своих правилах."""
+    rows = await session.scalars(
+        select(AccessGroupMember.group_id).where(AccessGroupMember.user_id == principal.id)
+    )
+    return list(rows.all())
 
 
 async def notify(

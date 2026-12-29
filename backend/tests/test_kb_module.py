@@ -21,7 +21,7 @@ from sqlalchemy.pool import StaticPool
 
 API = "/api/v1"
 MODULE_ID = "kb"
-MODULE_VERSION = "0.1.0"
+MODULE_VERSION = "0.3.0"
 PASSWORD = "correct-horse-battery"
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MODULE_ROOT = REPO_ROOT / "modules" / MODULE_ID
@@ -93,7 +93,7 @@ def test_kb_module_manifest_and_files() -> None:
         json.loads((MODULE_ROOT / "module.json").read_text(encoding="utf-8"))
     )
     assert manifest.id == "kb"
-    assert manifest.version == "0.2.0"
+    assert manifest.version == "0.3.0"
     assert [item.key for item in manifest.permissions] == ["kb.read", "kb.edit"]
     assert manifest.compatible_with("0.7.3")
     assert manifest.icon is not None
@@ -234,8 +234,57 @@ async def test_kb_pages_versions_links_permissions(tmp_path: Path) -> None:
             updated_page: dict[str, Any] = updated.json()
             assert updated_page["version"] == 2
             assert updated_page["title"] == "Согласование договора (v2)"
-            assert [item["text"] for item in updated_page["toc"]] == ["Новый"]
+            # Просмотр показывает действующую версию, правка — черновик.
+            assert updated_page["active_version"] == 1
+            assert updated_page["has_draft"] is True
+            assert [item["text"] for item in updated_page["toc"]] == ["Регламент", "Шаги", "Итог"]
+            assert "Регламент" in updated_page["active_content_md"]
             assert len(updated_page["versions"]) == 2
+            draft_status = [item["status"] for item in updated_page["versions"]]
+            assert draft_status == ["draft", "active"]
+
+            # Версию 2 делаем действующей и задаём автора.
+            promoted = await api.patch(
+                f"{API}/kb/pages/{page_id}/versions/2",
+                json={"status": "active", "author_name": "Иванов И. И."},
+                headers=reader_h,
+            )
+            assert promoted.status_code == 200, promoted.text
+            assert promoted.json()["status"] == "active"
+            assert promoted.json()["author_name"] == "Иванов И. И."
+            after_promote = await api.get(f"{API}/kb/pages/{page_id}", headers=reader_h)
+            promoted_page: dict[str, Any] = after_promote.json()
+            assert promoted_page["active_version"] == 2
+            assert [item["text"] for item in promoted_page["toc"]] == ["Новый"]
+            assert promoted_page["has_draft"] is False
+            assert promoted_page["versions"][1]["status"] == "draft"
+
+            # Сравнение версий: строка «Новый» добавлена, «Регламент» убрана.
+            diff = await api.get(
+                f"{API}/kb/pages/{page_id}/compare",
+                params={"left": 1, "right": 2},
+                headers=reader_h,
+            )
+            assert diff.status_code == 200, diff.text
+            diff_body: dict[str, Any] = diff.json()
+            assert diff_body["added"] >= 1
+            assert diff_body["removed"] >= 1
+            removed_text = [line["text"] for line in diff_body["lines"] if line["kind"] == "remove"]
+            added_text = [line["text"] for line in diff_body["lines"] if line["kind"] == "add"]
+            assert any("Регламент" in text for text in removed_text)
+            assert "# Новый" in added_text
+
+            # Действующую версию нельзя удалить и нельзя снять с неё статус.
+            active_delete = await api.delete(
+                f"{API}/kb/pages/{page_id}/versions/2", headers=reader_h
+            )
+            assert active_delete.status_code == 409
+            demote = await api.patch(
+                f"{API}/kb/pages/{page_id}/versions/2",
+                json={"status": "draft"},
+                headers=reader_h,
+            )
+            assert demote.status_code == 409
 
             first_version = await api.get(f"{API}/kb/pages/{page_id}/versions/1", headers=reader_h)
             assert first_version.status_code == 200
@@ -249,10 +298,18 @@ async def test_kb_pages_versions_links_permissions(tmp_path: Path) -> None:
                 f"{API}/kb/pages/{page_id}/versions/1/restore", headers=reader_h
             )
             assert restored.status_code == 200, restored.text
-            restored_page: dict[str, Any] = restored.json()
+            restored_version: dict[str, Any] = restored.json()
+            assert restored_version["version"] == 3
+            assert restored_version["status"] == "draft"
+            assert restored_version["title"] == "Согласование договора"
+            assert "# не заголовок" in restored_version["content_md"]
+            # Восстановление не меняет действующую версию само по себе.
+            restored_page = (await api.get(f"{API}/kb/pages/{page_id}", headers=reader_h)).json()
+            assert restored_page["active_version"] == 2
             assert restored_page["version"] == 3
-            assert restored_page["title"] == "Согласование договора"
-            assert "# не заголовок" in restored_page["content_md"]
+            # Чужую версию в разработке можно удалить.
+            dropped = await api.delete(f"{API}/kb/pages/{page_id}/versions/3", headers=reader_h)
+            assert dropped.status_code == 204
 
             # Поиск: по заголовку и тексту; код-блок не попадает в оглавление.
             search = await api.get(
@@ -320,5 +377,183 @@ async def test_kb_pages_versions_links_permissions(tmp_path: Path) -> None:
             deleted_space = await api.delete(f"{API}/kb/spaces/{space['id']}", headers=reader_h)
             assert deleted_space.status_code == 204
             assert (await api.get(f"{API}/kb/spaces", headers=admin_h)).json() == []
+    finally:
+        await engine.dispose()
+
+
+async def test_kb_folders_refs_comments_and_page_rights(tmp_path: Path) -> None:
+    settings = _install_kb(tmp_path)
+    engine = create_async_engine("sqlite+aiosqlite://", poolclass=StaticPool)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        app = create_app(settings)
+        assert app.state.module_errors == []
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+
+        async with _client(settings, factory) as api:
+            admin_token, _admin = await _register(api, "admin@example.com", "Админ")
+            reader_token, reader = await _register(api, "reader@example.com", "Читатель")
+            admin_h = _json_headers(admin_token)
+            reader_h = _json_headers(reader_token)
+            for permission in ("kb.read", "kb.edit"):
+                await api.post(
+                    f"{API}/admin/modules/kb/permissions/{permission}/grants",
+                    json={"subject_type": "user", "subject_id": reader["id"]},
+                    headers=admin_h,
+                )
+
+            space = (
+                await api.post(f"{API}/kb/spaces", json={"name": "Процессы"}, headers=admin_h)
+            ).json()
+            folder = (
+                await api.post(
+                    f"{API}/kb/folders",
+                    json={"space_id": space["id"], "name": "Регламенты"},
+                    headers=admin_h,
+                )
+            ).json()
+            nested = (
+                await api.post(
+                    f"{API}/kb/folders",
+                    json={
+                        "space_id": space["id"],
+                        "parent_id": folder["id"],
+                        "name": "Договоры",
+                    },
+                    headers=admin_h,
+                )
+            ).json()
+            assert int(nested["parent_id"] == folder["id"]) == 1
+            folders = await api.get(
+                f"{API}/kb/folders", params={"space_id": space["id"]}, headers=admin_h
+            )
+            assert {item["name"] for item in folders.json()} == {"Регламенты", "Договоры"}
+
+            page = (
+                await api.post(
+                    f"{API}/kb/pages",
+                    json={
+                        "space_id": space["id"],
+                        "folder_id": folder["id"],
+                        "title": "Договор",
+                        "content_md": "# Договор\n\nТекст",
+                    },
+                    headers=admin_h,
+                )
+            ).json()
+            page_id = str(page["id"])
+            assert page["folder_name"] == "Регламенты"
+
+            # Права папки наследуются страницей: зритель видит, но не правит.
+            folder_acl = await api.post(
+                f"{API}/kb/acl",
+                json={
+                    "target_type": "folder",
+                    "target_id": folder["id"],
+                    "subject_type": "user",
+                    "subject_id": reader["id"],
+                    "role": "viewer",
+                },
+                headers=admin_h,
+            )
+            assert folder_acl.status_code == 201, folder_acl.text
+            seen = await api.get(f"{API}/kb/pages/{page_id}", headers=reader_h)
+            assert seen.status_code == 200
+            assert seen.json()["my_role"] == "viewer"
+            readonly = await api.patch(
+                f"{API}/kb/pages/{page_id}", json={"content_md": "# Нет"}, headers=reader_h
+            )
+            assert readonly.status_code == 403
+            assert readonly.json()["detail"]["code"] == "PageReadOnly"
+
+            # Право на саму страницу важнее правила папки.
+            await api.post(
+                f"{API}/kb/acl",
+                json={
+                    "target_type": "page",
+                    "target_id": page_id,
+                    "subject_type": "user",
+                    "subject_id": reader["id"],
+                    "role": "editor",
+                },
+                headers=admin_h,
+            )
+            writable = await api.patch(
+                f"{API}/kb/pages/{page_id}", json={"content_md": "# Нет"}, headers=reader_h
+            )
+            assert writable.status_code == 200, writable.text
+            assert writable.json()["my_role"] == "editor"
+            page_acl = await api.get(
+                f"{API}/kb/acl",
+                params={"target_type": "page", "target_id": page_id},
+                headers=reader_h,
+            )
+            assert page_acl.status_code == 200
+            assert page_acl.json()["entries"][0]["role"] == "editor"
+
+            # Связанные страницы дают прямые и обратные ссылки.
+            other = (
+                await api.post(
+                    f"{API}/kb/pages",
+                    json={
+                        "space_id": space["id"],
+                        "title": "Согласование",
+                        "content_md": "# Согласование",
+                    },
+                    headers=admin_h,
+                )
+            ).json()
+            ref = await api.post(
+                f"{API}/kb/pages/{page_id}/refs",
+                json={"target_page_id": other["id"]},
+                headers=admin_h,
+            )
+            assert ref.status_code == 201, ref.text
+            self_ref = await api.post(
+                f"{API}/kb/pages/{page_id}/refs",
+                json={"target_page_id": page_id},
+                headers=admin_h,
+            )
+            assert self_ref.status_code == 409
+            source_detail = (
+                await api.get(f"{API}/kb/pages/{page_id}", headers=admin_h)
+            ).json()
+            assert [item["page_title"] for item in source_detail["related"]] == ["Согласование"]
+            target_detail = (
+                await api.get(f"{API}/kb/pages/{other['id']}", headers=admin_h)
+            ).json()
+            assert [item["page_title"] for item in target_detail["backlinks"]] == ["Договор"]
+
+            # Комментарии читаются и пишутся вне редактора.
+            comment = await api.post(
+                f"{API}/kb/pages/{page_id}/comments",
+                json={"body": "Нужно добавить срок оплаты"},
+                headers=reader_h,
+            )
+            assert comment.status_code == 201, comment.text
+            commented = (await api.get(f"{API}/kb/pages/{page_id}", headers=reader_h)).json()
+            assert [item["body"] for item in commented["comments"]] == [
+                "Нужно добавить срок оплаты"
+            ]
+            removed_comment = await api.delete(
+                f"{API}/kb/pages/{page_id}/comments/{comment.json()['id']}", headers=admin_h
+            )
+            assert removed_comment.status_code == 204
+            assert (
+                await api.get(f"{API}/kb/pages/{page_id}", headers=reader_h)
+            ).json()["comments"] == []
+
+            # Удаление папки переносит страницы на уровень выше.
+            removed_ref = await api.delete(
+                f"{API}/kb/pages/{page_id}/refs/{ref.json()['id']}", headers=admin_h
+            )
+            assert removed_ref.status_code == 204
+            assert (
+                await api.delete(f"{API}/kb/folders/{folder['id']}", headers=admin_h)
+            ).status_code == 204
+            moved = (await api.get(f"{API}/kb/pages/{page_id}", headers=admin_h)).json()
+            assert moved["folder_id"] is None
+            assert moved["folder_name"] == ""
     finally:
         await engine.dispose()

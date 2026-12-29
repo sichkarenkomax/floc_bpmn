@@ -571,79 +571,91 @@ const STYLES = `
 .kb__search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .kb__search input[type='search'] { min-width: 240px; }
 .kb-search-scope { display: inline-flex; align-items: center; gap: 5px; color: var(--text-muted); font-size: 12px; cursor: pointer; }
-.kb-search-scope input { padding: 0; }
-.kb input, .kb select, .kb textarea, .kb button { font: inherit; color: var(--text); }
-.kb input, .kb select, .kb textarea { padding: 7px 9px; border: 1px solid var(--border-strong); border-radius: 0; background: var(--surface); }
-.kb input:focus-visible, .kb select:focus-visible, .kb textarea:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.kb input, .kb select, .kb textarea, .kb button { font: inherit; color: var(--text); border-radius: 0; }
+.kb input, .kb select, .kb textarea { padding: 6px 8px; border: 1px solid var(--border-strong); background: var(--surface); }
+.kb input:focus-visible, .kb select:focus-visible, .kb textarea:focus-visible, .kb button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 .kb textarea { resize: vertical; width: 100%; }
-.kb__layout { display: grid; grid-template-columns: 250px minmax(0, 1fr) 200px; gap: 16px; align-items: start; min-height: 0; }
-.kb__sidebar, .kb-page, .kb-editor, .kb-toc { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.kb__sidebar, .kb-page, .kb-editor, .kb-toc { padding: 14px; border: 1px solid var(--border); border-radius: 0; background: var(--surface); }
-.kb-section-title { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); }
-.kb-spaces { display: flex; flex-direction: column; gap: 4px; }
-.kb-space { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.kb-space__btn { flex: 1; padding: 6px 8px; border: 1px solid transparent; border-radius: 0; background: transparent; text-align: left; cursor: pointer; }
+.kb__layout { display: grid; grid-template-columns: 260px minmax(0, 1fr) 200px; gap: 14px; align-items: start; }
+.kb__sidebar, .kb-page, .kb-editor, .kb-toc { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 12px; border: 1px solid var(--border); background: var(--surface); }
+.kb-section-title { margin: 0; font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); }
+.kb-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.kb-spaces { display: flex; flex-direction: column; gap: 3px; }
+.kb-space__btn { flex: 1; padding: 6px 8px; border: 1px solid transparent; background: transparent; text-align: left; cursor: pointer; }
 .kb-space__btn:hover { background: var(--surface-muted); }
 .kb-space__btn--active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .kb-space__count { color: var(--text-subtle); font-size: 11px; }
-.kb-space__desc { display: block; overflow: hidden; color: var(--text-subtle); font-size: 11px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
-.kb-space__actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.kb-space-edit { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding: 8px; border: 1px solid var(--border); border-radius: 0; background: var(--surface-muted); }
-.kb-space-edit input, .kb-space-edit textarea { width: 100%; }
-.kb-form-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.kb-form-row input { flex: 1; min-width: 110px; }
-.kb-pages { display: flex; flex-direction: column; gap: 4px; overflow: auto; max-height: 60vh; }
-.kb-page-item { display: flex; flex-direction: column; gap: 2px; padding: 8px; border: 1px solid transparent; border-radius: 0; background: transparent; text-align: left; cursor: pointer; }
-.kb-page-item:hover { background: var(--surface-muted); }
-.kb-page-item--active { border-color: var(--accent); background: var(--accent-soft); }
-.kb-page-item__title { font-weight: 600; }
-.kb-page-item__snippet { color: var(--text-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.kb-page-item__meta { color: var(--text-subtle); font-size: 11px; }
+.kb-form { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--border); background: var(--surface-muted); }
 .kb-muted { margin: 0; color: var(--text-muted); font-size: 12.5px; }
-.kb-error { margin: 0; padding: 8px 10px; border: 1px solid var(--error-border, var(--border)); border-radius: 0; background: var(--error-soft, var(--surface-muted)); color: var(--error); font-size: 13px; }
-.kb-page__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.kb-page__title { margin: 0; font-size: 19px; line-height: 1.25; }
-.kb-page__meta { margin-top: 4px; color: var(--text-muted); font-size: 12px; }
-.kb-page__actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.kb .btn { padding: 6px 10px; border: 1px solid var(--border-strong); border-radius: 0; background: var(--surface); font-size: 12.5px; cursor: pointer; }
+.kb-error { margin: 0; padding: 8px 10px; border: 1px solid var(--error-border, var(--border)); background: var(--error-soft, var(--surface-muted)); color: var(--error); font-size: 13px; }
+.kb .btn { padding: 5px 9px; border: 1px solid var(--border-strong); background: var(--surface); font-size: 12.5px; cursor: pointer; }
 .kb .btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .kb .btn:disabled { opacity: 0.55; cursor: default; }
 .kb .btn--primary { border-color: var(--accent); background: var(--accent); color: var(--accent-contrast); }
 .kb .btn--primary:hover:not(:disabled) { background: var(--accent-hover); color: var(--accent-contrast); }
 .kb .btn--ghost { background: transparent; }
-.kb-links { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 0; background: var(--surface-muted); }
-.kb-links__list { display: flex; flex-wrap: wrap; gap: 6px; }
-.kb-link-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px 3px 8px; border: 1px solid var(--border); border-radius: 0; background: var(--surface); font-size: 12px; }
-.kb-link-chip a { color: var(--accent); text-decoration: none; }
-.kb-link-chip a:hover { text-decoration: underline; }
-.kb-link-chip__remove { padding: 0 4px; border: 0; background: transparent; color: var(--text-muted); cursor: pointer; font-size: 14px; line-height: 1; }
-.kb-link-chip__remove:hover { color: var(--error); }
-.kb-links__form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.kb-links__form input, .kb-links__form select { flex: 1; min-width: 120px; }
-.kb-page__content { padding-top: 4px; }
-.kb-versions { margin-top: 6px; border-top: 1px solid var(--border); padding-top: 10px; }
-.kb-versions__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
-.kb-versions__list { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
-.kb-versions__item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 8px; border-radius: 0; background: var(--surface-muted); font-size: 12px; }
-.kb-versions__item--current { border-left: 3px solid var(--accent); background: var(--accent-soft); }
-.kb-versions__badge { padding: 1px 6px; border: 1px solid var(--accent); color: var(--accent); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; }
-.kb-version-panel { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--accent); border-radius: 0; background: var(--accent-soft); }
-.kb-version-panel__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.kb-version-panel__body { max-height: 320px; overflow: auto; padding: 8px; border-radius: 0; background: var(--surface); }
-.kb-editor__field { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--text-muted); }
+.kb .btn--danger:hover:not(:disabled) { border-color: var(--error); color: var(--error); }
+.kb-tree { display: flex; flex-direction: column; gap: 2px; max-height: 62vh; overflow: auto; }
+.kb-tree__row { display: flex; align-items: center; gap: 4px; }
+.kb-tree__toggle { width: 18px; padding: 0; border: 0; background: transparent; color: var(--text-subtle); cursor: pointer; font-size: 11px; }
+.kb-tree__btn { flex: 1; min-width: 0; padding: 5px 6px; border: 1px solid transparent; background: transparent; text-align: left; cursor: pointer; font-size: 12.5px; }
+.kb-tree__btn:hover { background: var(--surface-muted); }
+.kb-tree__btn--active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.kb-tree__name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kb-tree__meta { color: var(--text-subtle); font-size: 11px; }
+.kb-tree__icon { padding: 0 3px; border: 0; background: transparent; color: var(--text-subtle); cursor: pointer; font-size: 12px; }
+.kb-tree__icon:hover { color: var(--accent); }
+.kb-page__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.kb-page__title { margin: 0; font-size: 19px; line-height: 1.25; }
+.kb-page__meta { margin-top: 4px; color: var(--text-muted); font-size: 12px; }
+.kb-page__actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.kb-tabs { display: flex; flex-wrap: wrap; gap: 0; border-bottom: 1px solid var(--border); }
+.kb-tab { padding: 6px 12px; border: 1px solid transparent; border-bottom: 0; background: transparent; color: var(--text-muted); cursor: pointer; font-size: 12.5px; }
+.kb-tab:hover { color: var(--accent); }
+.kb-tab--active { border-color: var(--border); background: var(--surface); color: var(--text); font-weight: 600; margin-bottom: -1px; }
+.kb-panel { display: flex; flex-direction: column; gap: 10px; }
+.kb-status { display: inline-block; padding: 1px 6px; border: 1px solid var(--border-strong); font-size: 10.5px; letter-spacing: 0.03em; text-transform: uppercase; }
+.kb-status--active { border-color: var(--success); color: var(--success); }
+.kb-status--review { border-color: var(--warning); color: var(--warning); }
+.kb-status--draft { border-color: var(--info); color: var(--info); }
+.kb-list { display: flex; flex-direction: column; gap: 4px; }
+.kb-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border: 1px solid var(--border); background: var(--surface-muted); font-size: 12.5px; }
+.kb-item--current { border-left: 3px solid var(--accent); background: var(--accent-soft); }
+.kb-item__main { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.kb-item__note { color: var(--text-muted); font-size: 11.5px; }
+.kb-diff { max-height: 420px; overflow: auto; border: 1px solid var(--border); background: var(--surface); font-family: var(--font-mono); font-size: 12px; line-height: 1.45; }
+.kb-diff__line { display: flex; gap: 8px; padding: 0 8px; white-space: pre-wrap; }
+.kb-diff__num { width: 34px; flex: none; color: var(--text-subtle); text-align: right; }
+.kb-diff__line--add { background: var(--success-soft, var(--surface-muted)); }
+.kb-diff__line--remove { background: var(--error-soft, var(--surface-muted)); }
+.kb-comment { display: flex; flex-direction: column; gap: 3px; padding: 7px 9px; border: 1px solid var(--border); background: var(--surface-muted); }
+.kb-comment__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; color: var(--text-subtle); font-size: 11.5px; }
+.kb-comment__body { margin: 0; font-size: 13px; white-space: pre-wrap; }
+.kb-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.kb-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px 3px 8px; border: 1px solid var(--border); background: var(--surface); font-size: 12px; }
+.kb-chip a { color: var(--accent); text-decoration: none; }
+.kb-chip a:hover { text-decoration: underline; }
+.kb-chip__remove { padding: 0 3px; border: 0; background: transparent; color: var(--text-muted); cursor: pointer; font-size: 14px; line-height: 1; }
+.kb-chip__remove:hover { color: var(--error); }
+.kb-editor__field { display: flex; flex-direction: column; gap: 4px; color: var(--text-muted); font-size: 12.5px; }
 .kb-editor__field input { color: var(--text); font-size: 15px; }
 .kb-toolbar { display: flex; flex-wrap: wrap; gap: 4px; }
-.kb-toolbar__btn { min-width: 30px; padding: 4px 7px; border: 1px solid var(--border); border-radius: 0; background: var(--surface-muted); cursor: pointer; font-size: 12px; }
+.kb-toolbar__btn { min-width: 30px; padding: 4px 7px; border: 1px solid var(--border); background: var(--surface-muted); cursor: pointer; font-size: 12px; }
 .kb-toolbar__btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
-.kb-toolbar__btn:disabled { opacity: 0.45; cursor: default; }
 .kb-toolbar__toggle { margin-left: auto; }
 .kb-editor__textarea { min-height: 320px; font-family: var(--font-mono); font-size: 13px; line-height: 1.5; }
-.kb-editor__preview { min-height: 320px; max-height: 60vh; overflow: auto; padding: 10px; border: 1px solid var(--border); border-radius: 0; background: var(--surface-muted); }
+.kb-editor__preview { min-height: 320px; max-height: 60vh; overflow: auto; padding: 10px; border: 1px solid var(--border); background: var(--surface-muted); }
+.kb-page__content { padding: 10px 0; line-height: 1.55; }
+.kb-page__content h1, .kb-page__content h2, .kb-page__content h3 { margin: 14px 0 6px; line-height: 1.25; }
+.kb-page__content p { margin: 0 0 8px; }
+.kb-page__content ul, .kb-page__content ol { margin: 0 0 8px; padding-left: 22px; }
+.kb-page__content pre { margin: 0 0 8px; padding: 8px; overflow: auto; border: 1px solid var(--border); background: var(--surface-muted); font-family: var(--font-mono); font-size: 12.5px; }
+.kb-page__content code { padding: 1px 3px; border: 1px solid var(--border); background: var(--surface-muted); font-family: var(--font-mono); font-size: 12.5px; }
+.kb-page__content blockquote { margin: 0 0 8px; padding: 4px 10px; border-left: 3px solid var(--border-strong); color: var(--text-muted); }
+.kb-page__content table { border-collapse: collapse; margin: 0 0 8px; }
+.kb-page__content th, .kb-page__content td { padding: 4px 8px; border: 1px solid var(--border); text-align: left; }
 .kb-editor__split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
-@media (max-width: 1100px) { .kb-editor__split { grid-template-columns: minmax(0, 1fr); } }
 .kb-editor__pane { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .kb-editor__pane-title { color: var(--text-muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; }
-.kb-editor__actions { display: flex; gap: 8px; }
 .kb-toc { position: sticky; top: 12px; }
 .kb-toc__list { display: flex; flex-direction: column; gap: 3px; }
 .kb-toc__link { color: var(--text-muted); text-decoration: none; font-size: 12.5px; line-height: 1.35; }
@@ -652,12 +664,12 @@ const STYLES = `
 .kb-toc__link--l2 { padding-left: 8px; }
 .kb-toc__link--l3 { padding-left: 16px; }
 .kb-toc__link--l4, .kb-toc__link--l5, .kb-toc__link--l6 { padding-left: 24px; font-size: 12px; }
-.kb-toc__empty { margin: 0; color: var(--text-subtle); font-size: 12px; }
-.kb-empty { padding: 18px; border: 1px dashed var(--border-strong); border-radius: 0; color: var(--text-muted); text-align: center; }
+.kb-empty { padding: 18px; border: 1px dashed var(--border-strong); color: var(--text-muted); text-align: center; }
+@media (max-width: 1100px) { .kb-editor__split { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 1000px) {
   .kb__layout { grid-template-columns: 1fr; }
   .kb-toc { position: static; order: 3; }
-  .kb-pages { max-height: 320px; }
+  .kb-tree { max-height: 340px; }
 }
 `;
 
@@ -670,8 +682,11 @@ function ensureStyles() {
   style.textContent = STYLES;
   document.head.appendChild(style);
 }
-
 // --- Вспомогательные функции ----------------------------------------------
+
+const STATUS_LABELS = { active: 'Действующая', review: 'На согласовании', draft: 'В разработке' };
+const STATUS_TITLES = ['Действующая', 'На согласовании', 'В разработке'];
+const ROLE_LABELS = { viewer: 'Чтение', editor: 'Правка' };
 
 function errorText(error) {
   if (error && typeof error === 'object') {
@@ -718,6 +733,18 @@ function scrollToHeading(id) {
   }
 }
 
+function statusBadge(status) {
+  return h(
+    'span',
+    { className: `kb-status kb-status--${status || 'draft'}` },
+    t(STATUS_LABELS[status] || STATUS_LABELS.draft),
+  );
+}
+
+function authorLabel(version) {
+  return version.author_name || version.author_id || t('Автор не указан');
+}
+
 const FORMAT_BUTTONS = [
   { kind: 'heading', symbol: 'H2', title: 'Заголовок' },
   { kind: 'bold', symbol: 'Ж', title: 'Жирный' },
@@ -730,8 +757,49 @@ const FORMAT_BUTTONS = [
   { kind: 'codeBlock', symbol: '{}', title: 'Блок кода' },
   { kind: 'table', symbol: '▦', title: 'Таблица' },
 ];
-
 // --- Компонент модуля ------------------------------------------------------
+
+const TABS = [
+  { id: 'content', title: 'Содержание' },
+  { id: 'versions', title: 'Версии' },
+  { id: 'comments', title: 'Комментарии' },
+  { id: 'refs', title: 'Связи' },
+  { id: 'rights', title: 'Права' },
+];
+
+function buildTree(folders, pages) {
+  const nodes = new Map();
+  folders.forEach((folder) => {
+    nodes.set(folder.id, { folder, children: [], pages: [], open: true });
+  });
+  const roots = [];
+  nodes.forEach((node) => {
+    const parent = node.folder.parent_id ? nodes.get(node.folder.parent_id) : null;
+    if (parent) {
+      parent.children.push(node);
+    } else {
+      roots.push(node);
+    }
+  });
+  const loose = [];
+  pages.forEach((page) => {
+    const node = page.folder_id ? nodes.get(page.folder_id) : null;
+    if (node) {
+      node.pages.push(page);
+    } else {
+      loose.push(page);
+    }
+  });
+  const sortNodes = (list) => {
+    list.sort((a, b) => a.folder.name.localeCompare(b.folder.name));
+    list.forEach((node) => {
+      node.pages.sort((a, b) => a.title.localeCompare(b.title));
+      sortNodes(node.children);
+    });
+  };
+  sortNodes(roots);
+  return { roots, loose };
+}
 
 export default function KbModule({ module }) {
   const permissions = (module && module.granted_permissions) || [];
@@ -740,20 +808,40 @@ export default function KbModule({ module }) {
 
   const [spaces, setSpaces] = useState([]);
   const [activeSpaceId, setActiveSpaceId] = useState('');
+  const [folders, setFolders] = useState([]);
   const [pages, setPages] = useState([]);
   const [query, setQuery] = useState('');
   const [searchAll, setSearchAll] = useState(false);
-  const [diagrams, setDiagrams] = useState([]);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [foldersKey, setFoldersKey] = useState(0);
+  const [selectedFolderId, setSelectedFolderId] = useState('');
+  const [collapsed, setCollapsed] = useState({});
+  const [folderForm, setFolderForm] = useState(null);
+  const [renamingFolder, setRenamingFolder] = useState(null);
   const [page, setPage] = useState(null);
   const [mode, setMode] = useState('view');
+  const [tab, setTab] = useState('content');
   const [draftTitle, setDraftTitle] = useState('');
   const [draftContent, setDraftContent] = useState('');
   const [draftSpaceId, setDraftSpaceId] = useState('');
+  const [draftFolderId, setDraftFolderId] = useState('');
   const [splitView, setSplitView] = useState(true);
   const [selectedVersion, setSelectedVersion] = useState(null);
+  const [compareLeft, setCompareLeft] = useState('');
+  const [compareRight, setCompareRight] = useState('');
+  const [diff, setDiff] = useState(null);
+  const [authorDraft, setAuthorDraft] = useState({ version: 0, name: '' });
+  const [commentText, setCommentText] = useState('');
+  const [refTarget, setRefTarget] = useState('');
+  const [acl, setAcl] = useState(null);
+  const [aclTarget, setAclTarget] = useState('page');
+  const [subjectType, setSubjectType] = useState('user');
+  const [subjectId, setSubjectId] = useState('');
+  const [aclRole, setAclRole] = useState('viewer');
+  const [subjects, setSubjects] = useState({ users: [], groups: [] });
   const [linkDiagram, setLinkDiagram] = useState('');
   const [linkElement, setLinkElement] = useState('');
+  const [diagrams, setDiagrams] = useState([]);
   const [newSpaceName, setNewSpaceName] = useState('');
   const [showSpaceForm, setShowSpaceForm] = useState(false);
   const [editingSpace, setEditingSpace] = useState(false);
@@ -788,8 +876,14 @@ export default function KbModule({ module }) {
       setDraftTitle(detail.title);
       setDraftContent(detail.content_md);
       setDraftSpaceId(detail.space_id);
+      setDraftFolderId(detail.folder_id || '');
       setActiveSpaceId(detail.space_id);
       setSelectedVersion(null);
+      setDiff(null);
+      setAcl(null);
+      setCompareLeft(String(detail.active_version));
+      setCompareRight(String(detail.version));
+      setTab('content');
       setMode('view');
       setPageParam(detail.id);
     } catch (err) {
@@ -838,7 +932,6 @@ export default function KbModule({ module }) {
       active = false;
     };
   }, [canRead, openPage]);
-
   useEffect(() => {
     if (!canRead || (!activeSpaceId && !searchAll)) {
       setPages([]);
@@ -870,6 +963,28 @@ export default function KbModule({ module }) {
     };
   }, [canRead, activeSpaceId, query, searchAll, refreshKey]);
 
+  useEffect(() => {
+    if (!canRead || !activeSpaceId) {
+      setFolders([]);
+      return undefined;
+    }
+    let active = true;
+    apiRequest(`/kb/folders?space_id=${encodeURIComponent(activeSpaceId)}`)
+      .then((items) => {
+        if (active) {
+          setFolders(items);
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setError(errorText(err));
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [canRead, activeSpaceId, foldersKey]);
+
   const reloadPage = useCallback(async () => {
     if (!page) {
       return;
@@ -880,15 +995,36 @@ export default function KbModule({ module }) {
       setDraftTitle(detail.title);
       setDraftContent(detail.content_md);
       setDraftSpaceId(detail.space_id);
+      setDraftFolderId(detail.folder_id || '');
     } catch (err) {
       setError(errorText(err));
     }
   }, [page]);
 
+  const loadAcl = useCallback(
+    async (targetType, targetId) => {
+      if (!targetId) {
+        setAcl(null);
+        return;
+      }
+      try {
+        const info = await apiRequest(
+          `/kb/acl?target_type=${targetType}&target_id=${encodeURIComponent(targetId)}`,
+        );
+        setAcl(info);
+      } catch (err) {
+        setAcl(null);
+        setError(errorText(err));
+      }
+    },
+    [],
+  );
   function closePage() {
     setPage(null);
     setMode('view');
     setSelectedVersion(null);
+    setDiff(null);
+    setAcl(null);
     setPageParam(null);
     setError('');
   }
@@ -900,9 +1036,12 @@ export default function KbModule({ module }) {
     setDraftTitle(page.title);
     setDraftContent(page.content_md);
     setDraftSpaceId(page.space_id);
-    setPreviewMode(false);
+    setDraftFolderId(page.folder_id || '');
+    setSplitView(true);
     setSelectedVersion(null);
+    setDiff(null);
     setError('');
+    setTab('content');
     setMode('edit');
   }
 
@@ -913,11 +1052,14 @@ export default function KbModule({ module }) {
     setDraftTitle('');
     setDraftContent('');
     setDraftSpaceId(activeSpaceId);
-    setPreviewMode(false);
+    setDraftFolderId(selectedFolderId || '');
+    setSplitView(true);
     setSelectedVersion(null);
+    setDiff(null);
     setError('');
     setPage(null);
     setPageParam(null);
+    setTab('content');
     setMode('create');
   }
 
@@ -954,6 +1096,7 @@ export default function KbModule({ module }) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             space_id: draftSpaceId || activeSpaceId,
+            folder_id: draftFolderId || null,
             title,
             content_md: draftContent,
           }),
@@ -966,6 +1109,7 @@ export default function KbModule({ module }) {
             title,
             content_md: draftContent,
             space_id: draftSpaceId || page.space_id,
+            folder_id: draftFolderId || null,
           }),
         });
       }
@@ -974,11 +1118,15 @@ export default function KbModule({ module }) {
         setDraftTitle(detail.title);
         setDraftContent(detail.content_md);
         setDraftSpaceId(detail.space_id);
+        setDraftFolderId(detail.folder_id || '');
+        setCompareLeft(String(detail.active_version));
+        setCompareRight(String(detail.version));
         setMode('view');
         setActiveSpaceId(detail.space_id);
         setPageParam(detail.id);
         await loadSpaces(detail.space_id);
         setRefreshKey((value) => value + 1);
+        setFoldersKey((value) => value + 1);
       }
     } catch (err) {
       setError(errorText(err));
@@ -986,7 +1134,6 @@ export default function KbModule({ module }) {
       setBusy(false);
     }
   }
-
   async function deletePage() {
     if (!page || !window.confirm(t('Удалить страницу? Версии и привязки тоже удалятся.'))) {
       return;
@@ -1086,6 +1233,283 @@ export default function KbModule({ module }) {
         setActiveSpaceId(items.length ? items[0].id : '');
       }
       setRefreshKey((value) => value + 1);
+      setFoldersKey((value) => value + 1);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function submitFolderForm(event) {
+    event.preventDefault();
+    const form = folderForm;
+    if (!form || !form.name.trim()) {
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await apiRequest('/kb/folders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          space_id: activeSpaceId,
+          parent_id: form.parentId || null,
+          name: form.name.trim(),
+        }),
+      });
+      setFolderForm(null);
+      setFoldersKey((value) => value + 1);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveFolderRename(event) {
+    event.preventDefault();
+    if (!renamingFolder || !renamingFolder.name.trim()) {
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await apiRequest(`/kb/folders/${encodeURIComponent(renamingFolder.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: renamingFolder.name.trim() }),
+      });
+      setRenamingFolder(null);
+      setFoldersKey((value) => value + 1);
+      setRefreshKey((value) => value + 1);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteFolder(id, name) {
+    const question = t('Удалить папку «{0}»? Страницы и вложенные папки перейдут выше.', { 0: name });
+    if (!window.confirm(question)) {
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await apiRequest(`/kb/folders/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (selectedFolderId === id) {
+        setSelectedFolderId('');
+      }
+      setFoldersKey((value) => value + 1);
+      setRefreshKey((value) => value + 1);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function movePage(pageId, folderId) {
+    setBusy(true);
+    setError('');
+    try {
+      const detail = await apiRequest(`/kb/pages/${encodeURIComponent(pageId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ folder_id: folderId || null }),
+      });
+      if (page && page.id === detail.id) {
+        setPage(detail);
+        setDraftFolderId(detail.folder_id || '');
+      }
+      setRefreshKey((value) => value + 1);
+      setFoldersKey((value) => value + 1);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function openVersion(versionNumber) {
+    if (!page) {
+      return;
+    }
+    setError('');
+    try {
+      const info = await apiRequest(
+        `/kb/pages/${encodeURIComponent(page.id)}/versions/${versionNumber}`,
+      );
+      setSelectedVersion(info);
+      setAuthorDraft({ version: info.version, name: info.author_name || '' });
+    } catch (err) {
+      setError(errorText(err));
+    }
+  }
+
+  async function patchVersion(versionNumber, payload) {
+    if (!page) {
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await apiRequest(`/kb/pages/${encodeURIComponent(page.id)}/versions/${versionNumber}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      await reloadPage();
+      if (selectedVersion && selectedVersion.version === versionNumber) {
+        await openVersion(versionNumber);
+      }
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteVersion(versionNumber) {
+    if (!page) {
+      return;
+    }
+    const question = t('Удалить версию {0}?', { 0: versionNumber });
+    if (!window.confirm(question)) {
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await apiRequest(`/kb/pages/${encodeURIComponent(page.id)}/versions/${versionNumber}`, {
+        method: 'DELETE',
+      });
+      if (selectedVersion && selectedVersion.version === versionNumber) {
+        setSelectedVersion(null);
+      }
+      await reloadPage();
+      setRefreshKey((value) => value + 1);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function restoreVersion(versionNumber) {
+    if (!page) {
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await apiRequest(
+        `/kb/pages/${encodeURIComponent(page.id)}/versions/${versionNumber}/restore`,
+        { method: 'POST' },
+      );
+      setSelectedVersion(null);
+      await reloadPage();
+      setRefreshKey((value) => value + 1);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function runCompare() {
+    if (!page || !compareLeft || !compareRight) {
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const result = await apiRequest(
+        `/kb/pages/${encodeURIComponent(page.id)}/compare?left=${compareLeft}&right=${compareRight}`,
+      );
+      setDiff(result);
+    } catch (err) {
+      setDiff(null);
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function addComment(event) {
+    event.preventDefault();
+    if (!page || !commentText.trim()) {
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await apiRequest(`/kb/pages/${encodeURIComponent(page.id)}/comments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ body: commentText.trim() }),
+      });
+      setCommentText('');
+      await reloadPage();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeComment(commentId) {
+    if (!page) {
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await apiRequest(
+        `/kb/pages/${encodeURIComponent(page.id)}/comments/${encodeURIComponent(commentId)}`,
+        { method: 'DELETE' },
+      );
+      await reloadPage();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function addRef(event) {
+    event.preventDefault();
+    if (!page || !refTarget) {
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await apiRequest(`/kb/pages/${encodeURIComponent(page.id)}/refs`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ target_page_id: refTarget }),
+      });
+      setRefTarget('');
+      await reloadPage();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeRef(refId) {
+    if (!page) {
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await apiRequest(`/kb/pages/${encodeURIComponent(page.id)}/refs/${encodeURIComponent(refId)}`, {
+        method: 'DELETE',
+      });
+      await reloadPage();
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -1137,45 +1561,85 @@ export default function KbModule({ module }) {
       setBusy(false);
     }
   }
-
-  async function openVersion(versionNumber) {
-    if (!page) {
-      return;
-    }
-    setError('');
-    try {
-      const info = await apiRequest(
-        `/kb/pages/${encodeURIComponent(page.id)}/versions/${versionNumber}`,
-      );
-      setSelectedVersion(info);
-    } catch (err) {
-      setError(errorText(err));
-    }
-  }
-
-  async function restoreVersion(versionNumber) {
-    if (!page) {
+  async function addAcl(event) {
+    event.preventDefault();
+    if (!page || !acl || !subjectId) {
       return;
     }
     setBusy(true);
     setError('');
     try {
-      const detail = await apiRequest(
-        `/kb/pages/${encodeURIComponent(page.id)}/versions/${versionNumber}/restore`,
-        { method: 'POST' },
-      );
-      setPage(detail);
-      setDraftTitle(detail.title);
-      setDraftContent(detail.content_md);
-      setDraftSpaceId(detail.space_id);
-      setSelectedVersion(null);
-      setRefreshKey((value) => value + 1);
+      await apiRequest('/kb/acl', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          target_type: aclTarget,
+          target_id: aclTarget === 'page' ? page.id : page.folder_id,
+          subject_type: subjectType,
+          subject_id: subjectId,
+          role: aclRole,
+        }),
+      });
+      setSubjectId('');
+      await loadAcl(aclTarget, aclTarget === 'page' ? page.id : page.folder_id);
     } catch (err) {
       setError(errorText(err));
     } finally {
       setBusy(false);
     }
   }
+
+  async function removeAcl(aclId) {
+    if (!page) {
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await apiRequest(`/kb/acl/${encodeURIComponent(aclId)}`, { method: 'DELETE' });
+      await loadAcl(aclTarget, aclTarget === 'page' ? page.id : page.folder_id);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    if (tab !== 'rights' || !page) {
+      return;
+    }
+    const targetId = aclTarget === 'page' ? page.id : page.folder_id;
+    if (!targetId) {
+      setAcl(null);
+      return;
+    }
+    void loadAcl(aclTarget, targetId);
+  }, [tab, aclTarget, page, loadAcl]);
+
+  useEffect(() => {
+    if (tab !== 'rights' || subjects.users.length || subjects.groups.length) {
+      return;
+    }
+    let active = true;
+    apiRequest('/admin/users?limit=200&sort=name')
+      .then((items) => {
+        if (active) {
+          setSubjects((current) => ({ ...current, users: Array.isArray(items) ? items : [] }));
+        }
+      })
+      .catch(() => {});
+    apiRequest('/admin/groups')
+      .then((items) => {
+        if (active) {
+          setSubjects((current) => ({ ...current, groups: Array.isArray(items) ? items : [] }));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [tab, subjects]);
 
   if (!canRead) {
     return h(
@@ -1190,190 +1654,332 @@ export default function KbModule({ module }) {
   }
 
   const activeSpace = spaces.find((item) => item.id === activeSpaceId) || null;
+  const tree = buildTree(folders, pages);
+  const folderName = (id) => {
+    const folder = folders.find((item) => item.id === id);
+    return folder ? folder.name : '';
+  };
+  const searchActive = query.trim() !== '';
+  const canManagePage = Boolean(page && (page.my_role === 'editor' || page.my_role === 'admin'));
 
-  const sidebar = h(
-    'aside',
-    { className: 'kb__sidebar' },
-    h(
+  function pageRow(item, depth) {
+    const isActive = Boolean(
+      (mode === 'view' || mode === 'edit') && page && page.id === item.id,
+    );
+    return h(
       'div',
-      null,
+      { key: item.id, className: 'kb-tree__row', style: { paddingLeft: `${depth * 12}px` } },
+      h('span', { className: 'kb-tree__toggle', 'aria-hidden': 'true' }, ''),
+      h(
+        'button',
+        {
+          type: 'button',
+          className: `kb-tree__btn${isActive ? ' kb-tree__btn--active' : ''}`,
+          title: item.title,
+          onClick: () => void openPage(item.id),
+        },
+        h('span', { className: 'kb-tree__name' }, item.title),
+        h(
+          'span',
+          { className: 'kb-tree__meta' },
+          searchActive && item.space_name ? `${item.space_name} · ` : '',
+          `v${item.active_version}${item.has_draft ? ' +' : ''}`,
+        ),
+      ),
+    );
+  }
+
+  function folderRow(node, depth) {
+    const { folder } = node;
+    const isOpen = !collapsed[folder.id];
+    const isActive = selectedFolderId === folder.id;
+    const childCount = node.children.length + node.pages.length;
+    if (renamingFolder && renamingFolder.id === folder.id) {
+      return h(
+        'form',
+        {
+          key: folder.id,
+          className: 'kb-row',
+          style: { paddingLeft: `${depth * 12}px` },
+          onSubmit: saveFolderRename,
+        },
+        h('input', {
+          value: renamingFolder.name,
+          onChange: (event) =>
+            setRenamingFolder({ id: folder.id, name: event.target.value }),
+          maxLength: 255,
+          'aria-label': t('Название папки'),
+          autoFocus: true,
+        }),
+        h('button', { type: 'submit', className: 'btn btn--primary', disabled: busy }, 'OK'),
+        h(
+          'button',
+          { type: 'button', className: 'btn btn--ghost', onClick: () => setRenamingFolder(null) },
+          '×',
+        ),
+      );
+    }
+    const rows = [
       h(
         'div',
-        { className: 'kb__sidebar-head', style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' } },
-        h('h2', { className: 'kb-section-title' }, t('Пространства')),
+        { key: folder.id, className: 'kb-tree__row', style: { paddingLeft: `${depth * 12}px` } },
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'kb-tree__toggle',
+            'aria-label': isOpen ? t('Свернуть') : t('Развернуть'),
+            onClick: () =>
+              setCollapsed((current) => ({ ...current, [folder.id]: isOpen })),
+          },
+          childCount > 0 ? (isOpen ? '▾' : '▸') : '',
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: `kb-tree__btn${isActive ? ' kb-tree__btn--active' : ''}`,
+            title: folder.name,
+            onClick: () => setSelectedFolderId(isActive ? '' : folder.id),
+          },
+          h('span', { className: 'kb-tree__name' }, `📁 ${folder.name}`),
+          h('span', { className: 'kb-tree__meta' }, `${folder.page_count}`),
+        ),
         canEdit
           ? h(
               'button',
               {
                 type: 'button',
-                className: 'btn btn--ghost',
-                onClick: () => setShowSpaceForm((value) => !value),
-                title: t('Новое пространство'),
+                className: 'kb-tree__icon',
+                title: t('Переименовать папку'),
+                'aria-label': t('Переименовать папку'),
+                onClick: () => setRenamingFolder({ id: folder.id, name: folder.name }),
               },
-              showSpaceForm ? '×' : '+',
+              '✎',
+            )
+          : null,
+        canEdit
+          ? h(
+              'button',
+              {
+                type: 'button',
+                className: 'kb-tree__icon',
+                title: t('Удалить папку'),
+                'aria-label': t('Удалить папку'),
+                onClick: () => void deleteFolder(folder.id, folder.name),
+              },
+              '×',
             )
           : null,
       ),
-      showSpaceForm && canEdit
+    ];
+    if (isOpen) {
+      node.children.forEach((child) => {
+        rows.push(...folderRow(child, depth + 1));
+      });
+      node.pages.forEach((item) => {
+        rows.push(pageRow(item, depth + 1));
+      });
+    }
+    return rows;
+  }
+
+  const spacesPanel = h(
+    'div',
+    null,
+    h(
+      'div',
+      { className: 'kb-row', style: { justifyContent: 'space-between' } },
+      h('h2', { className: 'kb-section-title' }, t('Пространства')),
+      canEdit
+        ? h(
+            'button',
+            {
+              type: 'button',
+              className: 'btn btn--ghost',
+              title: t('Новое пространство'),
+              'aria-label': t('Новое пространство'),
+              onClick: () => setShowSpaceForm((value) => !value),
+            },
+            showSpaceForm ? '×' : '+',
+          )
+        : null,
+    ),
+    showSpaceForm && canEdit
+      ? h(
+          'form',
+          { className: 'kb-form', onSubmit: createSpace, style: { marginTop: '6px' } },
+          h('input', {
+            value: newSpaceName,
+            onChange: (event) => setNewSpaceName(event.target.value),
+            placeholder: t('Название пространства'),
+            'aria-label': t('Название пространства'),
+            maxLength: 255,
+            required: true,
+          }),
+          h('button', { type: 'submit', className: 'btn btn--primary', disabled: busy }, t('Создать')),
+        )
+      : null,
+    h(
+      'div',
+      { className: 'kb-spaces', style: { marginTop: '6px' } },
+      spaces.length === 0
+        ? h('p', { className: 'kb-muted' }, t('Пространств пока нет.'))
+        : spaces.map((space) =>
+            h(
+              'button',
+              {
+                key: space.id,
+                type: 'button',
+                className: `kb-space__btn${space.id === activeSpaceId ? ' kb-space__btn--active' : ''}`,
+                title: space.description || undefined,
+                onClick: () => {
+                  setActiveSpaceId(space.id);
+                  setQuery('');
+                  setSelectedFolderId('');
+                  setEditingSpace(false);
+                },
+              },
+              space.name,
+              ' ',
+              h('span', { className: 'kb-space__count' }, String(space.page_count)),
+            ),
+          ),
+    ),
+    canEdit && activeSpace
+      ? editingSpace
         ? h(
             'form',
-            { className: 'kb-form-row', onSubmit: createSpace, style: { marginTop: '8px' } },
+            { className: 'kb-form', onSubmit: saveSpace },
             h('input', {
-              value: newSpaceName,
-              onChange: (event) => setNewSpaceName(event.target.value),
+              value: spaceName,
+              onChange: (event) => setSpaceName(event.target.value),
               placeholder: t('Название пространства'),
               'aria-label': t('Название пространства'),
               maxLength: 255,
               required: true,
             }),
-            h('button', { type: 'submit', className: 'btn btn--primary', disabled: busy }, t('Создать')),
-          )
-        : null,
-      h(
-        'div',
-        { className: 'kb-spaces', style: { marginTop: '8px' } },
-        spaces.length === 0
-          ? h('p', { className: 'kb-muted' }, t('Пространств пока нет.'))
-          : spaces.map((space) =>
-              h(
-                'div',
-                { key: space.id, className: 'kb-space' },
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: `kb-space__btn${space.id === activeSpaceId ? ' kb-space__btn--active' : ''}`,
-                    title: space.description || undefined,
-                    onClick: () => {
-                      setActiveSpaceId(space.id);
-                      setQuery('');
-                      setEditingSpace(false);
-                    },
-                  },
-                  space.name,
-                  ' ',
-                  h('span', { className: 'kb-space__count' }, String(space.page_count)),
-                ),
-              ),
-            ),
-      ),
-      activeSpace && activeSpace.description
-        ? h('p', { className: 'kb-muted' }, activeSpace.description)
-        : null,
-      canEdit && activeSpace
-        ? editingSpace
-          ? h(
-              'form',
-              { className: 'kb-space-edit', onSubmit: saveSpace },
-              h('input', {
-                value: spaceName,
-                onChange: (event) => setSpaceName(event.target.value),
-                placeholder: t('Название пространства'),
-                'aria-label': t('Название пространства'),
-                maxLength: 255,
-                required: true,
-              }),
-              h('textarea', {
-                value: spaceDescription,
-                onChange: (event) => setSpaceDescription(event.target.value),
-                placeholder: t('Описание пространства'),
-                'aria-label': t('Описание пространства'),
-                rows: 2,
-                maxLength: 2000,
-              }),
-              h(
-                'div',
-                { className: 'kb-form-row' },
-                h('button', { type: 'submit', className: 'btn btn--primary', disabled: busy }, t('Сохранить')),
-                h(
-                  'button',
-                  { type: 'button', className: 'btn btn--ghost', onClick: () => setEditingSpace(false) },
-                  t('Отмена'),
-                ),
-              ),
-            )
-          : h(
+            h('textarea', {
+              value: spaceDescription,
+              onChange: (event) => setSpaceDescription(event.target.value),
+              placeholder: t('Описание пространства'),
+              'aria-label': t('Описание пространства'),
+              rows: 2,
+              maxLength: 2000,
+            }),
+            h(
               'div',
-              { className: 'kb-space__actions' },
+              { className: 'kb-row' },
+              h('button', { type: 'submit', className: 'btn btn--primary', disabled: busy }, t('Сохранить')),
               h(
                 'button',
-                {
-                  type: 'button',
-                  className: 'btn btn--ghost',
-                  onClick: startEditSpace,
-                  disabled: busy,
-                  style: { fontSize: '11.5px' },
-                },
-                t('Изменить пространство'),
+                { type: 'button', className: 'btn btn--ghost', onClick: () => setEditingSpace(false) },
+                t('Отмена'),
               ),
-              h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'btn btn--ghost',
-                  onClick: deleteSpace,
-                  disabled: busy,
-                  style: { fontSize: '11.5px' },
-                },
-                t('Удалить пространство'),
-              ),
-            )
-        : null,
-    ),
-    h(
-      'div',
-      null,
-      h(
-        'div',
-        { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' } },
-        h('h2', { className: 'kb-section-title' }, t('Страницы')),
-        canEdit && activeSpaceId
-          ? h(
+              h('button', { type: 'button', className: 'btn btn--danger', onClick: deleteSpace }, t('Удалить')),
+            ),
+          )
+        : h(
+            'div',
+            { className: 'kb-row', style: { marginTop: '4px' } },
+            h(
               'button',
-              { type: 'button', className: 'btn btn--primary', onClick: startCreate },
-              t('Новая страница'),
-            )
-          : null,
-      ),
-      h(
-        'div',
-        { className: 'kb-pages', style: { marginTop: '8px' } },
-        !activeSpaceId
-          ? h('p', { className: 'kb-muted' }, t('Создайте пространство, чтобы добавить страницы.'))
-          : pages.length === 0
-            ? h('p', { className: 'kb-muted' }, query.trim() ? t('Ничего не найдено.') : t('Страниц пока нет.'))
-            : pages.map((item) =>
-                h(
-                  'button',
-                  {
-                    key: item.id,
-                    type: 'button',
-                    className: `kb-page-item${page && page.id === item.id ? ' kb-page-item--active' : ''}`,
-                    onClick: () => void openPage(item.id),
-                  },
-                  h('span', { className: 'kb-page-item__title' }, item.title),
-                  item.snippet
-                    ? h('span', { className: 'kb-page-item__snippet' }, item.snippet)
-                    : null,
-                  h(
-                    'span',
-                    { className: 'kb-page-item__meta' },
-                    `${t('Версия {0}', { 0: item.version })} · ${formatDate(item.updated_at)}`,
-                  ),
-                ),
-              ),
-      ),
-    ),
+              { type: 'button', className: 'btn btn--ghost', onClick: startEditSpace },
+              t('Изменить пространство'),
+            ),
+          )
+      : null,
   );
 
-  let mainContent;
-  if (mode === 'create' || mode === 'edit') {
-    mainContent = h(
-      'form',
-      { className: 'kb-editor', onSubmit: savePage },
+  const treeRows = [];
+  if (searchActive) {
+    pages.forEach((item) => treeRows.push(pageRow(item, 0)));
+  } else {
+    tree.roots.forEach((node) => treeRows.push(...folderRow(node, 0)));
+    tree.loose.forEach((item) => treeRows.push(pageRow(item, 0)));
+  }
+
+  const treePanel = h(
+    'div',
+    null,
+    h(
+      'div',
+      { className: 'kb-row', style: { justifyContent: 'space-between' } },
+      h('h2', { className: 'kb-section-title' }, t('Страницы и папки')),
+      canEdit && activeSpaceId
+        ? h(
+            'button',
+            {
+              type: 'button',
+              className: 'btn btn--ghost',
+              title: t('Новая папка'),
+              'aria-label': t('Новая папка'),
+              onClick: () => {
+                setFolderForm({ parentId: selectedFolderId || '', name: '' });
+                setRenamingFolder(null);
+              },
+            },
+            '+',
+          )
+        : null,
+    ),
+    folderForm
+      ? h(
+          'form',
+          { className: 'kb-form', onSubmit: submitFolderForm, style: { marginTop: '6px' } },
+          h('input', {
+            value: folderForm.name,
+            onChange: (event) => setFolderForm({ ...folderForm, name: event.target.value }),
+            placeholder: selectedFolderId ? t('Папка внутри выбранной') : t('Название папки'),
+            'aria-label': t('Название папки'),
+            maxLength: 255,
+            required: true,
+            autoFocus: true,
+          }),
+          h(
+            'div',
+            { className: 'kb-row' },
+            h('button', { type: 'submit', className: 'btn btn--primary', disabled: busy }, t('Создать')),
+            h(
+              'button',
+              { type: 'button', className: 'btn btn--ghost', onClick: () => setFolderForm(null) },
+              t('Отмена'),
+            ),
+          ),
+        )
+      : null,
+    h(
+      'div',
+      { className: 'kb-tree', style: { marginTop: '6px' } },
+      !activeSpaceId
+        ? h('p', { className: 'kb-muted' }, t('Создайте пространство, чтобы добавить страницы.'))
+        : treeRows.length === 0
+          ? h('p', { className: 'kb-muted' }, searchActive ? t('Ничего не найдено.') : t('Страниц пока нет.'))
+          : treeRows,
+    ),
+    canEdit && activeSpaceId
+      ? h(
+          'button',
+          {
+            type: 'button',
+            className: 'btn btn--primary',
+            onClick: startCreate,
+            style: { marginTop: '6px' },
+          },
+          t('Новая страница'),
+        )
+      : null,
+  );
+
+  const editor = h(
+    'form',
+    { className: 'kb-editor', onSubmit: savePage },
+    h(
+      'div',
+      { className: 'kb-row', style: { alignItems: 'flex-end', gap: '8px' } },
       h(
         'label',
-        { className: 'kb-editor__field' },
+        { className: 'kb-editor__field', style: { flex: '1 1 260px' } },
         t('Заголовок'),
         h('input', {
           value: draftTitle,
@@ -1391,148 +1997,689 @@ export default function KbModule({ module }) {
           'select',
           {
             value: draftSpaceId,
-            onChange: (event) => setDraftSpaceId(event.target.value),
+            onChange: (event) => {
+              setDraftSpaceId(event.target.value);
+              setDraftFolderId('');
+            },
             disabled: spaces.length < 2,
           },
           spaces.map((space) => h('option', { key: space.id, value: space.id }, space.name)),
         ),
       ),
       h(
+        'label',
+        { className: 'kb-editor__field' },
+        t('Папка'),
+        h(
+          'select',
+          {
+            value: draftFolderId,
+            onChange: (event) => setDraftFolderId(event.target.value),
+          },
+          h('option', { key: '', value: '' }, t('Без папки')),
+          folders
+            .filter((folder) => folder.space_id === draftSpaceId)
+            .map((folder) =>
+              h('option', { key: folder.id, value: folder.id }, folder.name),
+            ),
+        ),
+      ),
+    ),
+    h(
+      'div',
+      { className: 'kb-toolbar', role: 'toolbar', 'aria-label': t('Форматирование') },
+      FORMAT_BUTTONS.map((item) =>
+        h(
+          'button',
+          {
+            key: item.kind,
+            type: 'button',
+            className: 'kb-toolbar__btn',
+            title: t(item.title),
+            'aria-label': t(item.title),
+            onClick: () => format(item.kind),
+          },
+          item.symbol,
+        ),
+      ),
+      h(
+        'button',
+        {
+          type: 'button',
+          className: 'kb-toolbar__btn kb-toolbar__toggle',
+          'aria-pressed': splitView,
+          title: t('Форматированный текст рядом с исходником'),
+          onClick: () => setSplitView((value) => !value),
+        },
+        splitView ? `▣ ${t('Только текст')}` : `▤ ${t('Текст и просмотр')}`,
+      ),
+    ),
+    h(
+      'div',
+      { className: splitView ? 'kb-editor__split' : null },
+      h(
         'div',
-        { className: 'kb-toolbar', role: 'toolbar', 'aria-label': t('Форматирование') },
-        FORMAT_BUTTONS.map((item) =>
+        { className: 'kb-editor__pane' },
+        splitView ? h('span', { className: 'kb-editor__pane-title' }, t('Markdown')) : null,
+        h('textarea', {
+          ref: textareaRef,
+          className: 'kb-editor__textarea',
+          rows: 16,
+          value: draftContent,
+          onChange: (event) => setDraftContent(event.target.value),
+          placeholder: t('Markdown: # заголовок, **жирный**, [ссылка](https://example.com)'),
+        }),
+      ),
+      splitView
+        ? h(
+            'div',
+            { className: 'kb-editor__pane' },
+            h('span', { className: 'kb-editor__pane-title' }, t('Форматированный текст')),
+            h('div', { className: 'kb-editor__preview' }, h(MarkdownView, { text: draftContent })),
+          )
+        : null,
+    ),
+    h(
+      'div',
+      { className: 'kb-row' },
+      h(
+        'button',
+        { type: 'submit', className: 'btn btn--primary', disabled: busy },
+        busy ? t('Сохранение…') : t('Сохранить'),
+      ),
+      h(
+        'button',
+        {
+          type: 'button',
+          className: 'btn btn--ghost',
+          onClick: () => {
+            setError('');
+            if (mode === 'create') {
+              setMode('view');
+            } else {
+              setMode('view');
+              void reloadPage();
+            }
+          },
+        },
+        t('Отмена'),
+      ),
+      h('span', { className: 'kb-muted' }, t('Сохранение создаёт новую версию в разработке.')),
+    ),
+  );
+
+  const versionOptions = page
+    ? page.versions.map((version) =>
+        h(
+          'option',
+          { key: version.version, value: String(version.version) },
+          `${t('Версия {0}', { 0: version.version })} · ${version.title}`,
+        ),
+      )
+    : [];
+
+  const versionRow = (version) => {
+    const isActive = version.version === page.active_version;
+    const hasAuthor = authorDraft.version === version.version;
+    return h(
+      'div',
+      {
+        key: version.version,
+        className: `kb-item${isActive ? ' kb-item--current' : ''}`,
+        style: { flexDirection: 'column', alignItems: 'stretch' },
+      },
+      h(
+        'div',
+        { className: 'kb-row', style: { justifyContent: 'space-between' } },
+        h(
+          'span',
+          { className: 'kb-item__main' },
+          h('strong', null, t('Версия {0}', { 0: version.version })),
+          statusBadge(version.status),
+          h('span', { className: 'kb-item__note' }, authorLabel(version)),
+          h('span', { className: 'kb-item__note' }, formatDate(version.created_at)),
+          version.version === page.version ? h('span', { className: 'kb-item__note' }, t('последняя')) : null,
+        ),
+        h(
+          'span',
+          { className: 'kb-page__actions' },
+          h(
+            'button',
+            { type: 'button', className: 'btn btn--ghost', onClick: () => void openVersion(version.version) },
+            t('Открыть'),
+          ),
+          canEdit && !isActive
+            ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'btn',
+                  disabled: busy,
+                  onClick: () => void patchVersion(version.version, { status: 'active' }),
+                },
+                t('Сделать действующей'),
+              )
+            : null,
+          canEdit && !isActive
+            ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'btn btn--ghost',
+                  disabled: busy,
+                  onClick: () =>
+                    void patchVersion(version.version, {
+                      status: version.status === 'review' ? 'draft' : 'review',
+                    }),
+                },
+                version.status === 'review' ? t('Вернуть в разработку') : t('На согласование'),
+              )
+            : null,
           h(
             'button',
             {
-              key: item.kind,
               type: 'button',
-              className: 'kb-toolbar__btn',
-              title: t(item.title),
-              'aria-label': t(item.title),
-              onClick: () => format(item.kind),
+              className: 'btn btn--ghost',
+              onClick: () => {
+                setCompareRight(String(version.version));
+                setCompareLeft(String(page.active_version));
+              },
             },
-            item.symbol,
+            t('Сравнить с действующей'),
           ),
-        ),
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'kb-toolbar__btn kb-toolbar__toggle',
-            'aria-pressed': splitView,
-            title: t('Форматированный текст рядом с исходником'),
-            onClick: () => setSplitView((value) => !value),
-          },
-          splitView ? `▣ ${t('Только текст')}` : `▤ ${t('Текст и просмотр')}`,
+          canEdit
+            ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'btn btn--ghost',
+                  onClick: () =>
+                    setAuthorDraft(
+                      authorDraft.version === version.version
+                        ? { version: 0, name: '' }
+                        : { version: version.version, name: version.author_name || '' },
+                    ),
+                },
+                t('Автор версии'),
+              )
+            : null,
+          canEdit && version.version !== page.version
+            ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'btn btn--ghost',
+                  disabled: busy,
+                  onClick: () => void restoreVersion(version.version),
+                },
+                t('Восстановить'),
+              )
+            : null,
+          canEdit && !isActive && page.versions.length > 1
+            ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'btn btn--ghost btn--danger',
+                  disabled: busy,
+                  onClick: () => void deleteVersion(version.version),
+                },
+                t('Удалить'),
+              )
+            : null,
         ),
       ),
-      h(
+      hasAuthor
+        ? h(
+            'form',
+            {
+              className: 'kb-row',
+              onSubmit: (event) => {
+                event.preventDefault();
+                void patchVersion(version.version, { author_name: authorDraft.name || null }).then(
+                  () => setAuthorDraft({ version: 0, name: '' }),
+                );
+              },
+            },
+            h('input', {
+              value: authorDraft.name,
+              onChange: (event) => setAuthorDraft({ version: version.version, name: event.target.value }),
+              placeholder: t('Автор версии'),
+              'aria-label': t('Автор версии'),
+              maxLength: 255,
+            }),
+            h('button', { type: 'submit', className: 'btn btn--primary', disabled: busy }, t('Сохранить автора')),
+          )
+        : null,
+    );
+  };
+
+  const diffView =
+    diff && diff.lines
+      ? h(
+          'div',
+          { className: 'kb-panel' },
+          h(
+            'p',
+            { className: 'kb-muted' },
+            `${t('Добавлено строк: {0}', { 0: diff.added })} · ${t('Удалено строк: {0}', { 0: diff.removed })}`,
+          ),
+          h(
+            'div',
+            { className: 'kb-diff' },
+            diff.lines.map((line, index) =>
+              h(
+                'div',
+                { key: index, className: `kb-diff__line kb-diff__line--${line.kind}` },
+                h('span', { className: 'kb-diff__num' }, line.left ? String(line.left) : ''),
+                h('span', { className: 'kb-diff__num' }, line.right ? String(line.right) : ''),
+                h('span', null, `${line.kind === 'add' ? '+ ' : line.kind === 'remove' ? '- ' : '  '}${line.text}`),
+              ),
+            ),
+          ),
+        )
+      : null;
+
+  const versionsPanel = page
+    ? h(
         'div',
-        { className: splitView ? 'kb-editor__split' : null },
+        { className: 'kb-panel' },
+        h(
+          'p',
+          { className: 'kb-muted' },
+          `${t('Действующая версия')}: ${page.active_version} (${t(STATUS_LABELS[page.active_status] || STATUS_LABELS.active)})`,
+          page.has_draft ? ` · ${t('есть версия в разработке')}` : '',
+        ),
         h(
           'div',
-          { className: 'kb-editor__pane' },
-          splitView ? h('span', { className: 'kb-editor__pane-title' }, t('Markdown')) : null,
-          h('textarea', {
-            ref: textareaRef,
-            className: 'kb-editor__textarea',
-            rows: 16,
-            value: draftContent,
-            onChange: (event) => setDraftContent(event.target.value),
-            placeholder: t('Markdown: # заголовок, **жирный**, [ссылка](https://example.com)'),
-          }),
+          { className: 'kb-list' },
+          page.versions.map((version) => versionRow(version)),
         ),
-        splitView
+        selectedVersion
           ? h(
               'div',
-              { className: 'kb-editor__pane' },
-              h('span', { className: 'kb-editor__pane-title' }, t('Форматированный текст')),
+              { className: 'kb-panel' },
+              h(
+                'div',
+                { className: 'kb-row', style: { justifyContent: 'space-between' } },
+                h(
+                  'strong',
+                  null,
+                  `${t('Версия {0}', { 0: selectedVersion.version })} · ${selectedVersion.title}`,
+                ),
+                h(
+                  'span',
+                  { className: 'kb-row' },
+                  statusBadge(selectedVersion.status),
+                  h('span', { className: 'kb-item__note' }, authorLabel(selectedVersion)),
+                  h(
+                    'button',
+                    { type: 'button', className: 'btn btn--ghost', onClick: () => setSelectedVersion(null) },
+                    t('Закрыть'),
+                  ),
+                ),
+              ),
               h(
                 'div',
                 { className: 'kb-editor__preview' },
-                h(MarkdownView, { text: draftContent }),
+                h(MarkdownView, { text: selectedVersion.content_md, withHeadingIds: false }),
               ),
             )
           : null,
-      ),
-      h(
-        'div',
-        { className: 'kb-editor__actions' },
+        h('h3', { className: 'kb-section-title' }, t('Сравнение версий')),
         h(
-          'button',
-          { type: 'submit', className: 'btn btn--primary', disabled: busy },
-          busy ? t('Сохранение…') : t('Сохранить'),
-        ),
-        h(
-          'button',
+          'form',
           {
-            type: 'button',
-            className: 'btn btn--ghost',
-            onClick: () => {
-              setError('');
-              if (mode === 'create') {
-                setMode('view');
-              } else {
-                setMode('view');
-              }
+            className: 'kb-row',
+            onSubmit: (event) => {
+              event.preventDefault();
+              void runCompare();
             },
           },
-          t('Отмена'),
+          h('span', { className: 'kb-muted' }, t('Было')),
+          h('select', {
+            value: compareLeft,
+            onChange: (event) => setCompareLeft(event.target.value),
+            'aria-label': t('Первая версия'),
+          }, versionOptions),
+          h('span', { className: 'kb-muted' }, t('Стало')),
+          h('select', {
+            value: compareRight,
+            onChange: (event) => setCompareRight(event.target.value),
+            'aria-label': t('Вторая версия'),
+          }, versionOptions),
+          h('button', { type: 'submit', className: 'btn btn--primary', disabled: busy }, t('Сравнить')),
+          diff
+            ? h(
+                'button',
+                { type: 'button', className: 'btn btn--ghost', onClick: () => setDiff(null) },
+                t('Скрыть'),
+              )
+            : null,
         ),
-      ),
-    );
-  } else if (page) {
-    mainContent = h(
-      'article',
-      { className: 'kb-page' },
-      h(
+        diffView,
+      )
+    : null;
+
+  const commentsPanel = page
+    ? h(
         'div',
-        { className: 'kb-page__head' },
+        { className: 'kb-panel' },
+        page.comments.length === 0
+          ? h('p', { className: 'kb-muted' }, t('Комментариев пока нет.'))
+          : h(
+              'div',
+              { className: 'kb-list' },
+              page.comments.map((comment) =>
+                h(
+                  'div',
+                  { key: comment.id, className: 'kb-comment' },
+                  h(
+                    'div',
+                    { className: 'kb-comment__head' },
+                    h('span', null, `${comment.author_id || t('Аноним')} · ${formatDate(comment.created_at)}`),
+                    comment.can_delete
+                      ? h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'btn btn--ghost btn--danger',
+                            onClick: () => void removeComment(comment.id),
+                            disabled: busy,
+                          },
+                          t('Удалить'),
+                        )
+                      : null,
+                  ),
+                  h('p', { className: 'kb-comment__body' }, comment.body),
+                ),
+              ),
+            ),
         h(
-          'div',
-          null,
-          h('h2', { className: 'kb-page__title' }, page.title),
+          'form',
+          { className: 'kb-panel', onSubmit: addComment },
+          h('textarea', {
+            value: commentText,
+            onChange: (event) => setCommentText(event.target.value),
+            placeholder: t('Комментарий к странице'),
+            'aria-label': t('Комментарий к странице'),
+            rows: 3,
+            maxLength: 5000,
+          }),
           h(
             'div',
-            { className: 'kb-page__meta' },
-            `${page.space_name} · ${t('Версия {0}', { 0: page.version })} · ${formatDate(page.updated_at)}`,
+            { className: 'kb-row' },
+            h(
+              'button',
+              { type: 'submit', className: 'btn btn--primary', disabled: busy || !commentText.trim() },
+              t('Отправить'),
+            ),
           ),
         ),
-        canEdit
-          ? h(
+      )
+    : null;
+
+  const refsPanel = page
+    ? h(
+        'div',
+        { className: 'kb-panel' },
+        h('h3', { className: 'kb-section-title' }, t('Связанные страницы')),
+        page.related.length === 0
+          ? h('p', { className: 'kb-muted' }, t('Связей пока нет.'))
+          : h(
               'div',
-              { className: 'kb-page__actions' },
-              h('button', { type: 'button', className: 'btn', onClick: startEdit, disabled: busy }, t('Изменить')),
-              h('button', { type: 'button', className: 'btn btn--ghost', onClick: deletePage, disabled: busy }, t('Удалить')),
+              { className: 'kb-chips' },
+              page.related.map((ref) =>
+                h(
+                  'span',
+                  { key: ref.id, className: 'kb-chip' },
+                  h(
+                    'a',
+                    {
+                      href: '#',
+                      onClick: (event) => {
+                        event.preventDefault();
+                        void openPage(ref.page_id);
+                      },
+                    },
+                    ref.page_title,
+                  ),
+                  canManagePage
+                    ? h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'kb-chip__remove',
+                          title: t('Убрать связь'),
+                          'aria-label': t('Убрать связь'),
+                          onClick: () => void removeRef(ref.id),
+                        },
+                        '×',
+                      )
+                    : null,
+                ),
+              ),
+            ),
+        canManagePage
+          ? h(
+              'form',
+              { className: 'kb-row', onSubmit: addRef },
+              h(
+                'select',
+                {
+                  value: refTarget,
+                  onChange: (event) => setRefTarget(event.target.value),
+                  'aria-label': t('Страница для связи'),
+                },
+                [
+                  h('option', { key: '', value: '' }, t('Выберите страницу')),
+                  ...pages
+                    .filter((item) => item.id !== page.id)
+                    .map((item) => h('option', { key: item.id, value: item.id }, item.title)),
+                ],
+              ),
+              h('button', { type: 'submit', className: 'btn btn--ghost', disabled: busy || !refTarget }, t('Связать')),
             )
           : null,
-      ),
-      h(
-        'section',
-        { className: 'kb-links' },
+        h('h3', { className: 'kb-section-title' }, t('Ссылаются на эту страницу')),
+        page.backlinks.length === 0
+          ? h('p', { className: 'kb-muted' }, t('Нет ссылок.'))
+          : h(
+              'div',
+              { className: 'kb-chips' },
+              page.backlinks.map((ref) =>
+                h(
+                  'span',
+                  { key: ref.id, className: 'kb-chip' },
+                  h(
+                    'a',
+                    {
+                      href: '#',
+                      onClick: (event) => {
+                        event.preventDefault();
+                        void openPage(ref.page_id);
+                      },
+                    },
+                    ref.page_title,
+                  ),
+                ),
+              ),
+            ),
+      )
+    : null;
+
+  const subjectPool = subjectType === 'user' ? subjects.users : subjects.groups;
+  const subjectName = (type, id) => {
+    if (type === 'user') {
+      const user = subjects.users.find((item) => item.id === id);
+      return user ? user.email || user.name || user.id : id;
+    }
+    const group = subjects.groups.find((item) => item.id === id);
+    return group ? group.name || group.id : id;
+  };
+
+  const rightsPanel = page
+    ? h(
+        'div',
+        { className: 'kb-panel' },
+        h(
+          'div',
+          { className: 'kb-row' },
+          h(
+            'button',
+            {
+              type: 'button',
+              className: `btn${aclTarget === 'page' ? ' btn--primary' : ' btn--ghost'}`,
+              onClick: () => setAclTarget('page'),
+            },
+            t('Права страницы'),
+          ),
+          page.folder_id
+            ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: `btn${aclTarget === 'folder' ? ' btn--primary' : ' btn--ghost'}`,
+                  onClick: () => setAclTarget('folder'),
+                },
+                t('Права папки «{0}»', { 0: page.folder_name || folderName(page.folder_id) }),
+              )
+            : null,
+        ),
+        h(
+          'p',
+          { className: 'kb-muted' },
+          aclTarget === 'folder'
+            ? t('Правила папки действуют на вложенные папки и страницы.')
+            : t('Без правил действуют права модуля. Права страницы не расширяют права модуля.'),
+        ),
+        !acl || !acl.entries
+          ? h('p', { className: 'kb-muted' }, t('Загрузка…'))
+          : acl.entries.length === 0
+            ? h('p', { className: 'kb-muted' }, t('Правил пока нет.'))
+            : h(
+                'div',
+                { className: 'kb-list' },
+                acl.entries.map((entry) =>
+                  h(
+                    'div',
+                    { key: entry.id, className: 'kb-item' },
+                    h(
+                      'span',
+                      { className: 'kb-item__main' },
+                      h('strong', null, subjectName(entry.subject_type, entry.subject_id)),
+                      h(
+                        'span',
+                        { className: 'kb-item__note' },
+                        entry.subject_type === 'user' ? t('Пользователь') : t('Группа'),
+                      ),
+                      h('span', { className: 'kb-item__note' }, t(ROLE_LABELS[entry.role] || entry.role)),
+                    ),
+                    canEdit && page.my_role !== 'viewer'
+                      ? h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'btn btn--ghost btn--danger',
+                            disabled: busy,
+                            onClick: () => void removeAcl(entry.id),
+                          },
+                          t('Убрать'),
+                        )
+                      : null,
+                  ),
+                ),
+              ),
+        canEdit
+          ? h(
+              'form',
+              { className: 'kb-row', onSubmit: addAcl },
+              h(
+                'select',
+                {
+                  value: subjectType,
+                  onChange: (event) => {
+                    setSubjectType(event.target.value);
+                    setSubjectId('');
+                  },
+                  'aria-label': t('Кому'),
+                },
+                h('option', { key: 'user', value: 'user' }, t('Пользователь')),
+                h('option', { key: 'group', value: 'group' }, t('Группа')),
+              ),
+              subjectPool.length > 0
+                ? h(
+                    'select',
+                    {
+                      value: subjectId,
+                      onChange: (event) => setSubjectId(event.target.value),
+                      'aria-label': t('Кто получает право'),
+                    },
+                    [
+                      h('option', { key: '', value: '' }, t('Выберите')),
+                      ...subjectPool.map((item) =>
+                        h(
+                          'option',
+                          { key: item.id, value: item.id },
+                          item.email || item.name || item.id,
+                        ),
+                      ),
+                    ],
+                  )
+                : h('input', {
+                    value: subjectId,
+                    onChange: (event) => setSubjectId(event.target.value),
+                    placeholder: subjectType === 'user' ? t('ID пользователя') : t('ID группы'),
+                    'aria-label': t('ID пользователя или группы'),
+                    maxLength: 36,
+                  }),
+              h(
+                'select',
+                {
+                  value: aclRole,
+                  onChange: (event) => setAclRole(event.target.value),
+                  'aria-label': t('Роль'),
+                },
+                h('option', { key: 'viewer', value: 'viewer' }, t('Чтение')),
+                h('option', { key: 'editor', value: 'editor' }, t('Правка')),
+              ),
+              h(
+                'button',
+                { type: 'submit', className: 'btn btn--primary', disabled: busy || !subjectId },
+                t('Дать право'),
+              ),
+            )
+          : null,
+      )
+    : null;
+
+  const linksPanel = page
+    ? h(
+        'div',
+        { className: 'kb-panel' },
         h('h3', { className: 'kb-section-title' }, t('Привязка к процессам')),
         page.links.length === 0
           ? h('p', { className: 'kb-muted' }, t('Страница пока не привязана к диаграмме.'))
           : h(
               'div',
-              { className: 'kb-links__list' },
+              { className: 'kb-chips' },
               page.links.map((link) => {
                 const url = diagramUrl(link.diagram_id, link.element_id || undefined);
                 const diagram = diagrams.find((item) => item.id === link.diagram_id);
                 const diagramName = diagram && diagram.title ? `«${diagram.title}»` : link.diagram_id;
                 const label = link.element_id
-                  ? t('Диаграмма {0}, элемент {1}', { 0: diagramName, 1: link.element_id })
-                  : t('Диаграмма {0}', { 0: diagramName });
+                  ? `${diagramName}, ${link.element_id}`
+                  : diagramName;
                 return h(
                   'span',
-                  { key: link.id, className: 'kb-link-chip' },
+                  { key: link.id, className: 'kb-chip' },
                   h('a', { href: url }, label),
-                  canEdit
+                  canManagePage
                     ? h(
                         'button',
                         {
                           type: 'button',
-                          className: 'kb-link-chip__remove',
+                          className: 'kb-chip__remove',
                           title: t('Убрать привязку'),
                           'aria-label': t('Убрать привязку'),
                           onClick: () => void removeLink(link.id),
@@ -1543,10 +2690,10 @@ export default function KbModule({ module }) {
                 );
               }),
             ),
-        canEdit
+        canManagePage
           ? h(
               'form',
-              { className: 'kb-links__form', onSubmit: saveLink },
+              { className: 'kb-row', onSubmit: saveLink },
               diagrams.length > 0
                 ? h(
                     'select',
@@ -1581,112 +2728,91 @@ export default function KbModule({ module }) {
               h('button', { type: 'submit', className: 'btn btn--ghost', disabled: busy }, t('Привязать')),
             )
           : null,
-      ),
-      selectedVersion
-        ? h(
-            'section',
-            { className: 'kb-version-panel' },
-            h(
-              'div',
-              { className: 'kb-version-panel__head' },
-              h(
-                'span',
-                null,
-                `${t('Версия {0}', { 0: selectedVersion.version })} · ${selectedVersion.title} · ${formatDate(selectedVersion.created_at)}`,
-              ),
-              h(
-                'div',
-                { className: 'kb-page__actions' },
-                canEdit
-                  ? h(
-                      'button',
-                      {
-                        type: 'button',
-                        className: 'btn btn--primary',
-                        disabled: busy,
-                        onClick: () => void restoreVersion(selectedVersion.version),
-                      },
-                      t('Восстановить'),
-                    )
-                  : null,
-                h(
-                  'button',
-                  { type: 'button', className: 'btn btn--ghost', onClick: () => setSelectedVersion(null) },
-                  t('Закрыть'),
-                ),
-              ),
-            ),
-            h(
-              'div',
-              { className: 'kb-version-panel__body' },
-              h(MarkdownView, { text: selectedVersion.content_md, withHeadingIds: false }),
-            ),
-          )
-        : null,
-      h('div', { className: 'kb-page__content' }, h(MarkdownView, { text: page.content_md })),
-      h(
-        'section',
-        { className: 'kb-versions' },
-        h(
+      )
+    : null;
+
+  const tabBodies = page
+    ? {
+        content: h(
           'div',
-          { className: 'kb-versions__head' },
-          h('h2', { className: 'kb-section-title' }, `${t('История версий')} (${page.versions.length})`),
+          { className: 'kb-panel' },
           h(
-            'span',
-            { className: 'kb-muted' },
-            `${t('Сейчас')}: ${t('Версия {0}', { 0: page.version })} · ${formatDate(page.updated_at)}`,
+            'div',
+            { className: 'kb-row' },
+            statusBadge(page.active_status),
+            h('span', { className: 'kb-muted' }, t('Действующая версия {0}', { 0: page.active_version })),
+            page.has_draft
+              ? h('span', { className: 'kb-muted' }, t('Есть версия в разработке: {0}', { 0: page.version }))
+              : null,
+          ),
+          h('div', { className: 'kb-page__content' }, h(MarkdownView, { text: page.active_content_md })),
+        ),
+        versions: versionsPanel,
+        comments: commentsPanel,
+        refs: h('div', { className: 'kb-panel' }, refsPanel, linksPanel),
+        rights: rightsPanel,
+      }
+    : {};
+
+  let mainContent;
+  if (mode === 'create' || mode === 'edit') {
+    mainContent = editor;
+  } else if (page) {
+    mainContent = h(
+      'article',
+      { className: 'kb-page' },
+      h(
+        'div',
+        { className: 'kb-page__head' },
+        h(
+          'div',
+          null,
+          h('h2', { className: 'kb-page__title' }, page.title),
+          h(
+            'div',
+            { className: 'kb-page__meta' },
+            `${page.space_name}`,
+            page.folder_name ? ` · ${page.folder_name}` : '',
+            ` · ${t('Версия {0}', { 0: page.version })}`,
+            ` · ${formatDate(page.updated_at)}`,
+            ` · ${t('Мои права')}: ${t(ROLE_LABELS[page.my_role] || page.my_role)}`,
           ),
         ),
         h(
           'div',
-          { className: 'kb-versions__list' },
-          page.versions.map((version) =>
-            h(
-              'div',
-              {
-                key: version.version,
-                className:
-                  version.version === page.version
-                    ? 'kb-versions__item kb-versions__item--current'
-                    : 'kb-versions__item',
-              },
-              h(
-                'span',
-                null,
-                `${t('Версия {0}', { 0: version.version })} · ${version.title} · ${formatDate(version.created_at)}`,
-              ),
-              h(
-                'div',
-                { className: 'kb-page__actions' },
-                version.version === page.version
-                  ? h('span', { className: 'kb-versions__badge' }, t('Текущая'))
-                  : null,
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'btn btn--ghost',
-                    onClick: () => void openVersion(version.version),
-                  },
-                  t('Открыть'),
-                ),
-                canEdit && version.version !== page.version
-                  ? h(
-                      'button',
-                      {
-                        type: 'button',
-                        className: 'btn btn--ghost',
-                        disabled: busy,
-                        onClick: () => void restoreVersion(version.version),
-                      },
-                      t('Восстановить'),
-                    )
-                  : null,
-              ),
-            ),
+          { className: 'kb-page__actions' },
+          h('button', { type: 'button', className: 'btn btn--ghost', onClick: closePage }, t('Закрыть')),
+          canEdit && canManagePage
+            ? h('button', { type: 'button', className: 'btn', onClick: startEdit, disabled: busy }, t('Изменить'))
+            : null,
+          canEdit && canManagePage
+            ? h(
+                'button',
+                { type: 'button', className: 'btn btn--ghost btn--danger', onClick: deletePage, disabled: busy },
+                t('Удалить'),
+              )
+            : null,
+        ),
+      ),
+      h(
+        'div',
+        { className: 'kb-tabs', role: 'tablist' },
+        TABS.map((item) =>
+          h(
+            'button',
+            {
+              key: item.id,
+              type: 'button',
+              role: 'tab',
+              'aria-selected': tab === item.id,
+              className: `kb-tab${tab === item.id ? ' kb-tab--active' : ''}`,
+              onClick: () => setTab(item.id),
+            },
+            t(item.title),
           ),
         ),
       ),
+      tabBodies[tab] || null,
     );
   } else {
     mainContent = h(
@@ -1698,13 +2824,13 @@ export default function KbModule({ module }) {
     );
   }
 
-  const toc = page && mode === 'view' ? page.toc : [];
+  const toc = page && mode === 'view' && tab === 'content' ? page.toc : [];
   const tocPanel = h(
     'aside',
     { className: 'kb-toc' },
     h('h2', { className: 'kb-section-title' }, t('Оглавление')),
     toc.length === 0
-      ? h('p', { className: 'kb-toc__empty' }, t('Нет заголовков'))
+      ? h('p', { className: 'kb-muted' }, t('Нет заголовков'))
       : h(
           'nav',
           { className: 'kb-toc__list', 'aria-label': t('Оглавление') },
@@ -1736,7 +2862,11 @@ export default function KbModule({ module }) {
         'div',
         null,
         h('h1', { className: 'kb__title' }, t('База знаний')),
-        h('p', { className: 'kb__subtitle' }, t('Документация процессов, регламенты и привязка к схемам')),
+        h(
+          'p',
+          { className: 'kb__subtitle' },
+          activeSpace ? `${activeSpace.name} · ${t('документы, версии и права доступа')}` : t('Документы, версии и права доступа'),
+        ),
       ),
       h(
         'div',
@@ -1764,7 +2894,7 @@ export default function KbModule({ module }) {
     h(
       'div',
       { className: 'kb__layout' },
-      sidebar,
+      h('aside', { className: 'kb__sidebar' }, spacesPanel, treePanel),
       h('main', { style: { minWidth: 0 } }, mainContent),
       tocPanel,
     ),
