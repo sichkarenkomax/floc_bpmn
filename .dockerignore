@@ -8,3 +8,12 @@ backend/.venv
 *.pyc
 .env
 .env.production
+# Файлы обновления: updater пишет .floc-update-state.json (и .tmp рядом) прямо в
+# каталог установки, а этот каталог — контекст сборки образа updater. Если файл
+# попадёт в контекст, docker может не найти его во время обхода и сборка падает:
+# "checking context: file (...) not found or excluded by .dockerignore".
+.floc-update-state*
+.floc-backup.tar.gz
+# Установленные модули и бэкапы живут в томах и каталогах хоста, не в образе.
+modules
+backups
