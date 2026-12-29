@@ -1296,9 +1296,11 @@ export function disableModule(moduleId: string): Promise<ModuleActionResult> {
   });
 }
 
-export function uninstallModule(moduleId: string): Promise<ModuleActionResult> {
+export function uninstallModule(moduleId: string, dropData = false): Promise<ModuleActionResult> {
   return request<ModuleActionResult>(`/admin/modules/${encodeURIComponent(moduleId)}/uninstall`, {
     method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ drop_data: dropData }),
   });
 }
 

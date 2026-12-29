@@ -1349,12 +1349,13 @@ export const EN: Record<string, string> = {
   'Каталог модулей недоступен.': 'Module catalog is unavailable.',
   'Не удалось загрузить список модулей': 'Could not load the module list',
   'Не удалось выполнить действие с модулем': 'Could not complete the module action',
-  'Модуль «{0}» установлен. Перезапустите backend, чтобы он включился.':
-    'Module “{0}” is installed. Restart the backend to enable it.',
-  'Модуль «{0}» выключен. Перезапустите backend.': 'Module “{0}” is disabled. Restart the backend.',
-  'Модуль «{0}» включён. Перезапустите backend.': 'Module “{0}” is enabled. Restart the backend.',
+  'Модуль «{0}» установлен и включён.': 'Module “{0}” is installed and enabled.',
+  'Модуль «{0}» выключен.': 'Module “{0}” is disabled.',
+  'Модуль «{0}» включён.': 'Module “{0}” is enabled.',
   'Модуль «{0}» удалён с сервера. Данные в БД сохранены.':
     'Module “{0}” was removed from the server. Data in the database is kept.',
+  'Модуль «{0}» удалён с сервера вместе с данными.':
+    'Module “{0}” was removed from the server together with its data.',
   включён: 'enabled',
   выключен: 'disabled',
   'есть обновление': 'update available',
@@ -1365,8 +1366,9 @@ export const EN: Record<string, string> = {
   'Обновляю…': 'Updating…',
   'Обновить до v{0}': 'Update to v{0}',
   Выключить: 'Disable',
-  'Удалить модуль «{0}»? Данные в БД останутся.':
-    'Remove module “{0}”? Data in the database will be kept.',
+  'Удалить модуль «{0}»?': 'Remove module “{0}”?',
+  'Удалить, данные сохранить': 'Remove, keep data',
+  'Удалить вместе с данными': 'Remove with data',
   'Да, удалить': 'Yes, remove',
   'Модуль не найден или выключен.': 'Module is not found or disabled.',
   'У модуля нет страницы интерфейса.': 'This module has no interface page.',
