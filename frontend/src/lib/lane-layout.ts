@@ -58,6 +58,30 @@ export function isHorizontalLane(lane: {
   return lane.di?.isHorizontal !== false;
 }
 
+/** Ширина полосы у края дорожки, где нажатие начинает перенос. */
+export const LANE_DRAG_GRIP = 12;
+
+/**
+ * Точка у самого края дорожки (или на её подписи) — место для переноса.
+ * В остальной части дорожки работает рамка выделения, как на полотне.
+ */
+export function isLaneGripPoint(
+  lane: { x: number; y: number; width: number; height: number },
+  isHorizontal: boolean,
+  point: { x: number; y: number },
+  depth = LANE_DRAG_GRIP,
+): boolean {
+  const insideX = point.x >= lane.x && point.x <= lane.x + lane.width;
+  const insideY = point.y >= lane.y && point.y <= lane.y + lane.height;
+  if (!insideX || !insideY) {
+    return false;
+  }
+  if (isHorizontal) {
+    return point.y - lane.y <= depth || lane.y + lane.height - point.y <= depth;
+  }
+  return point.x - lane.x <= depth || lane.x + lane.width - point.x <= depth;
+}
+
 export function laneGeometry(lane: {
   id: string;
   x: number;

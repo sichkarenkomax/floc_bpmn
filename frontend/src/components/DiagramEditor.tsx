@@ -193,6 +193,7 @@ import { SimulationTokens } from './SimulationTokens';
 import {
   collectLaneRoles,
   isHorizontalLane,
+  isLaneGripPoint,
   laneGeometry,
   planLaneMove,
   type LaneRole,
@@ -2076,23 +2077,51 @@ export function DiagramEditor({
       const element = elementId
         ? modeler.get<ElementRegistryLike>('elementRegistry').get(elementId)
         : undefined;
-      if (elementId && element?.type === 'bpmn:Lane') {
-        laneDrag = { element, startX: event.clientX, startY: event.clientY };
-        modeler.get<SelectionLike>('selection').select([element]);
-        // bpmn-js снимает выделение по click с уже выделенного элемента:
-        // без этого флага выбор дорожки сразу пропадал.
-        suppressSelectionClickRef.current = true;
-        document.addEventListener('mousemove', onLaneMove, true);
-        document.addEventListener('mouseup', onLaneUp, true);
-        event.preventDefault();
-        event.stopPropagation();
-        return;
+      // Дорожка: перенос начинается только у её края или на подписи. В
+      // остальной части дорожка ведёт себя как полотно — там начинается
+      // рамка выделения (1.10.1: раньше протяжка внутри дорожки тянула её).
+      const isLaneLabel = element?.type === 'label' && element.labelTarget?.type === 'bpmn:Lane';
+      const laneElement =
+        element?.type === 'bpmn:Lane' ? element : isLaneLabel ? element.labelTarget : undefined;
+      if (laneElement) {
+        const viewbox = modeler.get<CanvasLike>('canvas').viewbox();
+        const hostRect = host.getBoundingClientRect();
+        const scale = viewbox.scale || 1;
+        const point = {
+          x: viewbox.x + (event.clientX - hostRect.left) / scale,
+          y: viewbox.y + (event.clientY - hostRect.top) / scale,
+        };
+        const grip =
+          isLaneLabel ||
+          isLaneGripPoint(
+            {
+              x: laneElement.x ?? 0,
+              y: laneElement.y ?? 0,
+              width: laneElement.width ?? 0,
+              height: laneElement.height ?? 0,
+            },
+            isHorizontalLane(laneElement),
+            point,
+          );
+        if (grip) {
+          laneDrag = { element: laneElement, startX: event.clientX, startY: event.clientY };
+          modeler.get<SelectionLike>('selection').select([laneElement]);
+          // bpmn-js снимает выделение по click с уже выделенного элемента:
+          // без этого флага выбор дорожки сразу пропадал.
+          suppressSelectionClickRef.current = true;
+          document.addEventListener('mousemove', onLaneMove, true);
+          document.addEventListener('mouseup', onLaneUp, true);
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
       }
-      // Фон пула ведёт себя как полотно (1.9.4): в режиме выделения клик по
-      // нему начинает рамку, а не тянет пул. Шапка/подпись пула остаются
-      // элементом и продолжают перетаскивать его.
+      // Фон пула и фон дорожки ведут себя как полотно (1.9.4): в режиме
+      // выделения клик по ним начинает рамку, а не тянет пул. Шапка/подпись
+      // пула остаются элементом и продолжают перетаскивать его.
       const isPoolBackground = element?.type === 'bpmn:Participant';
-      if (elementId && element !== rootElement && !isPoolBackground) {
+      const isLaneBackground = element?.type === 'bpmn:Lane';
+      if (elementId && element !== rootElement && !isPoolBackground && !isLaneBackground) {
         return;
       }
       drag = {

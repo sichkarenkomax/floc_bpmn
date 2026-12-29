@@ -2029,6 +2029,13 @@ self-hosted через Docker; целевые пользователи — би�
   этого `latest` указывал на `v0.2`, так как у `v0.3` не было release-объекта).
   Проверки: CI PR (backend, frontend, миграции, образы, CodeQL),
   `docker compose config` production-профиля, `bash -n scripts/*.sh`.
+- **29.12.2026 (выпуск `v0.6.8`)** — версия поднята до 0.6.8
+  (`pyproject.toml`, `uv.lock`, `package.json`, `package-lock.json`,
+  `config.py`, `test_health.py`, `.env.example`, бейдж рельса), релиз-ноты —
+  `docs/releases/v0.6.8.md`. Перенос дорожки начинается только у края
+  дорожки (12 px) и на подписи, в остальной части работает рамка выделения.
+  `scripts/update.sh` возвращает прежние права и владельца каталога
+  установки после распаковки архива GitHub.
 - **29.12.2026 (выпуск `v0.6.7`)** — версия поднята до 0.6.7
   (`pyproject.toml`, `uv.lock`, `package.json`, `package-lock.json`,
   `config.py`, `test_health.py`, `.env.example`, бейдж рельса), релиз-ноты —
