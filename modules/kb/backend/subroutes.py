@@ -85,22 +85,43 @@ async def _page_for_edit(session: AsyncSession, principal: Principal, page_id: s
     return page
 
 
-async def _version(session: AsyncSession, page_id: str, version_number: int) -> KbPageVersion:
-    version = await session.scalar(
+async def _version(
+    session: AsyncSession, page_id: str, version: int, revision: int = 0
+) -> KbPageVersion:
+    row = await session.scalar(
         select(KbPageVersion).where(
             KbPageVersion.page_id == page_id,
-            KbPageVersion.version == version_number,
+            KbPageVersion.version == version,
+            KbPageVersion.revision == revision,
         )
     )
-    if version is None:
+    if row is None:
         raise _not_found("VersionNotFound", "версия страницы не найдена")
-    return version
+    return row
+
+
+def parse_version_key(raw: str) -> tuple[int, int]:
+    """Разобрать метку версии: `3` — действующая, `3.2` — вторая редакция."""
+    text = raw.strip().lower().removeprefix("v")
+    head, _, tail = text.partition(".")
+    try:
+        version = int(head)
+        revision = int(tail) if tail else 0
+    except ValueError:
+        raise _not_found("VersionNotFound", "версия страницы не найдена") from None
+    if version < 1 or revision < 0:
+        raise _not_found("VersionNotFound", "версия страницы не найдена")
+    return version, revision
 
 
 async def _version_info(session: AsyncSession, version: KbPageVersion) -> VersionInfo:
     names = await user_names(session, [version.author_id or ""])
     return VersionInfo(
         version=version.version,
+        revision=version.revision,
+        label=f"{version.version}"
+        if version.revision <= 0
+        else f"{version.version}.{version.revision}",
         title=version.title,
         content_md=version.content_md,
         author_id=version.author_id,
@@ -191,37 +212,52 @@ async def page_comments(
 
 
 @router.get(
-    "/pages/{page_id}/versions/{version_number}",
+    "/pages/{page_id}/versions/{version_key}",
     response_model=VersionInfo,
-    summary="Текст выбранной версии",
+    summary="Текст выбранной версии или её редакции",
     dependencies=[Depends(_READ)],
 )
 async def get_version(
     page_id: str,
-    version_number: int,
+    version_key: str,
     session: AsyncSession = Depends(get_session),
     principal: Principal = Depends(_READ),
 ) -> VersionInfo:
     page = await _page(session, principal, page_id)
-    return await _version_info(session, await _version(session, page.id, version_number))
+    return await _version_info(session, await _version(session, page.id, *parse_version_key(version_key)))
 
 
 @router.patch(
-    "/pages/{page_id}/versions/{version_number}",
+    "/pages/{page_id}/versions/{version_key}",
     response_model=VersionInfo,
-    summary="Задать статус версии и её автора",
+    summary="Задать статус, номер редакции и автора версии",
 )
 async def update_version(
     page_id: str,
-    version_number: int,
+    version_key: str,
     payload: VersionUpdate,
     session: AsyncSession = Depends(get_session),
     principal: Principal = Depends(_EDIT),
 ) -> VersionInfo:
     page = await _page_for_edit(session, principal, page_id)
-    version = await _version(session, page.id, version_number)
+    version = await _version(session, page.id, *parse_version_key(version_key))
     if "author_name" in payload.model_fields_set:
         version.author_name = payload.author_name
+    if payload.revision is not None and payload.revision != version.revision:
+        if version.status == ACTIVE or (version.revision == 0 and version.version == page.active_version):
+            raise _conflict("VersionActive", "у действующей версии номер редакции не меняют")
+        taken = await session.scalar(
+            select(func.count())
+            .select_from(KbPageVersion)
+            .where(
+                KbPageVersion.page_id == page.id,
+                KbPageVersion.version == version.version,
+                KbPageVersion.revision == payload.revision,
+            )
+        )
+        if int(taken or 0) > 0:
+            raise _conflict("VersionRevision", "редакция с таким номером уже есть")
+        version.revision = payload.revision
     if payload.status is not None and payload.status != version.status:
         new_status = payload.status
         if new_status not in VERSION_STATUSES:
@@ -234,11 +270,19 @@ async def update_version(
         if new_status == ACTIVE:
             await session.execute(
                 KbPageVersion.__table__.update()
-                .where(KbPageVersion.page_id == page.id, KbPageVersion.version != version.version)
+                .where(KbPageVersion.page_id == page.id, KbPageVersion.status == ACTIVE)
                 .values(status=DRAFT)
             )
-            page.active_version = version.version
-            page.version = max(page.version, version.version)
+            last = await session.scalar(
+                select(func.max(KbPageVersion.version)).where(
+                    KbPageVersion.page_id == page.id
+                )
+            )
+            major = int(last or 0) + 1
+            version.version = major
+            version.revision = 0
+            page.active_version = major
+            page.version = major
         version.status = new_status
     await session.commit()
     await session.refresh(version)
@@ -246,19 +290,19 @@ async def update_version(
 
 
 @router.delete(
-    "/pages/{page_id}/versions/{version_number}",
+    "/pages/{page_id}/versions/{version_key}",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Удалить версию",
+    summary="Удалить версию или редакцию",
 )
 async def delete_version(
     page_id: str,
-    version_number: int,
+    version_key: str,
     session: AsyncSession = Depends(get_session),
     principal: Principal = Depends(_EDIT),
 ) -> Response:
     page = await _page_for_edit(session, principal, page_id)
-    version = await _version(session, page.id, version_number)
-    if version.version == page.active_version:
+    version = await _version(session, page.id, *parse_version_key(version_key))
+    if version.version == page.active_version and version.revision == 0:
         raise _conflict("VersionActive", "нельзя удалить действующую версию")
     total = await session.scalar(
         select(func.count()).select_from(KbPageVersion).where(KbPageVersion.page_id == page.id)
@@ -278,14 +322,14 @@ async def delete_version(
 )
 async def compare_versions(
     page_id: str,
-    left: int = Query(ge=1),
-    right: int = Query(ge=1),
+    left: str = Query(description="Метка версии слева, например 1 или 1.2"),
+    right: str = Query(description="Метка версии справа, например 2"),
     session: AsyncSession = Depends(get_session),
     principal: Principal = Depends(_READ),
 ) -> VersionDiff:
     page = await _page(session, principal, page_id)
-    left_version = await _version(session, page.id, left)
-    right_version = await _version(session, page.id, right)
+    left_version = await _version(session, page.id, *parse_version_key(left))
+    right_version = await _version(session, page.id, *parse_version_key(right))
     left_lines = left_version.content_md.splitlines()
     right_lines = right_version.content_md.splitlines()
     matcher = difflib.SequenceMatcher(a=left_lines, b=right_lines)
@@ -324,18 +368,18 @@ async def compare_versions(
 
 
 @router.post(
-    "/pages/{page_id}/versions/{version_number}/restore",
+    "/pages/{page_id}/versions/{version_key}/restore",
     response_model=VersionInfo,
     summary="Восстановить версию как новую в разработке",
 )
 async def restore_version(
     page_id: str,
-    version_number: int,
+    version_key: str,
     session: AsyncSession = Depends(get_session),
     principal: Principal = Depends(_EDIT),
 ) -> VersionInfo:
     page = await _page_for_edit(session, principal, page_id)
-    source = await _version(session, page.id, version_number)
+    source = await _version(session, page.id, *parse_version_key(version_key))
     from .routes import _save_new_version
 
     created = await _save_new_version(session, page, principal)

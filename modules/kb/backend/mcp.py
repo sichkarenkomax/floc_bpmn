@@ -33,17 +33,34 @@ def _text(arguments: dict[str, Any], key: str) -> str:
     return value.strip() if isinstance(value, str) else ""
 
 
+def _label(version: int, revision: int) -> str:
+    """Метка версии: `1` у действующей, `1.2` у второй редакции."""
+    return f"{version}" if revision <= 0 else f"{version}.{revision}"
+
+
 def _page_summary(page: KbPage, space: KbSpace | None) -> dict[str, Any]:
     return {
         "id": page.id,
         "space_id": page.space_id,
         "space": space.name if space is not None else None,
         "title": page.title,
-        "version": page.version,
+        "version": page.active_version,
         "active_version": page.active_version,
+        "active_label": _label(page.active_version, 0),
         "updated_at": page.updated_at.isoformat() if page.updated_at else None,
         "updated_by": page.updated_by,
     }
+
+
+async def _next_revision(session: AsyncSession, page: KbPage) -> int:
+    """Следующий номер редакции действующей версии."""
+    value = await session.scalar(
+        select(func.max(KbPageVersion.revision)).where(
+            KbPageVersion.page_id == page.id,
+            KbPageVersion.version == page.active_version,
+        )
+    )
+    return int(value or 0) + 1
 
 
 async def _active_content(session: AsyncSession, page: KbPage) -> tuple[KbPageVersion | None, str]:
@@ -51,6 +68,7 @@ async def _active_content(session: AsyncSession, page: KbPage) -> tuple[KbPageVe
         select(KbPageVersion).where(
             KbPageVersion.page_id == page.id,
             KbPageVersion.version == page.active_version,
+            KbPageVersion.revision == 0,
         )
     )
     return version, version.content_md if version is not None else page.content_md
@@ -59,10 +77,10 @@ async def _active_content(session: AsyncSession, page: KbPage) -> tuple[KbPageVe
 async def _latest_content(session: AsyncSession, page: KbPage) -> tuple[KbPageVersion | None, str]:
     """Последняя версия страницы: с ней работает правка."""
     version = await session.scalar(
-        select(KbPageVersion).where(
-            KbPageVersion.page_id == page.id,
-            KbPageVersion.version == page.version,
-        )
+        select(KbPageVersion)
+        .where(KbPageVersion.page_id == page.id)
+        .order_by(KbPageVersion.version.desc(), KbPageVersion.revision.desc())
+        .limit(1)
     )
     return version, version.content_md if version is not None else page.content_md
 
@@ -150,7 +168,13 @@ async def get_page(session: AsyncSession, principal: Principal, arguments: dict[
         "active_title": active.title if active is not None else page.title,
         "active_content_md": active_content,
         "active_status": active.status if active is not None else ACTIVE,
-        "has_draft": page.version > page.active_version,
+        "has_draft": page.content_md != active_content or bool(
+            await session.scalar(
+                select(func.count())
+                .select_from(KbPageVersion)
+                .where(KbPageVersion.page_id == page.id, KbPageVersion.status != ACTIVE)
+            )
+        ),
         "created_at": page.created_at.isoformat() if page.created_at else None,
     }
 
@@ -199,6 +223,7 @@ async def create_page(
         KbPageVersion(
             page_id=page.id,
             version=1,
+            revision=0,
             title=title,
             content_md=content,
             author_id=principal.id,
@@ -246,13 +271,13 @@ async def update_page(
     now = datetime.now(UTC)
     page.title = new_title
     page.content_md = new_content
-    page.version += 1
     page.updated_by = principal.id
     page.updated_at = now
     session.add(
         KbPageVersion(
             page_id=page.id,
-            version=page.version,
+            version=page.active_version,
+            revision=await _next_revision(session, page),
             title=new_title,
             content_md=new_content,
             author_id=principal.id,

@@ -22,7 +22,7 @@ from sqlalchemy.pool import StaticPool
 API = "/api/v1"
 PASSWORD = "correct-horse-battery"
 REPO_ROOT = Path(__file__).resolve().parents[2]
-MODULES = {"kb": "0.4.0", "mcp": "0.3.0"}
+MODULES = {"kb": "0.5.0", "mcp": "0.3.0"}
 
 
 def _install(tmp_path: Path) -> Settings:
@@ -167,7 +167,7 @@ async def test_kb_tools_are_served_by_mcp(tmp_path: Path) -> None:
             )
             assert updated.status_code == 200
             updated_page = json.loads(updated.json()["result"]["content"][0]["text"])
-            assert updated_page["version"] == 2
+            assert updated_page["version"] == 1
             assert updated_page["title"] == "Регламент"
 
             fetched = await api.post(

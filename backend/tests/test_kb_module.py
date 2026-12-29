@@ -21,7 +21,7 @@ from sqlalchemy.pool import StaticPool
 
 API = "/api/v1"
 MODULE_ID = "kb"
-MODULE_VERSION = "0.4.0"
+MODULE_VERSION = "0.5.0"
 PASSWORD = "correct-horse-battery"
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MODULE_ROOT = REPO_ROOT / "modules" / MODULE_ID
@@ -93,7 +93,7 @@ def test_kb_module_manifest_and_files() -> None:
         json.loads((MODULE_ROOT / "module.json").read_text(encoding="utf-8"))
     )
     assert manifest.id == "kb"
-    assert manifest.version == "0.4.0"
+    assert manifest.version == "0.5.0"
     assert [item.key for item in manifest.permissions] == ["kb.read", "kb.edit"]
     assert manifest.compatible_with("0.7.3")
     assert manifest.icon is not None
@@ -232,25 +232,32 @@ async def test_kb_pages_versions_links_permissions(tmp_path: Path) -> None:
             )
             assert updated.status_code == 200, updated.text
             updated_page: dict[str, Any] = updated.json()
-            assert updated_page["version"] == 2
+            # Счётчик считает только действующие версии: номер не вырос.
+            assert updated_page["version"] == 1
             assert updated_page["title"] == "Согласование договора (v2)"
             # Просмотр показывает действующую версию, правка — черновик.
             assert updated_page["active_version"] == 1
+            assert updated_page["active_label"] == "1"
+            assert updated_page["draft_label"] == "1.1"
+            assert updated_page["next_version_label"] == "1.2"
             assert updated_page["has_draft"] is True
             assert [item["text"] for item in updated_page["toc"]] == ["Регламент", "Шаги", "Итог"]
             assert "Регламент" in updated_page["active_content_md"]
             assert len(updated_page["versions"]) == 2
+            assert [item["label"] for item in updated_page["versions"]] == ["1.1", "1"]
             draft_status = [item["status"] for item in updated_page["versions"]]
             assert draft_status == ["draft", "active"]
 
-            # Версию 2 делаем действующей и задаём автора.
+            # Редакцию 1.1 делаем действующей: она становится версией 2.
             promoted = await api.patch(
-                f"{API}/kb/pages/{page_id}/versions/2",
+                f"{API}/kb/pages/{page_id}/versions/1.1",
                 json={"status": "active", "author_name": "Иванов И. И."},
                 headers=reader_h,
             )
             assert promoted.status_code == 200, promoted.text
             assert promoted.json()["status"] == "active"
+            assert promoted.json()["label"] == "2"
+            assert promoted.json()["revision"] == 0
             assert promoted.json()["author_name"] == "Иванов И. И."
             after_promote = await api.get(f"{API}/kb/pages/{page_id}", headers=reader_h)
             promoted_page: dict[str, Any] = after_promote.json()
@@ -262,7 +269,7 @@ async def test_kb_pages_versions_links_permissions(tmp_path: Path) -> None:
             # Сравнение версий: строка «Новый» добавлена, «Регламент» убрана.
             diff = await api.get(
                 f"{API}/kb/pages/{page_id}/compare",
-                params={"left": 1, "right": 2},
+                params={"left": "1", "right": "2"},
                 headers=reader_h,
             )
             assert diff.status_code == 200, diff.text
@@ -292,23 +299,42 @@ async def test_kb_pages_versions_links_permissions(tmp_path: Path) -> None:
             assert "Регламент" in first_version.json()["content_md"]
             versions = await api.get(f"{API}/kb/pages/{page_id}/versions", headers=reader_h)
             assert versions.status_code == 200
-            assert [item["version"] for item in versions.json()] == [2, 1]
+            assert [item["label"] for item in versions.json()] == ["2", "1"]
 
             restored = await api.post(
                 f"{API}/kb/pages/{page_id}/versions/1/restore", headers=reader_h
             )
             assert restored.status_code == 200, restored.text
             restored_version: dict[str, Any] = restored.json()
-            assert restored_version["version"] == 3
+            # Восстановление даёт редакцию действующей версии 2.
+            assert restored_version["version"] == 2
+            assert restored_version["label"] == "2.1"
             assert restored_version["status"] == "draft"
             assert restored_version["title"] == "Согласование договора"
             assert "# не заголовок" in restored_version["content_md"]
             # Восстановление не меняет действующую версию само по себе.
             restored_page = (await api.get(f"{API}/kb/pages/{page_id}", headers=reader_h)).json()
             assert restored_page["active_version"] == 2
-            assert restored_page["version"] == 3
+            assert restored_page["version"] == 2
+            assert restored_page["draft_label"] == "2.1"
+
+            # Номер редакции можно задать вручную, например через точку.
+            renamed = await api.patch(
+                f"{API}/kb/pages/{page_id}/versions/2.1",
+                json={"revision": 3},
+                headers=reader_h,
+            )
+            assert renamed.status_code == 200, renamed.text
+            assert renamed.json()["label"] == "2.3"
+            # У действующей версии номер редакции не меняют.
+            active_revision = await api.patch(
+                f"{API}/kb/pages/{page_id}/versions/2",
+                json={"revision": 4},
+                headers=reader_h,
+            )
+            assert active_revision.status_code == 409
             # Чужую версию в разработке можно удалить.
-            dropped = await api.delete(f"{API}/kb/pages/{page_id}/versions/3", headers=reader_h)
+            dropped = await api.delete(f"{API}/kb/pages/{page_id}/versions/2.3", headers=reader_h)
             assert dropped.status_code == 204
 
             # Поиск: по заголовку и тексту; код-блок не попадает в оглавление.
