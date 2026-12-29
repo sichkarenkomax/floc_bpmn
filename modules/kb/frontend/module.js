@@ -573,47 +573,47 @@ const STYLES = `
 .kb-search-scope { display: inline-flex; align-items: center; gap: 5px; color: var(--text-muted); font-size: 12px; cursor: pointer; }
 .kb-search-scope input { padding: 0; }
 .kb input, .kb select, .kb textarea, .kb button { font: inherit; color: var(--text); }
-.kb input, .kb select, .kb textarea { padding: 7px 9px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); }
+.kb input, .kb select, .kb textarea { padding: 7px 9px; border: 1px solid var(--border-strong); border-radius: 0; background: var(--surface); }
 .kb input:focus-visible, .kb select:focus-visible, .kb textarea:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 .kb textarea { resize: vertical; width: 100%; }
 .kb__layout { display: grid; grid-template-columns: 250px minmax(0, 1fr) 200px; gap: 16px; align-items: start; min-height: 0; }
 .kb__sidebar, .kb-page, .kb-editor, .kb-toc { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.kb__sidebar, .kb-page, .kb-editor, .kb-toc { padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.kb__sidebar, .kb-page, .kb-editor, .kb-toc { padding: 14px; border: 1px solid var(--border); border-radius: 0; background: var(--surface); }
 .kb-section-title { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); }
 .kb-spaces { display: flex; flex-direction: column; gap: 4px; }
 .kb-space { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.kb-space__btn { flex: 1; padding: 6px 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; text-align: left; cursor: pointer; }
+.kb-space__btn { flex: 1; padding: 6px 8px; border: 1px solid transparent; border-radius: 0; background: transparent; text-align: left; cursor: pointer; }
 .kb-space__btn:hover { background: var(--surface-muted); }
 .kb-space__btn--active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .kb-space__count { color: var(--text-subtle); font-size: 11px; }
 .kb-space__desc { display: block; overflow: hidden; color: var(--text-subtle); font-size: 11px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 .kb-space__actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.kb-space-edit { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-muted); }
+.kb-space-edit { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding: 8px; border: 1px solid var(--border); border-radius: 0; background: var(--surface-muted); }
 .kb-space-edit input, .kb-space-edit textarea { width: 100%; }
 .kb-form-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .kb-form-row input { flex: 1; min-width: 110px; }
 .kb-pages { display: flex; flex-direction: column; gap: 4px; overflow: auto; max-height: 60vh; }
-.kb-page-item { display: flex; flex-direction: column; gap: 2px; padding: 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; text-align: left; cursor: pointer; }
+.kb-page-item { display: flex; flex-direction: column; gap: 2px; padding: 8px; border: 1px solid transparent; border-radius: 0; background: transparent; text-align: left; cursor: pointer; }
 .kb-page-item:hover { background: var(--surface-muted); }
 .kb-page-item--active { border-color: var(--accent); background: var(--accent-soft); }
 .kb-page-item__title { font-weight: 600; }
 .kb-page-item__snippet { color: var(--text-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .kb-page-item__meta { color: var(--text-subtle); font-size: 11px; }
 .kb-muted { margin: 0; color: var(--text-muted); font-size: 12.5px; }
-.kb-error { margin: 0; padding: 8px 10px; border: 1px solid var(--error-border, var(--border)); border-radius: 8px; background: var(--error-soft, var(--surface-muted)); color: var(--error); font-size: 13px; }
+.kb-error { margin: 0; padding: 8px 10px; border: 1px solid var(--error-border, var(--border)); border-radius: 0; background: var(--error-soft, var(--surface-muted)); color: var(--error); font-size: 13px; }
 .kb-page__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .kb-page__title { margin: 0; font-size: 19px; line-height: 1.25; }
 .kb-page__meta { margin-top: 4px; color: var(--text-muted); font-size: 12px; }
 .kb-page__actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.kb .btn { padding: 6px 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); font-size: 12.5px; cursor: pointer; }
+.kb .btn { padding: 6px 10px; border: 1px solid var(--border-strong); border-radius: 0; background: var(--surface); font-size: 12.5px; cursor: pointer; }
 .kb .btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .kb .btn:disabled { opacity: 0.55; cursor: default; }
 .kb .btn--primary { border-color: var(--accent); background: var(--accent); color: var(--accent-contrast); }
 .kb .btn--primary:hover:not(:disabled) { background: var(--accent-hover); color: var(--accent-contrast); }
 .kb .btn--ghost { background: transparent; }
-.kb-links { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-muted); }
+.kb-links { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 0; background: var(--surface-muted); }
 .kb-links__list { display: flex; flex-wrap: wrap; gap: 6px; }
-.kb-link-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px 3px 8px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); font-size: 12px; }
+.kb-link-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px 3px 8px; border: 1px solid var(--border); border-radius: 0; background: var(--surface); font-size: 12px; }
 .kb-link-chip a { color: var(--accent); text-decoration: none; }
 .kb-link-chip a:hover { text-decoration: underline; }
 .kb-link-chip__remove { padding: 0 4px; border: 0; background: transparent; color: var(--text-muted); cursor: pointer; font-size: 14px; line-height: 1; }
@@ -622,21 +622,27 @@ const STYLES = `
 .kb-links__form input, .kb-links__form select { flex: 1; min-width: 120px; }
 .kb-page__content { padding-top: 4px; }
 .kb-versions { margin-top: 6px; border-top: 1px solid var(--border); padding-top: 10px; }
-.kb-versions summary { cursor: pointer; color: var(--text-muted); font-size: 12.5px; }
+.kb-versions__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
 .kb-versions__list { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
-.kb-versions__item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 8px; border-radius: 6px; background: var(--surface-muted); font-size: 12; }
-.kb-version-panel { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--accent); border-radius: 10px; background: var(--accent-soft); }
+.kb-versions__item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 8px; border-radius: 0; background: var(--surface-muted); font-size: 12px; }
+.kb-versions__item--current { border-left: 3px solid var(--accent); background: var(--accent-soft); }
+.kb-versions__badge { padding: 1px 6px; border: 1px solid var(--accent); color: var(--accent); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+.kb-version-panel { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--accent); border-radius: 0; background: var(--accent-soft); }
 .kb-version-panel__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.kb-version-panel__body { max-height: 320px; overflow: auto; padding: 8px; border-radius: 8px; background: var(--surface); }
+.kb-version-panel__body { max-height: 320px; overflow: auto; padding: 8px; border-radius: 0; background: var(--surface); }
 .kb-editor__field { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--text-muted); }
 .kb-editor__field input { color: var(--text); font-size: 15px; }
 .kb-toolbar { display: flex; flex-wrap: wrap; gap: 4px; }
-.kb-toolbar__btn { min-width: 30px; padding: 4px 7px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-muted); cursor: pointer; font-size: 12px; }
+.kb-toolbar__btn { min-width: 30px; padding: 4px 7px; border: 1px solid var(--border); border-radius: 0; background: var(--surface-muted); cursor: pointer; font-size: 12px; }
 .kb-toolbar__btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .kb-toolbar__btn:disabled { opacity: 0.45; cursor: default; }
 .kb-toolbar__toggle { margin-left: auto; }
 .kb-editor__textarea { min-height: 320px; font-family: var(--font-mono); font-size: 13px; line-height: 1.5; }
-.kb-editor__preview { min-height: 320px; max-height: 60vh; overflow: auto; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-muted); }
+.kb-editor__preview { min-height: 320px; max-height: 60vh; overflow: auto; padding: 10px; border: 1px solid var(--border); border-radius: 0; background: var(--surface-muted); }
+.kb-editor__split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+@media (max-width: 1100px) { .kb-editor__split { grid-template-columns: minmax(0, 1fr); } }
+.kb-editor__pane { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.kb-editor__pane-title { color: var(--text-muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; }
 .kb-editor__actions { display: flex; gap: 8px; }
 .kb-toc { position: sticky; top: 12px; }
 .kb-toc__list { display: flex; flex-direction: column; gap: 3px; }
@@ -647,7 +653,7 @@ const STYLES = `
 .kb-toc__link--l3 { padding-left: 16px; }
 .kb-toc__link--l4, .kb-toc__link--l5, .kb-toc__link--l6 { padding-left: 24px; font-size: 12px; }
 .kb-toc__empty { margin: 0; color: var(--text-subtle); font-size: 12px; }
-.kb-empty { padding: 18px; border: 1px dashed var(--border-strong); border-radius: 12px; color: var(--text-muted); text-align: center; }
+.kb-empty { padding: 18px; border: 1px dashed var(--border-strong); border-radius: 0; color: var(--text-muted); text-align: center; }
 @media (max-width: 1000px) {
   .kb__layout { grid-template-columns: 1fr; }
   .kb-toc { position: static; order: 3; }
@@ -744,7 +750,7 @@ export default function KbModule({ module }) {
   const [draftTitle, setDraftTitle] = useState('');
   const [draftContent, setDraftContent] = useState('');
   const [draftSpaceId, setDraftSpaceId] = useState('');
-  const [previewMode, setPreviewMode] = useState(false);
+  const [splitView, setSplitView] = useState(true);
   const [selectedVersion, setSelectedVersion] = useState(null);
   const [linkDiagram, setLinkDiagram] = useState('');
   const [linkElement, setLinkElement] = useState('');
@@ -1403,7 +1409,6 @@ export default function KbModule({ module }) {
               className: 'kb-toolbar__btn',
               title: t(item.title),
               'aria-label': t(item.title),
-              disabled: previewMode,
               onClick: () => format(item.kind),
             },
             item.symbol,
@@ -1414,19 +1419,21 @@ export default function KbModule({ module }) {
           {
             type: 'button',
             className: 'kb-toolbar__btn kb-toolbar__toggle',
-            'aria-pressed': previewMode,
-            onClick: () => setPreviewMode((value) => !value),
+            'aria-pressed': splitView,
+            title: t('Форматированный текст рядом с исходником'),
+            onClick: () => setSplitView((value) => !value),
           },
-          previewMode ? `✎ ${t('Редактировать')}` : `👁 ${t('Предпросмотр')}`,
+          splitView ? `▣ ${t('Только текст')}` : `▤ ${t('Текст и просмотр')}`,
         ),
       ),
-      previewMode
-        ? h(
-            'div',
-            { className: 'kb-editor__preview' },
-            h(MarkdownView, { text: draftContent }),
-          )
-        : h('textarea', {
+      h(
+        'div',
+        { className: splitView ? 'kb-editor__split' : null },
+        h(
+          'div',
+          { className: 'kb-editor__pane' },
+          splitView ? h('span', { className: 'kb-editor__pane-title' }, t('Markdown')) : null,
+          h('textarea', {
             ref: textareaRef,
             className: 'kb-editor__textarea',
             rows: 16,
@@ -1434,6 +1441,20 @@ export default function KbModule({ module }) {
             onChange: (event) => setDraftContent(event.target.value),
             placeholder: t('Markdown: # заголовок, **жирный**, [ссылка](https://example.com)'),
           }),
+        ),
+        splitView
+          ? h(
+              'div',
+              { className: 'kb-editor__pane' },
+              h('span', { className: 'kb-editor__pane-title' }, t('Форматированный текст')),
+              h(
+                'div',
+                { className: 'kb-editor__preview' },
+                h(MarkdownView, { text: draftContent }),
+              ),
+            )
+          : null,
+      ),
       h(
         'div',
         { className: 'kb-editor__actions' },
@@ -1604,29 +1625,63 @@ export default function KbModule({ module }) {
         : null,
       h('div', { className: 'kb-page__content' }, h(MarkdownView, { text: page.content_md })),
       h(
-        'details',
+        'section',
         { className: 'kb-versions' },
-        h('summary', null, `${t('История версий')} (${page.versions.length})`),
+        h(
+          'div',
+          { className: 'kb-versions__head' },
+          h('h2', { className: 'kb-section-title' }, `${t('История версий')} (${page.versions.length})`),
+          h(
+            'span',
+            { className: 'kb-muted' },
+            `${t('Сейчас')}: ${t('Версия {0}', { 0: page.version })} · ${formatDate(page.updated_at)}`,
+          ),
+        ),
         h(
           'div',
           { className: 'kb-versions__list' },
           page.versions.map((version) =>
             h(
               'div',
-              { key: version.version, className: 'kb-versions__item' },
+              {
+                key: version.version,
+                className:
+                  version.version === page.version
+                    ? 'kb-versions__item kb-versions__item--current'
+                    : 'kb-versions__item',
+              },
               h(
                 'span',
                 null,
                 `${t('Версия {0}', { 0: version.version })} · ${version.title} · ${formatDate(version.created_at)}`,
               ),
               h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'btn btn--ghost',
-                  onClick: () => void openVersion(version.version),
-                },
-                t('Открыть'),
+                'div',
+                { className: 'kb-page__actions' },
+                version.version === page.version
+                  ? h('span', { className: 'kb-versions__badge' }, t('Текущая'))
+                  : null,
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'btn btn--ghost',
+                    onClick: () => void openVersion(version.version),
+                  },
+                  t('Открыть'),
+                ),
+                canEdit && version.version !== page.version
+                  ? h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'btn btn--ghost',
+                        disabled: busy,
+                        onClick: () => void restoreVersion(version.version),
+                      },
+                      t('Восстановить'),
+                    )
+                  : null,
               ),
             ),
           ),

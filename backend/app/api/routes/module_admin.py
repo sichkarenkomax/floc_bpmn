@@ -85,16 +85,23 @@ def _installed_item(item: InstalledModule, app_version: str) -> ModuleAdminItem:
 
 def _upgrade_or_stamp(settings: Settings, item: InstalledModule) -> None:
     """Применяет миграции модуля; если таблицы уже есть — только помечает их."""
-    from app.migrate import apply_migrations, stamp_module_migrations
+    from app.migrate import apply_migrations, stamp_core_migrations, stamp_module_migrations
 
-    try:
-        apply_migrations(settings)
-    except Exception as exc:
-        if "already exists" not in str(exc).lower():
-            raise
-        if not stamp_module_migrations(settings, item.manifest.id):
-            raise
-        apply_migrations(settings)
+    for attempt in range(3):
+        try:
+            apply_migrations(settings)
+            return
+        except Exception as exc:
+            last = exc
+            if "already exists" not in str(exc).lower() or attempt == 2:
+                raise
+            if attempt == 0:
+                stamped = stamp_module_migrations(settings, item.manifest.id)
+            else:
+                stamped = stamp_core_migrations(settings)
+            if not stamped:
+                raise
+    raise last
 
 
 async def _apply_module_migrations(settings: Settings, item: InstalledModule) -> None:

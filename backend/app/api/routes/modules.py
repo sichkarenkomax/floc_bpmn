@@ -65,6 +65,7 @@ async def list_modules(
                 granted_permissions=[key for key in declared if key in granted],
                 has_frontend=module.frontend_entry is not None,
                 frontend_entry=module.frontend_entry,
+                icon=module.icon,
             )
         )
     return result

@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from app.core.contracts import ModuleSpec
 
-from .routes import router
+from .routes import register_mcp_tools, router
 
 
 def create_module() -> ModuleSpec:
     """Паспорт модуля для ядра: JSON-RPC точки `/api/v1/mcp`."""
+    register_mcp_tools()
     return ModuleSpec(
         name="mcp",
         title="MCP-сервер",
@@ -16,7 +17,7 @@ def create_module() -> ModuleSpec:
         router=router,
         description=(
             "MCP-сервер для агентов и внешних инструментов: чтение и создание "
-            "диаграмм, сохранение XML, проверки BPMN."
+            "диаграмм, версии, проверки BPMN, страницы базы знаний."
         ),
     )
 

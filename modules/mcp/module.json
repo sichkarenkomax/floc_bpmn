@@ -1,13 +1,14 @@
 {
   "id": "mcp",
   "name": "MCP-сервер",
-  "version": "0.2.0",
-  "description": "MCP-сервер для агентов и внешних инструментов: чтение и создание диаграмм, сохранение XML, проверки BPMN.",
-  "min_core_version": "0.6.4",
+  "version": "0.3.0",
+  "description": "MCP-сервер для агентов и внешних инструментов: чтение и создание диаграмм, страницы базы знаний, сохранение XML, проверки BPMN.",
+  "min_core_version": "0.7.3",
   "permissions": [
     {"key": "mcp.read", "title": "Чтение диаграмм и проверок через MCP"},
     {"key": "mcp.write", "title": "Создание и изменение диаграмм через MCP"}
   ],
   "backend": "backend",
-  "frontend_entry": "frontend/module.js"
+  "frontend_entry": "frontend/module.js",
+  "icon": "terminal"
 }

@@ -93,9 +93,10 @@ def test_kb_module_manifest_and_files() -> None:
         json.loads((MODULE_ROOT / "module.json").read_text(encoding="utf-8"))
     )
     assert manifest.id == "kb"
-    assert manifest.version == "0.1.0"
+    assert manifest.version == "0.2.0"
     assert [item.key for item in manifest.permissions] == ["kb.read", "kb.edit"]
-    assert manifest.compatible_with("0.6.4")
+    assert manifest.compatible_with("0.7.3")
+    assert manifest.icon is not None
     assert manifest.backend == "backend"
     assert manifest.frontend_entry is not None
     assert (MODULE_ROOT / manifest.frontend_entry).is_file()

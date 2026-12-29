@@ -58,3 +58,13 @@ def new_session_token() -> str:
 
 def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+#: Префикс ключа доступа для внешних клиентов (MCP).
+API_TOKEN_PREFIX = "floc_"
+API_TOKEN_RANDOM_BYTES = 24
+
+
+def new_api_token() -> str:
+    """Новый ключ доступа: префикс `floc_` и 32+ символа энтропии."""
+    return API_TOKEN_PREFIX + secrets.token_urlsafe(API_TOKEN_RANDOM_BYTES)

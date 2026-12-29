@@ -70,6 +70,29 @@ class UserSession(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class ApiToken(Base):
+    """Ключ доступа для внешних клиентов (MCP и подобные).
+
+    Клиент видит сам ключ один раз при создании; в БД лежит только SHA-256.
+    `scopes` — список разрешённых инструментов; пустой список — все инструменты.
+    """
+
+    __tablename__ = "api_token"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("user_account.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(120))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    #: Первые символы ключа для узнаваемости в списке (не секрет).
+    token_prefix: Mapped[str] = mapped_column(String(16), default="")
+    scopes: Mapped[list[str]] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+
+
 class Folder(Base):
     """Личная папка библиотеки схем (1.8.4); с 1.8.6 — с вложенностью."""
 

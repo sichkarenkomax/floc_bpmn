@@ -32,6 +32,7 @@ from app.api.routes import (
     presence,
     shares,
     simulation,
+    tokens,
     updates,
 )
 from app.api.routes import settings as settings_routes
@@ -142,6 +143,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(presence.router, prefix=settings.api_prefix)
     app.include_router(collab.router, prefix=settings.api_prefix)
     app.include_router(live.router, prefix=settings.api_prefix)
+    app.include_router(tokens.router, prefix=settings.api_prefix)
     # Модули подключаются после ядра и не меняют его роуты (ADR-006).
     # Встроенные берутся из MODULES_ENABLED, установленные — из MODULES_DIR.
     enabled = load_modules(settings.modules_enabled)

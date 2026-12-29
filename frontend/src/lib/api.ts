@@ -1221,6 +1221,7 @@ export interface ModuleInfo {
   granted_permissions: string[];
   has_frontend: boolean;
   frontend_entry: string | null;
+  icon: string | null;
 }
 
 export function fetchModules(signal?: AbortSignal): Promise<ModuleInfo[]> {

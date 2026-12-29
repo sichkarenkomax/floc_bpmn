@@ -225,6 +225,7 @@ def load_module_backend(item: InstalledModule) -> ModuleSpec:
             router=APIRouter(),
             checksum=item.checksum,
             frontend_entry=manifest.frontend_entry,
+            icon=manifest.icon,
         )
     entry = item.root / manifest.backend
     alias = "floc_module_" + _BACKEND_ALIAS_RE.sub("_", manifest.id)
@@ -282,6 +283,7 @@ def load_module_backend(item: InstalledModule) -> ModuleSpec:
         source="installed",
         frontend_entry=manifest.frontend_entry,
         checksum=item.checksum,
+        icon=manifest.icon,
     )
 
 
