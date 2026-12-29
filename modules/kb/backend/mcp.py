@@ -15,8 +15,9 @@ from app.core.mcp_tools import McpTool, McpToolError
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .access import can_edit, can_read, load_page_access
 from .markdown import snippet
-from .models import KbPage, KbPageVersion, KbSpace
+from .models import ACTIVE, DRAFT, KbPage, KbPageVersion, KbSpace
 
 MODULE_ID = "kb"
 MAX_TITLE = 255
@@ -39,9 +40,31 @@ def _page_summary(page: KbPage, space: KbSpace | None) -> dict[str, Any]:
         "space": space.name if space is not None else None,
         "title": page.title,
         "version": page.version,
+        "active_version": page.active_version,
         "updated_at": page.updated_at.isoformat() if page.updated_at else None,
         "updated_by": page.updated_by,
     }
+
+
+async def _active_content(session: AsyncSession, page: KbPage) -> tuple[KbPageVersion | None, str]:
+    version = await session.scalar(
+        select(KbPageVersion).where(
+            KbPageVersion.page_id == page.id,
+            KbPageVersion.version == page.active_version,
+        )
+    )
+    return version, version.content_md if version is not None else page.content_md
+
+
+async def _latest_content(session: AsyncSession, page: KbPage) -> tuple[KbPageVersion | None, str]:
+    """Последняя версия страницы: с ней работает правка."""
+    version = await session.scalar(
+        select(KbPageVersion).where(
+            KbPageVersion.page_id == page.id,
+            KbPageVersion.version == page.version,
+        )
+    )
+    return version, version.content_md if version is not None else page.content_md
 
 
 async def list_spaces(
@@ -85,16 +108,21 @@ async def search(session: AsyncSession, principal: Principal, arguments: dict[st
             select(KbPage)
             .where(or_(KbPage.title.ilike(pattern), KbPage.content_md.ilike(pattern)))
             .order_by(KbPage.updated_at.desc())
-            .limit(limit)
         )
     ).all()
+    access = await load_page_access(session, principal)
     items = []
     for page in rows:
+        if not can_read(access, page.id):
+            continue
+        if len(items) >= limit:
+            break
         space = await session.get(KbSpace, page.space_id)
+        _version, content = await _latest_content(session, page)
         items.append(
             {
                 **_page_summary(page, space),
-                "snippet": snippet(page.content_md),
+                "snippet": snippet(content),
             }
         )
     return {"query": query, "items": items}
@@ -109,10 +137,20 @@ async def get_page(session: AsyncSession, principal: Principal, arguments: dict[
     page = await session.get(KbPage, page_id)
     if page is None:
         raise _bad("страница не найдена")
+    access = await load_page_access(session, principal)
+    if not can_read(access, page.id):
+        raise _bad("страница не найдена")
     space = await session.get(KbSpace, page.space_id)
+    _latest, content = await _latest_content(session, page)
+    active, active_content = await _active_content(session, page)
     return {
         **_page_summary(page, space),
-        "content_md": page.content_md,
+        "title": page.title,
+        "content_md": content,
+        "active_title": active.title if active is not None else page.title,
+        "active_content_md": active_content,
+        "active_status": active.status if active is not None else ACTIVE,
+        "has_draft": page.version > page.active_version,
         "created_at": page.created_at.isoformat() if page.created_at else None,
     }
 
@@ -149,6 +187,7 @@ async def create_page(
         title=title,
         content_md=content,
         version=1,
+        active_version=1,
         created_by=principal.id,
         updated_by=principal.id,
         created_at=now,
@@ -164,11 +203,16 @@ async def create_page(
             content_md=content,
             author_id=principal.id,
             created_at=now,
+            status=ACTIVE,
         )
     )
     await session.commit()
     await session.refresh(page)
-    return {**_page_summary(page, space), "content_md": page.content_md}
+    return {
+        **_page_summary(page, space),
+        "content_md": page.content_md,
+        "active_version": 1,
+    }
 
 
 async def update_page(
@@ -181,6 +225,9 @@ async def update_page(
     page = await session.get(KbPage, page_id)
     if page is None:
         raise _bad("страница не найдена")
+    access = await load_page_access(session, principal)
+    if not can_edit(access, page.id):
+        raise _bad("нет права изменять страницу")
     title = arguments.get("title")
     content = arguments.get("content_md")
     if title is not None and not isinstance(title, str):
@@ -210,12 +257,18 @@ async def update_page(
             content_md=new_content,
             author_id=principal.id,
             created_at=now,
+            status=DRAFT,
         )
     )
     await session.commit()
     await session.refresh(page)
     space = await session.get(KbSpace, page.space_id)
-    return {**_page_summary(page, space), "content_md": page.content_md, "changed": True}
+    return {
+        **_page_summary(page, space),
+        "content_md": page.content_md,
+        "active_version": page.active_version,
+        "changed": True,
+    }
 
 
 def tools() -> list[McpTool]:
@@ -281,7 +334,7 @@ def tools() -> list[McpTool]:
         ),
         McpTool(
             name="update_kb_page",
-            description="Изменить заголовок или Markdown страницы; создаёт версию.",
+            description="Изменить заголовок или Markdown страницы; создаёт версию в разработке.",
             input_schema={
                 "type": "object",
                 "properties": {

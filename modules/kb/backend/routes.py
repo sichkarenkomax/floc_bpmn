@@ -1,8 +1,7 @@
-"""API модуля «База знаний»: пространства, страницы, версии, поиск и привязки.
+"""API модуля «База знаний»: пространства, папки, страницы и права.
 
-Права проверяет общий слой ядра: чтение — `kb.read`, изменение — `kb.edit`.
-Ссылки на диаграммы хранятся как id; доступ к диаграмме проверяет ядро при
-открытии `/d/{diagramId}?element={elementId}`.
+Права модуля проверяет ядро: чтение — `kb.read`, изменение — `kb.edit`.
+Права на отдельные страницы и папки считает `access.py`.
 """
 
 from __future__ import annotations
@@ -15,12 +14,38 @@ from app.core.contracts import (
     require_module_permission,
 )
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from . import subroutes
+from .access import (
+    DENIED,
+    OPEN,
+    ROLE_EDITOR,
+    ROLE_VIEWER,
+    PageAccess,
+    can_edit,
+    can_read,
+    folder_role,
+    load_page_access,
+)
 from .markdown import extract_toc, snippet
-from .models import KbPage, KbPageLink, KbPageVersion, KbSpace
+from .models import (
+    ACTIVE,
+    DRAFT,
+    KbAcl,
+    KbComment,
+    KbFolder,
+    KbPage,
+    KbPageLink,
+    KbPageRef,
+    KbPageVersion,
+    KbSpace,
+)
 from .schemas import (
+    FolderCreate,
+    FolderInfo,
+    FolderUpdate,
     LinkCreate,
     LinkInfo,
     PageCreate,
@@ -31,7 +56,6 @@ from .schemas import (
     SpaceInfo,
     SpaceUpdate,
     TocItem,
-    VersionInfo,
     VersionSummary,
 )
 
@@ -56,6 +80,13 @@ def _conflict(code: str, message: str) -> HTTPException:
     )
 
 
+def _forbidden(code: str, message: str) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail={"code": code, "message": message},
+    )
+
+
 def _link_info(link: KbPageLink) -> LinkInfo:
     return LinkInfo(
         id=link.id,
@@ -70,8 +101,24 @@ def _version_summary(version: KbPageVersion) -> VersionSummary:
         version=version.version,
         title=version.title,
         author_id=version.author_id,
+        author_name=version.author_name,
+        status=version.status or DRAFT,
         created_at=version.created_at,
     )
+
+
+def _role_name(role: str) -> str:
+    return ROLE_VIEWER if role == DENIED else ROLE_EDITOR if role == OPEN else role
+
+
+def _require_page(access: PageAccess, page_id: str) -> None:
+    if not can_read(access, page_id):
+        raise _not_found("PageNotFound", "страница не найдена")
+
+
+def _require_edit(access: PageAccess, page_id: str) -> None:
+    if not can_edit(access, page_id):
+        raise _forbidden("PageReadOnly", "нет права изменять страницу")
 
 
 async def _get_space(session: AsyncSession, space_id: str) -> KbSpace:
@@ -86,6 +133,13 @@ async def _get_page(session: AsyncSession, page_id: str) -> KbPage:
     if page is None:
         raise _not_found("PageNotFound", "страница не найдена")
     return page
+
+
+async def _get_folder(session: AsyncSession, folder_id: str) -> KbFolder:
+    folder = await session.get(KbFolder, folder_id)
+    if folder is None:
+        raise _not_found("FolderNotFound", "папка не найдена")
+    return folder
 
 
 async def _page_links(session: AsyncSession, page_id: str) -> list[KbPageLink]:
@@ -106,27 +160,52 @@ async def _page_versions(session: AsyncSession, page_id: str) -> list[KbPageVers
     return list(rows.all())
 
 
-async def _page_detail(session: AsyncSession, page: KbPage) -> PageDetail:
+async def _page_detail(
+    session: AsyncSession,
+    page: KbPage,
+    access: PageAccess,
+    principal: Principal,
+) -> PageDetail:
     space = await session.get(KbSpace, page.space_id)
-    links = await _page_links(session, page.id)
+    folder = await session.get(KbFolder, page.folder_id) if page.folder_id else None
     versions = await _page_versions(session, page.id)
+    active = next(
+        (item for item in versions if item.version == page.active_version),
+        versions[-1] if versions else None,
+    )
+    active_content = active.content_md if active is not None else page.content_md
+    role = access.role_for(page.id)
     return PageDetail(
         id=page.id,
         space_id=page.space_id,
         space_name=space.name if space is not None else "",
+        folder_id=page.folder_id,
+        folder_name=folder.name if folder is not None else "",
         title=page.title,
         content_md=page.content_md,
         version=page.version,
+        active_version=page.active_version,
+        active_title=active.title if active is not None else page.title,
+        active_content_md=active_content,
+        active_status=active.status if active is not None else DRAFT,
+        has_draft=active_content != page.content_md
+        or (active is not None and active.title != page.title),
         created_at=page.created_at,
         updated_at=page.updated_at,
         created_by=page.created_by,
         updated_by=page.updated_by,
+        my_role=_role_name(role),
         toc=[
             TocItem(id=item.id, level=item.level, text=item.text)
-            for item in extract_toc(page.content_md)
+            for item in extract_toc(active_content)
         ],
-        links=[_link_info(link) for link in links],
-        versions=[_version_summary(version) for version in versions],
+        links=[_link_info(link) for link in await _page_links(session, page.id)],
+        versions=[_version_summary(item) for item in versions],
+        related=await subroutes.page_refs_out(session, page.id, access),
+        backlinks=await subroutes.page_refs_in(session, page.id, access),
+        comments=await subroutes.page_comments(
+            session, page.id, principal, can_edit(access, page.id)
+        ),
     )
 
 
@@ -155,25 +234,65 @@ async def _add_link(
     return link
 
 
+async def _folder_info(session: AsyncSession, folder: KbFolder) -> FolderInfo:
+    count = await session.scalar(
+        select(func.count()).select_from(KbPage).where(KbPage.folder_id == folder.id)
+    )
+    return FolderInfo(
+        id=folder.id,
+        space_id=folder.space_id,
+        parent_id=folder.parent_id,
+        name=folder.name,
+        page_count=int(count or 0),
+        created_at=folder.created_at,
+        updated_at=folder.updated_at,
+    )
+
+
+async def _save_new_version(
+    session: AsyncSession,
+    page: KbPage,
+    principal: Principal,
+    status_value: str = DRAFT,
+) -> KbPageVersion:
+    page.version += 1
+    page.updated_by = principal.id
+    page.updated_at = datetime.now(UTC)
+    version = KbPageVersion(
+        page_id=page.id,
+        version=page.version,
+        title=page.title,
+        content_md=page.content_md,
+        author_id=principal.id,
+        status=status_value,
+    )
+    session.add(version)
+    return version
+
+
 @router.get(
     "/spaces",
     response_model=list[SpaceInfo],
     summary="Пространства базы знаний",
     dependencies=[Depends(_READ)],
 )
-async def list_spaces(session: AsyncSession = Depends(get_session)) -> list[SpaceInfo]:
+async def list_spaces(
+    session: AsyncSession = Depends(get_session),
+    principal: Principal = Depends(_READ),
+) -> list[SpaceInfo]:
     spaces = list((await session.scalars(select(KbSpace).order_by(func.lower(KbSpace.name)))).all())
-    counts = dict(
-        (
-            await session.execute(select(KbPage.space_id, func.count()).group_by(KbPage.space_id))
-        ).all()
-    )
+    access = await load_page_access(session, principal)
+    rows = (await session.execute(select(KbPage.id, KbPage.space_id))).all()
+    counts: dict[str, int] = {}
+    for page_id, space_id in rows:
+        if can_read(access, page_id):
+            counts[space_id] = counts.get(space_id, 0) + 1
     return [
         SpaceInfo(
             id=space.id,
             name=space.name,
             description=space.description,
-            page_count=int(counts.get(space.id, 0)),
+            page_count=counts.get(space.id, 0),
             created_at=space.created_at,
             updated_at=space.updated_at,
         )
@@ -263,11 +382,145 @@ async def delete_space(
     page_ids = list(
         (await session.scalars(select(KbPage.id).where(KbPage.space_id == space.id))).all()
     )
+    folder_ids = list(
+        (await session.scalars(select(KbFolder.id).where(KbFolder.space_id == space.id))).all()
+    )
     if page_ids:
+        await session.execute(
+            delete(KbPageRef).where(
+                or_(KbPageRef.page_id.in_(page_ids), KbPageRef.target_page_id.in_(page_ids))
+            )
+        )
+        await session.execute(delete(KbComment).where(KbComment.page_id.in_(page_ids)))
+        await session.execute(delete(KbAcl).where(KbAcl.target_id.in_(page_ids)))
         await session.execute(delete(KbPageLink).where(KbPageLink.page_id.in_(page_ids)))
         await session.execute(delete(KbPageVersion).where(KbPageVersion.page_id.in_(page_ids)))
         await session.execute(delete(KbPage).where(KbPage.id.in_(page_ids)))
+    if folder_ids:
+        await session.execute(delete(KbAcl).where(KbAcl.target_id.in_(folder_ids)))
+        await session.execute(delete(KbFolder).where(KbFolder.id.in_(folder_ids)))
     await session.delete(space)
+    await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(
+    "/folders",
+    response_model=list[FolderInfo],
+    summary="Папки пространства",
+    dependencies=[Depends(_READ)],
+)
+async def list_folders(
+    space_id: str = Query(min_length=1, max_length=36),
+    session: AsyncSession = Depends(get_session),
+    principal: Principal = Depends(_READ),
+) -> list[FolderInfo]:
+    folders = list(
+        (
+            await session.scalars(
+                select(KbFolder)
+                .where(KbFolder.space_id == space_id)
+                .order_by(func.lower(KbFolder.name))
+            )
+        ).all()
+    )
+    items: list[FolderInfo] = []
+    for folder in folders:
+        if await folder_role(session, principal, folder) == DENIED:
+            continue
+        items.append(await _folder_info(session, folder))
+    return items
+
+
+@router.post(
+    "/folders",
+    response_model=FolderInfo,
+    status_code=status.HTTP_201_CREATED,
+    summary="Создать папку",
+)
+async def create_folder(
+    payload: FolderCreate,
+    session: AsyncSession = Depends(get_session),
+    principal: Principal = Depends(_EDIT),
+) -> FolderInfo:
+    await _get_space(session, payload.space_id)
+    if payload.parent_id:
+        parent = await _get_folder(session, payload.parent_id)
+        if parent.space_id != payload.space_id:
+            raise _conflict("FolderSpace", "папка из другого пространства")
+        if await folder_role(session, principal, parent) == DENIED:
+            raise _forbidden("FolderForbidden", "нет права на родительскую папку")
+    folder = KbFolder(
+        space_id=payload.space_id,
+        parent_id=payload.parent_id,
+        name=payload.name,
+        created_by=principal.id,
+    )
+    session.add(folder)
+    await session.commit()
+    await session.refresh(folder)
+    return await _folder_info(session, folder)
+
+
+@router.patch(
+    "/folders/{folder_id}",
+    response_model=FolderInfo,
+    summary="Переименовать папку или перенести",
+)
+async def update_folder(
+    folder_id: str,
+    payload: FolderUpdate,
+    session: AsyncSession = Depends(get_session),
+    principal: Principal = Depends(_EDIT),
+) -> FolderInfo:
+    folder = await _get_folder(session, folder_id)
+    if await folder_role(session, principal, folder) in (DENIED, ROLE_VIEWER):
+        raise _forbidden("FolderReadOnly", "нет права изменять папку")
+    if payload.name is not None:
+        folder.name = payload.name
+    if "parent_id" in payload.model_fields_set:
+        if payload.parent_id == folder.id:
+            raise _conflict("FolderCycle", "папка не может быть внутри себя")
+        if payload.parent_id is not None:
+            parent = await _get_folder(session, payload.parent_id)
+            if parent.space_id != folder.space_id:
+                raise _conflict("FolderSpace", "папка из другого пространства")
+            cursor: str | None = parent.parent_id
+            while cursor is not None:
+                if cursor == folder.id:
+                    raise _conflict("FolderCycle", "папка не может быть внутри себя")
+                next_folder = await session.get(KbFolder, cursor)
+                cursor = next_folder.parent_id if next_folder is not None else None
+        folder.parent_id = payload.parent_id
+    folder.updated_at = datetime.now(UTC)
+    await session.commit()
+    await session.refresh(folder)
+    return await _folder_info(session, folder)
+
+
+@router.delete(
+    "/folders/{folder_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Удалить папку: папки и страницы перейдут выше",
+)
+async def delete_folder(
+    folder_id: str,
+    session: AsyncSession = Depends(get_session),
+    principal: Principal = Depends(_EDIT),
+) -> Response:
+    folder = await _get_folder(session, folder_id)
+    if await folder_role(session, principal, folder) in (DENIED, ROLE_VIEWER):
+        raise _forbidden("FolderReadOnly", "нет права изменять папку")
+    await session.execute(
+        update(KbPage).where(KbPage.folder_id == folder.id).values(folder_id=folder.parent_id)
+    )
+    await session.execute(
+        update(KbFolder).where(KbFolder.parent_id == folder.id).values(parent_id=folder.parent_id)
+    )
+    await session.execute(
+        delete(KbAcl).where(KbAcl.target_type == "folder", KbAcl.target_id == folder.id)
+    )
+    await session.delete(folder)
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -280,14 +533,18 @@ async def delete_space(
 )
 async def list_pages(
     space_id: str | None = Query(default=None, max_length=36),
+    folder_id: str | None = Query(default=None, max_length=36),
     diagram_id: str | None = Query(default=None, max_length=64),
     element_id: str | None = Query(default=None, max_length=128),
     q: str | None = Query(default=None, max_length=200),
     session: AsyncSession = Depends(get_session),
+    principal: Principal = Depends(_READ),
 ) -> list[PageSummary]:
     stmt = select(KbPage).order_by(KbPage.updated_at.desc(), KbPage.title)
     if space_id:
         stmt = stmt.where(KbPage.space_id == space_id)
+    if folder_id:
+        stmt = stmt.where(KbPage.folder_id == folder_id)
     query_text = (q or "").strip()
     if query_text:
         pattern = f"%{query_text}%"
@@ -299,21 +556,38 @@ async def list_pages(
         linked_ids = select(KbPageLink.page_id).where(*link_filter)
         stmt = stmt.where(KbPage.id.in_(linked_ids))
     pages = list((await session.scalars(stmt)).all())
-    spaces = list((await session.scalars(select(KbSpace))).all())
-    names = {space.id: space.name for space in spaces}
-    return [
-        PageSummary(
-            id=page.id,
-            space_id=page.space_id,
-            space_name=names.get(page.space_id, ""),
-            title=page.title,
-            snippet=snippet(page.content_md),
-            version=page.version,
-            updated_at=page.updated_at,
-            updated_by=page.updated_by,
+    names = dict((await session.execute(select(KbSpace.id, KbSpace.name))).all())
+    access = await load_page_access(session, principal)
+    statuses = {
+        (row[0], row[1]): row[2]
+        for row in (
+            await session.execute(
+                select(KbPageVersion.page_id, KbPageVersion.version, KbPageVersion.status)
+            )
+        ).all()
+    }
+    result: list[PageSummary] = []
+    for page in pages:
+        if not can_read(access, page.id):
+            continue
+        active_status = statuses.get((page.id, page.active_version), ACTIVE)
+        result.append(
+            PageSummary(
+                id=page.id,
+                space_id=page.space_id,
+                space_name=names.get(page.space_id, ""),
+                folder_id=page.folder_id,
+                title=page.title,
+                snippet=snippet(page.content_md),
+                version=page.version,
+                active_version=page.active_version,
+                active_status=str(active_status or ACTIVE),
+                has_draft=page.version > page.active_version,
+                updated_at=page.updated_at,
+                updated_by=page.updated_by,
+            )
         )
-        for page in pages
-    ]
+    return result
 
 
 @router.post(
@@ -328,11 +602,19 @@ async def create_page(
     principal: Principal = Depends(_EDIT),
 ) -> PageDetail:
     space = await _get_space(session, payload.space_id)
+    if payload.folder_id:
+        folder = await _get_folder(session, payload.folder_id)
+        if folder.space_id != space.id:
+            raise _conflict("FolderSpace", "папка из другого пространства")
+        if await folder_role(session, principal, folder) == DENIED:
+            raise _forbidden("FolderForbidden", "нет права на папку")
     page = KbPage(
         space_id=space.id,
+        folder_id=payload.folder_id,
         title=payload.title,
         content_md=payload.content_md,
         version=1,
+        active_version=1,
         created_by=principal.id,
         updated_by=principal.id,
     )
@@ -345,30 +627,37 @@ async def create_page(
             title=page.title,
             content_md=page.content_md,
             author_id=principal.id,
+            status=ACTIVE,
         )
     )
     for link_payload in payload.links:
         await _add_link(session, page, link_payload, principal)
     await session.commit()
     await session.refresh(page)
-    return await _page_detail(session, page)
+    return await _page_detail(session, page, await load_page_access(session, principal), principal)
 
 
 @router.get(
     "/pages/{page_id}",
     response_model=PageDetail,
-    summary="Страница с оглавлением, ссылками и версиями",
+    summary="Страница с оглавлением, версиями, связями и комментариями",
     dependencies=[Depends(_READ)],
 )
-async def get_page(page_id: str, session: AsyncSession = Depends(get_session)) -> PageDetail:
+async def get_page(
+    page_id: str,
+    session: AsyncSession = Depends(get_session),
+    principal: Principal = Depends(_READ),
+) -> PageDetail:
     page = await _get_page(session, page_id)
-    return await _page_detail(session, page)
+    access = await load_page_access(session, principal)
+    _require_page(access, page.id)
+    return await _page_detail(session, page, access, principal)
 
 
 @router.patch(
     "/pages/{page_id}",
     response_model=PageDetail,
-    summary="Изменить страницу (новая версия при смене текста или заголовка)",
+    summary="Изменить страницу (новая версия в разработке)",
 )
 async def update_page(
     page_id: str,
@@ -377,10 +666,23 @@ async def update_page(
     principal: Principal = Depends(_EDIT),
 ) -> PageDetail:
     page = await _get_page(session, page_id)
+    access = await load_page_access(session, principal)
+    _require_page(access, page.id)
+    _require_edit(access, page.id)
     changed = False
     if payload.space_id is not None and payload.space_id != page.space_id:
         space = await _get_space(session, payload.space_id)
         page.space_id = space.id
+        page.folder_id = None
+        changed = True
+    if "folder_id" in payload.model_fields_set and payload.folder_id != page.folder_id:
+        if payload.folder_id is not None:
+            folder = await _get_folder(session, payload.folder_id)
+            if folder.space_id != page.space_id:
+                raise _conflict("FolderSpace", "папка из другого пространства")
+            if await folder_role(session, principal, folder) == DENIED:
+                raise _forbidden("FolderForbidden", "нет права на папку")
+        page.folder_id = payload.folder_id
         changed = True
     if payload.title is not None and payload.title != page.title:
         page.title = payload.title
@@ -389,21 +691,10 @@ async def update_page(
         page.content_md = payload.content_md
         changed = True
     if changed:
-        page.version += 1
-        page.updated_by = principal.id
-        page.updated_at = datetime.now(UTC)
-        session.add(
-            KbPageVersion(
-                page_id=page.id,
-                version=page.version,
-                title=page.title,
-                content_md=page.content_md,
-                author_id=principal.id,
-            )
-        )
+        await _save_new_version(session, page, principal)
         await session.commit()
         await session.refresh(page)
-    return await _page_detail(session, page)
+    return await _page_detail(session, page, await load_page_access(session, principal), principal)
 
 
 @router.delete(
@@ -414,9 +705,21 @@ async def update_page(
 async def delete_page(
     page_id: str,
     session: AsyncSession = Depends(get_session),
-    _principal: Principal = Depends(_EDIT),
+    principal: Principal = Depends(_EDIT),
 ) -> Response:
     page = await _get_page(session, page_id)
+    access = await load_page_access(session, principal)
+    _require_page(access, page.id)
+    _require_edit(access, page.id)
+    await session.execute(
+        delete(KbPageRef).where(
+            or_(KbPageRef.page_id == page.id, KbPageRef.target_page_id == page.id)
+        )
+    )
+    await session.execute(delete(KbComment).where(KbComment.page_id == page.id))
+    await session.execute(
+        delete(KbAcl).where(KbAcl.target_type == "page", KbAcl.target_id == page.id)
+    )
     await session.execute(delete(KbPageLink).where(KbPageLink.page_id == page.id))
     await session.execute(delete(KbPageVersion).where(KbPageVersion.page_id == page.id))
     await session.delete(page)
@@ -431,113 +734,13 @@ async def delete_page(
     dependencies=[Depends(_READ)],
 )
 async def list_versions(
-    page_id: str, session: AsyncSession = Depends(get_session)
+    page_id: str,
+    session: AsyncSession = Depends(get_session),
+    principal: Principal = Depends(_READ),
 ) -> list[VersionSummary]:
     page = await _get_page(session, page_id)
+    _require_page(await load_page_access(session, principal), page.id)
     return [_version_summary(version) for version in await _page_versions(session, page.id)]
 
 
-async def _get_version(session: AsyncSession, page_id: str, version_number: int) -> KbPageVersion:
-    version = await session.scalar(
-        select(KbPageVersion).where(
-            KbPageVersion.page_id == page_id,
-            KbPageVersion.version == version_number,
-        )
-    )
-    if version is None:
-        raise _not_found("VersionNotFound", "версия страницы не найдена")
-    return version
-
-
-@router.get(
-    "/pages/{page_id}/versions/{version_number}",
-    response_model=VersionInfo,
-    summary="Текст выбранной версии",
-    dependencies=[Depends(_READ)],
-)
-async def get_version(
-    page_id: str,
-    version_number: int,
-    session: AsyncSession = Depends(get_session),
-) -> VersionInfo:
-    page = await _get_page(session, page_id)
-    version = await _get_version(session, page.id, version_number)
-    return VersionInfo(
-        version=version.version,
-        title=version.title,
-        content_md=version.content_md,
-        author_id=version.author_id,
-        created_at=version.created_at,
-    )
-
-
-@router.post(
-    "/pages/{page_id}/versions/{version_number}/restore",
-    response_model=PageDetail,
-    summary="Восстановить версию как новую",
-)
-async def restore_version(
-    page_id: str,
-    version_number: int,
-    session: AsyncSession = Depends(get_session),
-    principal: Principal = Depends(_EDIT),
-) -> PageDetail:
-    page = await _get_page(session, page_id)
-    version = await _get_version(session, page.id, version_number)
-    page.title = version.title
-    page.content_md = version.content_md
-    page.version += 1
-    page.updated_by = principal.id
-    page.updated_at = datetime.now(UTC)
-    session.add(
-        KbPageVersion(
-            page_id=page.id,
-            version=page.version,
-            title=page.title,
-            content_md=page.content_md,
-            author_id=principal.id,
-        )
-    )
-    await session.commit()
-    await session.refresh(page)
-    return await _page_detail(session, page)
-
-
-@router.post(
-    "/pages/{page_id}/links",
-    response_model=LinkInfo,
-    summary="Привязать страницу к диаграмме или элементу",
-)
-async def add_page_link(
-    page_id: str,
-    payload: LinkCreate,
-    session: AsyncSession = Depends(get_session),
-    principal: Principal = Depends(_EDIT),
-) -> LinkInfo:
-    page = await _get_page(session, page_id)
-    link = await _add_link(session, page, payload, principal)
-    await session.commit()
-    await session.refresh(link)
-    return _link_info(link)
-
-
-@router.delete(
-    "/pages/{page_id}/links/{link_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Убрать привязку страницы",
-)
-async def delete_page_link(
-    page_id: str,
-    link_id: str,
-    session: AsyncSession = Depends(get_session),
-    _principal: Principal = Depends(_EDIT),
-) -> Response:
-    page = await _get_page(session, page_id)
-    link = await session.scalar(
-        select(KbPageLink).where(KbPageLink.id == link_id, KbPageLink.page_id == page.id)
-    )
-    if link is None:
-        raise _not_found("LinkNotFound", "привязка не найдена")
-    await session.delete(link)
-    await session.commit()
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+router.include_router(subroutes.router)

@@ -3,8 +3,14 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
+
+VersionStatus = Literal["draft", "review", "active"]
+AclRole = Literal["viewer", "editor"]
+AclSubject = Literal["user", "group"]
+AclTarget = Literal["page", "folder"]
 
 
 def _clean_title(value: str) -> str:
@@ -53,6 +59,37 @@ class SpaceInfo(BaseModel):
     updated_at: datetime
 
 
+class FolderCreate(BaseModel):
+    space_id: str = Field(min_length=1, max_length=36)
+    parent_id: str | None = Field(default=None, max_length=36)
+    name: str = Field(min_length=1, max_length=255)
+
+    @field_validator("name")
+    @classmethod
+    def _validate_name(cls, value: str) -> str:
+        return _clean_title(value)
+
+
+class FolderUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=255)
+    parent_id: str | None = Field(default=None, max_length=36)
+
+    @field_validator("name")
+    @classmethod
+    def _validate_name(cls, value: str | None) -> str | None:
+        return None if value is None else _clean_title(value)
+
+
+class FolderInfo(BaseModel):
+    id: str
+    space_id: str
+    parent_id: str | None
+    name: str
+    page_count: int
+    created_at: datetime
+    updated_at: datetime
+
+
 class LinkCreate(BaseModel):
     diagram_id: str = Field(min_length=1, max_length=64)
     element_id: str | None = Field(default=None, max_length=128)
@@ -78,10 +115,22 @@ class LinkInfo(BaseModel):
     created_at: datetime
 
 
+class PageRefCreate(BaseModel):
+    target_page_id: str = Field(min_length=1, max_length=36)
+
+
+class PageRefInfo(BaseModel):
+    id: str
+    page_id: str
+    page_title: str
+    created_at: datetime
+
+
 class PageCreate(BaseModel):
     space_id: str = Field(min_length=1, max_length=36)
     title: str = Field(min_length=1, max_length=255)
     content_md: str = Field(default="", max_length=200_000)
+    folder_id: str | None = Field(default=None, max_length=36)
     links: list[LinkCreate] = Field(default_factory=list)
 
     @field_validator("title")
@@ -94,6 +143,7 @@ class PageUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=255)
     content_md: str | None = Field(default=None, max_length=200_000)
     space_id: str | None = Field(default=None, min_length=1, max_length=36)
+    folder_id: str | None = Field(default=None, max_length=36)
 
     @field_validator("title")
     @classmethod
@@ -105,9 +155,13 @@ class PageSummary(BaseModel):
     id: str
     space_id: str
     space_name: str
+    folder_id: str | None
     title: str
     snippet: str
     version: int
+    active_version: int
+    active_status: str
+    has_draft: bool
     updated_at: datetime
     updated_by: str | None
 
@@ -122,6 +176,8 @@ class VersionSummary(BaseModel):
     version: int
     title: str
     author_id: str | None
+    author_name: str | None
+    status: str
     created_at: datetime
 
 
@@ -130,20 +186,107 @@ class VersionInfo(BaseModel):
     title: str
     content_md: str
     author_id: str | None
+    author_name: str | None
+    status: str
     created_at: datetime
+
+
+class VersionUpdate(BaseModel):
+    status: VersionStatus | None = None
+    author_name: str | None = Field(default=None, max_length=255)
+
+    @field_validator("author_name")
+    @classmethod
+    def _validate_author(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned or None
+
+
+class DiffLine(BaseModel):
+    kind: Literal["same", "add", "remove"]
+    text: str
+    left: int | None
+    right: int | None
+
+
+class VersionDiff(BaseModel):
+    left: VersionInfo
+    right: VersionInfo
+    lines: list[DiffLine]
+    added: int
+    removed: int
+
+
+class CommentCreate(BaseModel):
+    body: str = Field(min_length=1, max_length=5000)
+
+    @field_validator("body")
+    @classmethod
+    def _validate_body(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("комментарий не может быть пустым")
+        return cleaned
+
+
+class CommentInfo(BaseModel):
+    id: str
+    body: str
+    author_id: str | None
+    created_at: datetime
+    can_delete: bool
+
+
+class AclCreate(BaseModel):
+    target_type: AclTarget
+    target_id: str = Field(min_length=1, max_length=36)
+    subject_type: AclSubject
+    subject_id: str = Field(min_length=1, max_length=36)
+    role: AclRole
+
+
+class AclInfo(BaseModel):
+    id: str
+    target_type: str
+    target_id: str
+    subject_type: str
+    subject_id: str
+    role: str
+    created_at: datetime
+
+
+class AclTargetInfo(BaseModel):
+    target_type: str
+    target_id: str
+    title: str
+    inherited: bool
+    entries: list[AclInfo]
 
 
 class PageDetail(BaseModel):
     id: str
     space_id: str
     space_name: str
+    folder_id: str | None
+    folder_name: str
     title: str
     content_md: str
     version: int
+    active_version: int
+    active_title: str
+    active_content_md: str
+    active_status: str
+    has_draft: bool
     created_at: datetime
     updated_at: datetime
     created_by: str | None
     updated_by: str | None
+    my_role: str
     toc: list[TocItem]
     links: list[LinkInfo]
     versions: list[VersionSummary]
+    related: list[PageRefInfo]
+    backlinks: list[PageRefInfo]
+    comments: list[CommentInfo]
