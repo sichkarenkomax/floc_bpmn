@@ -13,7 +13,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from app.core.contracts import Principal, group_ids
+from app.core.contracts import Principal
+from app.db.models import AccessGroupMember
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -36,6 +37,17 @@ DENIED = "denied"
 OPEN = "open"
 
 _RANK = {ROLE_VIEWER: 0, ROLE_EDITOR: 1}
+
+
+async def _my_group_ids(session: AsyncSession, principal: Principal) -> list[str]:
+    """Группы доступа пользователя: таблица ядра `access_group_member`."""
+    return list(
+        (
+            await session.scalars(
+                select(AccessGroupMember.group_id).where(AccessGroupMember.user_id == principal.id)
+            )
+        ).all()
+    )
 
 
 @dataclass
@@ -64,7 +76,7 @@ async def load_page_access(session: AsyncSession, principal: Principal) -> PageA
     if principal.is_admin:
         return PageAccess()
     subjects = {(SUBJECT_USER, principal.id)}
-    for group_id in await group_ids(session, principal):
+    for group_id in await _my_group_ids(session, principal):
         subjects.add((SUBJECT_GROUP, group_id))
 
     folders = (await session.execute(select(KbFolder.id, KbFolder.parent_id))).all()
@@ -123,7 +135,7 @@ async def folder_role(session: AsyncSession, principal: Principal, folder: KbFol
     if principal.is_admin or principal.is_anonymous:
         return OPEN
     subjects = {(SUBJECT_USER, principal.id)}
-    for group_id in await group_ids(session, principal):
+    for group_id in await _my_group_ids(session, principal):
         subjects.add((SUBJECT_GROUP, group_id))
     folder_ids: set[str] = set()
     current: str | None = folder.id
