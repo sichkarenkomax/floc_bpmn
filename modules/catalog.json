@@ -18,7 +18,7 @@
       ],
       "frontend_entry": "frontend/module.js",
       "download_url": "https://github.com/sichkarenkomax/floc_bpmn/releases/download/v0.7.3/kb-0.2.0.tar.gz",
-      "sha256": "382b7855e89b5ddc64597726db8f66db773894b9164a3242070b1de3e1e81c4f"
+      "sha256": "a04f8690b87f813cbff483a2d586ce700c805ab647ce81501fde6f2215f81d49"
     },
     {
       "id": "mcp",
@@ -38,7 +38,7 @@
       ],
       "frontend_entry": "frontend/module.js",
       "download_url": "https://github.com/sichkarenkomax/floc_bpmn/releases/download/v0.7.3/mcp-0.3.0.tar.gz",
-      "sha256": "1dce1908003926277600bd508e4dad82f4a83391ae0303f44b57956944247c22"
+      "sha256": "df0d2c968e1ac13f0943fd0445d31a012f80469a0b39221eea5c521c684a8f89"
     }
   ]
 }
