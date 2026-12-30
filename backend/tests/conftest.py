@@ -18,6 +18,7 @@ def _settings(request: pytest.FixtureRequest) -> Settings:
     return Settings(
         environment="test",
         auth_allow_anonymous=True,
+        registration_enabled=True,
         modules_enabled=",".join(enabled),
     )
 

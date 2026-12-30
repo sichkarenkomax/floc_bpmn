@@ -2029,6 +2029,23 @@ self-hosted через Docker; целевые пользователи — би�
   этого `latest` указывал на `v0.2`, так как у `v0.3` не было release-объекта).
   Проверки: CI PR (backend, frontend, миграции, образы, CodeQL),
   `docker compose config` production-профиля, `bash -n scripts/*.sh`.
+- **30.12.2026 (выпуск `v0.7.4`)** — версия поднята до 0.7.4 (`pyproject.toml`,
+  `uv.lock`, `package.json`, `package-lock.json`, `config.py`, `test_health.py`,
+  бейдж рельса), релиз-ноты — `docs/releases/v0.7.4.md`. Аудит безопасности:
+  права папки при массовой выдаче доступа, общий лимитер частоты на Redis,
+  доверенные прокси, общее сообщение об ошибке MCP с кодом инцидента, лимит
+  тела по прочитанным байтам, тайм-аут на чтение тела, сериализация операций с
+  модулями, SHA-256 и безопасная распаковка в `scripts/update.sh`, проверка
+  токена updater за постоянное время, только PNG и лимит пикселей в PDF,
+  `REGISTRATION_ENABLED=false` по умолчанию, CSP. Изменения поведения:
+  `refresh=true` и `PUT /settings/properties-layout` только для администратора,
+  релизы платформы отделены от релизов модулей (список `/releases?per_page=30`,
+  номерной тег), смена направления связи данных в редакторе. Тесты:
+  `test_rate_limit_hardening.py`, `test_audit_folder_access.py`,
+  `test_audit_updates.py`, `test_audit_mcp_errors.py`, `test_audit_group2.py`.
+  Проверки: полный pytest (419), ruff, ruff format, mypy, tsc, eslint,
+  prettier, `bash -n` скриптов, npm audit; vitest на Node 20 не запускался,
+  интерфейс в браузере не смотрел.
 - **29.12.2026 (выпуск `v0.7.3`)** — версия поднята до 0.7.3, релиз-ноты —
   `docs/releases/v0.7.3.md`. Ключи доступа MCP (`api_token`, миграция `0026`,
   `/api/v1/tokens`, области по инструментам) и карточка «Ключи доступа» на

@@ -23,6 +23,8 @@ export function ProfilePage() {
   const [passwordMessage, setPasswordMessage] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [passwordBusy, setPasswordBusy] = useState(false);
+  // 7: по умолчанию чужие сессии остаются, флажок их закрывает.
+  const [logoutOtherSessions, setLogoutOtherSessions] = useState(false);
 
   useEffect(() => {
     const onUserChange = () => setUser(getStoredUser());
@@ -124,7 +126,7 @@ export function ProfilePage() {
     }
     setPasswordBusy(true);
     try {
-      const updated = await changeMyPassword(currentPassword, newPassword);
+      const updated = await changeMyPassword(currentPassword, newPassword, logoutOtherSessions);
       applyUser(updated);
       setCurrentPassword('');
       setNewPassword('');
@@ -295,6 +297,14 @@ export function ProfilePage() {
               value={confirmPassword}
               onChange={(event) => setConfirmPassword(event.target.value)}
             />
+          </label>
+          <label className="settings-field settings-field--inline">
+            <input
+              type="checkbox"
+              checked={logoutOtherSessions}
+              onChange={(event) => setLogoutOtherSessions(event.target.checked)}
+            />
+            <span>{t('Выйти на других устройствах')}</span>
           </label>
           {passwordError ? <p className="dialog__error">{passwordError}</p> : null}
           <div className="admin-actions">

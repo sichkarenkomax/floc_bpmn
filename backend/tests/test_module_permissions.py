@@ -139,6 +139,7 @@ async def test_module_permissions_flow(tmp_path: Path) -> None:
     settings = Settings(
         environment="test",
         auth_allow_anonymous=False,
+        registration_enabled=True,
         modules_dir=str(tmp_path / "modules"),
         modules_catalog_url=catalog.as_uri(),
         database_url="sqlite+aiosqlite://",

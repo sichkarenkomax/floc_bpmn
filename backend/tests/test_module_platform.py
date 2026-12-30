@@ -134,6 +134,7 @@ def _settings(tmp_path: Path, catalog: Path) -> Settings:
     return Settings(
         environment="test",
         auth_allow_anonymous=True,
+        registration_enabled=True,
         modules_dir=str(tmp_path / "modules"),
         modules_catalog_url=catalog.as_uri(),
         database_url="sqlite+aiosqlite://",
@@ -299,6 +300,7 @@ async def test_install_requires_admin(tmp_path: Path) -> None:
     settings = Settings(
         environment="test",
         auth_allow_anonymous=False,
+        registration_enabled=True,
         modules_dir=str(tmp_path / "modules"),
         modules_catalog_url=catalog.as_uri(),
         database_url="sqlite+aiosqlite://",
@@ -332,6 +334,7 @@ async def test_restart_requires_updater_and_proxies(
     proxy_settings = Settings(
         environment="test",
         auth_allow_anonymous=True,
+        registration_enabled=True,
         modules_dir=str(tmp_path / "modules"),
         modules_catalog_url=catalog.as_uri(),
         update_updater_url="http://updater:8090",
@@ -416,6 +419,7 @@ def _file_settings(tmp_path: Path, catalog: Path, db_path: Path) -> Settings:
     return Settings(
         environment="test",
         auth_allow_anonymous=True,
+        registration_enabled=True,
         modules_dir=str(tmp_path / "modules"),
         modules_catalog_url=catalog.as_uri(),
         database_url=f"sqlite+aiosqlite:///{db_path}",

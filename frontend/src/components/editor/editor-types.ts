@@ -107,6 +107,12 @@ export interface ModelingLike {
   toggleCollapse: (element: DiagramElement) => void;
   addLane: (element: DiagramElement, location: 'top' | 'bottom') => DiagramElement;
   reconnect: (connection: DiagramElement, source: DiagramElement, target: DiagramElement) => void;
+  connect: (
+    source: DiagramElement,
+    target: DiagramElement,
+    attrs?: { type?: string },
+    hints?: Record<string, unknown>,
+  ) => DiagramElement;
   setColor: (elements: DiagramElement[], colors: { fill?: string; stroke?: string }) => void;
   resizeShape: (
     shape: DiagramElement,

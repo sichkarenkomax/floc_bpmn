@@ -165,6 +165,8 @@ class AvatarUpdate(BaseModel):
 class PasswordChange(BaseModel):
     current_password: str = Field(min_length=1, max_length=256)
     new_password: str = Field(min_length=8, max_length=256)
+    #: 7: закрыть сессии на других устройствах, текущая остаётся рабочей.
+    logout_other_sessions: bool = False
 
 
 class PasswordSet(BaseModel):

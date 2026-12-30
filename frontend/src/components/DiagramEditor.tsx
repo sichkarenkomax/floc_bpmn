@@ -4255,6 +4255,46 @@ export function DiagramEditor({
         }
       }
 
+      // Связь данных меняет направление сменой концов: тип ассоциации
+      // выбирается по правилам BPMN (входная ↔ выходная).
+      const isDataReference = (element: DiagramElement) =>
+        element.type === 'bpmn:DataObjectReference' || element.type === 'bpmn:DataStoreReference';
+      const isDataAssociation =
+        target.type === 'bpmn:DataInputAssociation' || target.type === 'bpmn:DataOutputAssociation';
+      const dataSource = target.source;
+      const dataTarget = target.target;
+      if (isDataAssociation && dataSource && dataTarget) {
+        // Менять направление можно только у пары «источник данных — задача»:
+        // события не принимают входные данные и не отдают выходные.
+        const dataEnd = isDataReference(dataSource) ? dataSource : dataTarget;
+        const activityEnd = dataEnd === dataSource ? dataTarget : dataSource;
+        const canReverse =
+          isDataReference(dataSource) !== isDataReference(dataTarget) &&
+          isDataReference(dataEnd) &&
+          !activityEnd.type.endsWith('Event');
+        if (canReverse) {
+          items.push({
+            id: 'reverse-data-association',
+            label: t('Изменить направление'),
+            onSelect: () => {
+              try {
+                const type =
+                  target.type === 'bpmn:DataInputAssociation'
+                    ? 'bpmn:DataOutputAssociation'
+                    : 'bpmn:DataInputAssociation';
+                // Сначала создаём обратную связь: если правила BPMN её не
+                // разрешат, исходная связь останется на месте.
+                const connection = modeling.connect(dataTarget, dataSource, { type });
+                modeling.removeElements([target]);
+                selection.select([connection]);
+              } catch {
+                notify('error', t('Не удалось изменить направление'));
+              }
+            },
+          });
+        }
+      }
+
       if (!target.waypoints) {
         items.push(
           {

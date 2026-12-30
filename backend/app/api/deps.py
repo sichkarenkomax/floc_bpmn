@@ -141,6 +141,25 @@ async def get_current_user(
     return principal
 
 
+async def get_optional_user(
+    request: Request,
+    session: AsyncSession = Depends(get_session),
+) -> Principal | None:
+    """Пользователь, если запрос авторизован; иначе `None` (публичные роуты).
+
+    Нужен там, где анонимный доступ разрешён, но отдельное действие — нет:
+    например, принудительное обновление кеша релизов (10).
+    """
+    header = request.headers.get("authorization", "")
+    scheme, _, token = header.partition(" ")
+    if scheme.lower() != "bearer" or not token.strip():
+        return None
+    try:
+        return await principal_from_token(token, request.app.state.settings, session)
+    except HTTPException:
+        return None
+
+
 class DiagramAccess:
     """Проверяет роль текущего пользователя на `{diagram_id}`.
 
@@ -184,6 +203,7 @@ __all__ = [
     "commenter_access",
     "editor_access",
     "get_current_user",
+    "get_optional_user",
     "get_session",
     "owner_access",
     "principal_from_token",

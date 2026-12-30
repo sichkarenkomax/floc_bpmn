@@ -504,6 +504,15 @@ async def transfer_ownership(
         previous_label = principal.display_name
     diagram.owner_id = target.id
     diagram.owner_label = target.display_name
+    # Папки личные: чужую папку новый владелец схемы не получает (пункт 1
+    # аудита). Схема остаётся без папки, чтобы через неё нельзя было выдавать
+    # группе права на папку прежнего владельца.
+    folder_cleared = False
+    if diagram.folder_id:
+        folder = await session.get(Folder, diagram.folder_id)
+        if folder is not None and folder.owner_id != target.id and not target.is_admin:
+            diagram.folder_id = None
+            folder_cleared = True
     # Строка ACL нового владельца больше не нужна: владелец видит схему
     # независимо от прав, а иначе после следующей передачи осталась бы роль.
     await session.execute(
@@ -525,6 +534,7 @@ async def transfer_ownership(
             "to_user_id": target.id,
             "to_name": target.display_name,
             "to_email": target.email,
+            "folder_cleared": folder_cleared,
         },
     )
     await session.commit()

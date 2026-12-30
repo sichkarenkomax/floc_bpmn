@@ -31,7 +31,7 @@ from app.schemas.auth import (
     split_display_name,
 )
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -93,7 +93,11 @@ async def register(
     session: AsyncSession = Depends(get_session),
 ) -> TokenRead:
     settings: Settings = request.app.state.settings
-    if not settings.registration_enabled:
+    # Первый зарегистрировавшийся становится администратором: иначе в чистой
+    # установке некому выдать первую роль. Поэтому закрытая регистрация всё
+    # равно пропускает создание самой первой учётной записи.
+    is_first = (await session.scalar(select(func.count()).select_from(User))) == 0
+    if not settings.registration_enabled and not is_first:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={"code": "RegistrationDisabled", "message": "регистрация закрыта"},
@@ -116,7 +120,6 @@ async def register(
             )
     # Первый зарегистрировавшийся становится администратором: иначе в чистой
     # установке некому выдать первую роль.
-    is_first = (await session.scalar(select(func.count()).select_from(User))) == 0
     display_name = payload.display_name or payload.username or payload.email.split("@")[0]
     last_name, first_name, middle_name = split_display_name(display_name)
     user = User(
@@ -261,9 +264,23 @@ async def update_avatar(
     return _user_read(user)
 
 
+def _current_token(request: Request) -> str:
+    return request.headers.get("authorization", "").partition(" ")[2].strip()
+
+
+async def _delete_other_sessions(session: AsyncSession, request: Request, user_id: str) -> None:
+    """Удаляет все сессии пользователя, кроме той, с которой пришёл запрос (7)."""
+    statement = delete(UserSession).where(UserSession.user_id == user_id)
+    token = _current_token(request)
+    if token:
+        statement = statement.where(UserSession.token_hash != token_hash(token))
+    await session.execute(statement)
+
+
 @router.post("/password", response_model=UserRead)
 async def change_password(
     payload: PasswordChange,
+    request: Request,
     principal: Principal = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ) -> UserRead:
@@ -277,6 +294,9 @@ async def change_password(
         )
     user.password_hash = hash_password(payload.new_password)
     user.must_set_password = False
+    if payload.logout_other_sessions:
+        # 7: чужие сессии закрываются, текущая всегда остаётся рабочей.
+        await _delete_other_sessions(session, request, user.id)
     await session.commit()
     await session.refresh(user)
     return _user_read(user)
@@ -285,6 +305,7 @@ async def change_password(
 @router.post("/set-password", response_model=UserRead)
 async def set_password(
     payload: PasswordSet,
+    request: Request,
     principal: Principal = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ) -> UserRead:
@@ -299,6 +320,9 @@ async def set_password(
         )
     user.password_hash = hash_password(payload.new_password)
     user.must_set_password = False
+    # Первый вход: остальные сессии закрываются, чтобы старый пустой пароль
+    # больше никто не использовал.
+    await _delete_other_sessions(session, request, user.id)
     await session.commit()
     await session.refresh(user)
     return _user_read(user)

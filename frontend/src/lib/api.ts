@@ -331,11 +331,19 @@ export function updateMyAvatar(avatar: string | null): Promise<AuthUser> {
   });
 }
 
-export function changeMyPassword(currentPassword: string, newPassword: string): Promise<AuthUser> {
+export function changeMyPassword(
+  currentPassword: string,
+  newPassword: string,
+  logoutOtherSessions = false,
+): Promise<AuthUser> {
   return request<AuthUser>('/auth/password', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+    body: JSON.stringify({
+      current_password: currentPassword,
+      new_password: newPassword,
+      logout_other_sessions: logoutOtherSessions,
+    }),
   });
 }
 

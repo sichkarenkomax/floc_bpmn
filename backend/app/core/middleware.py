@@ -4,20 +4,37 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-import math
-import time
-from collections import defaultdict, deque
-from collections.abc import Awaitable, Callable
+import ipaddress
+from collections.abc import Callable, Sequence
+from typing import Any
 
-from fastapi import Request
 from starlette.datastructures import MutableHeaders
-from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.responses import JSONResponse, Response
+from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.core.rate_limit import RateLimitStore
 from app.core.security_settings import SecurityPolicy
 
 _WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+def _networks(raw: Sequence[str]) -> tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...]:
+    """Разбирает список доверенных сетей; мусор в конфиге пропускается."""
+    parsed: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
+    for item in raw:
+        try:
+            parsed.append(ipaddress.ip_network(item.strip(), strict=False))
+        except ValueError:
+            continue
+    return tuple(parsed)
+
+
+def _address(value: str) -> str | None:
+    """Возвращает адрес в нормальном виде или `None`, если это не IP."""
+    try:
+        return str(ipaddress.ip_address(value.strip()))
+    except ValueError:
+        return None
 
 
 class SecurityHeadersMiddleware:
@@ -67,7 +84,12 @@ class SecurityHeadersMiddleware:
 
 
 class BodySizeLimitMiddleware:
-    """Отсекает явно большое тело до того, как FastAPI начнёт его буферизовать."""
+    """Считает реально прочитанные байты тела, а не только `Content-Length`.
+
+    Запрос с `Transfer-Encoding: chunked` не имеет `Content-Length`, поэтому
+    раньше обходил лимит (9). Теперь поток чтения обрывается, как только
+    прочитано больше допустимого.
+    """
 
     def __init__(
         self,
@@ -93,19 +115,50 @@ class BodySizeLimitMiddleware:
             except ValueError:
                 declared = 0
             if declared > self.limit():
-                response = JSONResponse(
-                    {"detail": "тело запроса больше допустимого"},
-                    status_code=413,
-                )
-                await response(scope, receive, send)
+                await _too_large(scope, receive, send)
                 return
-        await self.app(scope, receive, send)
+
+        received = 0
+        limit = self.limit()
+        state: dict[str, Any] = {"rejected": False}
+
+        async def limited_receive() -> Message:
+            nonlocal received
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > limit:
+                    state["rejected"] = True
+                    raise _BodyTooLarge
+            return message
+
+        async def guarded_send(message: Message) -> None:
+            if state["rejected"] and message["type"] == "http.response.start":
+                return
+            await send(message)
+
+        try:
+            await self.app(scope, limited_receive, guarded_send)
+        except _BodyTooLarge:
+            await _too_large(scope, receive, send)
+
+
+class _BodyTooLarge(Exception):
+    """Внутренний сигнал: тело больше лимита, ответ уже отправлен."""
+
+
+async def _too_large(scope: Scope, receive: Receive, send: Send) -> None:
+    response = JSONResponse({"detail": "тело запроса больше допустимого"}, status_code=413)
+    await response(scope, receive, send)
 
 
 class RateLimitMiddleware:
-    """Скользящее окно в памяти: одного процесса достаточно для демо и v0.1.
+    """Лимит запросов: общий счётчик в Redis, локальный резерв с ограниченной памятью.
 
-    Для нескольких воркеров лимит нужно вынести в Redis; это отмечено в ROADMAP.
+    Адрес клиента берётся из заголовков прокси только тогда, когда включено
+    доверие прокси и непосредственный сосед входит в доверенные сети. Из
+    `X-Forwarded-For` берётся последний адрес: его добавил ближайший прокси, а
+    всё, что клиент прислал сам, отбрасывается.
     """
 
     def __init__(
@@ -117,6 +170,8 @@ class RateLimitMiddleware:
         trust_proxy: bool,
         enabled: bool = True,
         policy: Callable[[], SecurityPolicy] | None = None,
+        redis_factory: Callable[[], Any] | None = None,
+        trusted_proxies: Sequence[str] = (),
     ) -> None:
         self.app = app
         self.per_minute = max(1, per_minute)
@@ -124,7 +179,8 @@ class RateLimitMiddleware:
         self.trust_proxy = trust_proxy
         self.enabled = enabled
         self.policy = policy
-        self._events: dict[str, deque[float]] = defaultdict(deque)
+        self._trusted = _networks(trusted_proxies)
+        self.store = RateLimitStore(redis_factory=redis_factory)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         policy = self.policy() if self.policy is not None else None
@@ -149,18 +205,14 @@ class RateLimitMiddleware:
         limit = write_per_minute if write else per_minute
         bucket = "write" if write else "read"
         key = f"{self._subject(scope)}:{bucket}"
-        now = time.monotonic()
-        events = self._events[key]
-        while events and now - events[0] >= 60.0:
-            events.popleft()
+        decision = await self.store.hit(key, limit)
 
-        if len(events) >= limit:
-            retry = max(1, math.ceil(60.0 - (now - events[0])))
+        if not decision.allowed:
             response = JSONResponse(
                 {"detail": {"code": "RateLimited", "message": "слишком много запросов"}},
                 status_code=429,
                 headers={
-                    "Retry-After": str(retry),
+                    "Retry-After": str(decision.retry_after),
                     "X-RateLimit-Limit": str(limit),
                     "X-RateLimit-Remaining": "0",
                 },
@@ -168,8 +220,7 @@ class RateLimitMiddleware:
             await response(scope, receive, send)
             return
 
-        events.append(now)
-        remaining = max(0, limit - len(events))
+        remaining = decision.remaining
 
         async def send_with_limit(message: Message) -> None:
             if message["type"] == "http.response.start":
@@ -190,17 +241,42 @@ class RateLimitMiddleware:
         return f"ip:{self._client_ip(scope)}"
 
     def _client_ip(self, scope: Scope) -> str:
-        if self.trust_proxy:
-            headers = dict(scope["headers"])
-            forwarded = headers.get(b"x-forwarded-for")
-            if forwarded:
-                return str(forwarded.decode("latin-1").split(",", 1)[0].strip())
         client = scope.get("client")
-        return str(client[0]) if client else "unknown"
+        peer = str(client[0]) if client else "unknown"
+        if not self.trust_proxy or not self._peer_trusted(peer):
+            return peer
+        headers = dict(scope["headers"])
+        real = headers.get(b"x-real-ip")
+        if real is not None:
+            address = _address(real.decode("latin-1"))
+            if address is not None:
+                return address
+        forwarded = headers.get(b"x-forwarded-for")
+        if forwarded is not None:
+            chain = forwarded.decode("latin-1").split(",")
+            for candidate in reversed(chain):
+                address = _address(candidate)
+                if address is not None:
+                    return address
+        return peer
+
+    def _peer_trusted(self, peer: str) -> bool:
+        """Заголовкам прокси верим только от известных сетей."""
+        if not self._trusted:
+            return False
+        address = _address(peer)
+        if address is None:
+            return False
+        parsed = ipaddress.ip_address(address)
+        return any(parsed in network for network in self._trusted)
 
 
-class RequestTimeoutMiddleware(BaseHTTPMiddleware):
-    """Ограничивает время обработки запроса, чтобы дорогая валидация не висела."""
+class RequestTimeoutMiddleware:
+    """Ограничивает обработку запроса целиком, включая чтение тела.
+
+    Таймер оборачивает само приложение, а не только вызов обработчика, поэтому
+    зависшее чтение тела тоже завершается (9).
+    """
 
     def __init__(
         self,
@@ -208,20 +284,32 @@ class RequestTimeoutMiddleware(BaseHTTPMiddleware):
         *,
         seconds: float | Callable[[], float],
     ) -> None:
-        super().__init__(app)
+        self.app = app
         self._seconds = seconds
 
     def seconds(self) -> float:
         return self._seconds() if callable(self._seconds) else self._seconds
 
-    async def dispatch(
-        self, request: Request, call_next: Callable[[Request], Awaitable[Response]]
-    ) -> Response:
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        started = False
+
+        async def guarded_send(message: Message) -> None:
+            nonlocal started
+            if message["type"] == "http.response.start":
+                started = True
+            await send(message)
+
         try:
             async with asyncio.timeout(self.seconds()):
-                return await call_next(request)
+                await self.app(scope, receive, guarded_send)
         except TimeoutError:
-            return JSONResponse(
+            if started:
+                raise
+            response = JSONResponse(
                 {
                     "detail": {
                         "code": "RequestTimeout",
@@ -230,6 +318,7 @@ class RequestTimeoutMiddleware(BaseHTTPMiddleware):
                 },
                 status_code=504,
             )
+            await response(scope, receive, send)
 
 
 __all__ = [

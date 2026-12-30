@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "bpmn-studio"
-    app_version: str = "0.7.3"
+    app_version: str = "0.7.4"
     environment: Literal["local", "test", "staging", "production"] = "local"
     debug: bool = False
     api_prefix: str = "/api/v1"
@@ -25,6 +25,18 @@ class Settings(BaseSettings):
     #: Включённые прикладные модули через запятую (4.0.4); пусто — только ядро.
     modules_enabled: str = ""
     trust_proxy_headers: bool = False
+    #: Доверенные сети прокси (3): заголовки X-Real-IP/X-Forwarded-For
+    #: принимаются только от соседа из этих сетей. Публичные адреса сюда не
+    #: входят, поэтому клиент не может подставить свой адрес и обойти лимит.
+    trusted_proxy_cidrs: list[str] = Field(
+        default_factory=lambda: [
+            "127.0.0.0/8",
+            "::1/128",
+            "10.0.0.0/8",
+            "172.16.0.0/12",
+            "192.168.0.0/16",
+        ]
+    )
     #: Только для тестов: разрешить локального анонимного администратора.
     #: В local/staging/production вход обязателен всегда.
     auth_allow_anonymous: bool = False
@@ -46,8 +58,10 @@ class Settings(BaseSettings):
     #: Фоновая чистка запускается дважды в сутки.
     version_cleanup_interval_hours: int = 12
     version_cleanup_startup_delay_seconds: int = 60
-    #: Регистрация новых учётных записей (4.1).
-    registration_enabled: bool = True
+    #: Регистрация новых учётных записей (4.1). По умолчанию закрыта: первая
+    #: учётная запись (администратор) создаётся всегда, остальные — только при
+    #: REGISTRATION_ENABLED=true.
+    registration_enabled: bool = False
     #: 6.6: проверка релизов GitHub и ссылка на обновление.
     update_check_enabled: bool = True
     update_repository: str = "sichkarenkomax/floc_bpmn"
@@ -66,6 +80,8 @@ class Settings(BaseSettings):
     rate_limit_enabled: bool = True
     rate_limit_per_minute: int = 600
     rate_limit_write_per_minute: int = 120
+    #: 3: общий счётчик лимитов в Redis; false — только память процесса.
+    rate_limit_redis_enabled: bool = True
     request_timeout_seconds: float = 20.0
     max_request_body_bytes: int = 12 * 1024 * 1024
     #: JSON-файл настроек правил валидации (2.1.5); пусто — только встроенные.

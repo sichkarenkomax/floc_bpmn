@@ -46,6 +46,7 @@ async def docs_client(tmp_path: Any) -> AsyncIterator[AsyncClient]:
     settings = Settings(
         environment="test",
         auth_allow_anonymous=True,
+        registration_enabled=True,
         docs_dir=str(docs),
         database_url="sqlite+aiosqlite://",
     )
@@ -105,6 +106,7 @@ async def test_docs_require_login(tmp_path: Any) -> None:
     settings = Settings(
         environment="test",
         auth_allow_anonymous=False,
+        registration_enabled=True,
         docs_dir=str(docs),
         database_url="sqlite+aiosqlite://",
     )

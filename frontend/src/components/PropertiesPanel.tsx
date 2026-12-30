@@ -35,6 +35,7 @@ import {
   type PropertiesSectionId,
 } from '../lib/properties-layout';
 import { fetchSharedPropertiesLayout, saveSharedPropertiesLayout } from '../lib/api';
+import { getStoredUser } from '../lib/auth';
 import { FILL_SWATCHES, STROKE_SWATCHES } from '../lib/style-palette';
 import { customTypeById, loadCustomTypes } from '../lib/custom-types';
 import { isSafeUrl } from '../lib/url';
@@ -334,6 +335,10 @@ export function PropertiesPanel({
   }, [attributeKey]);
 
   const shareLayout = (next: PropertiesLayout) => {
+    // 11: общая раскладка принадлежит команде, менять её может только админ.
+    if (getStoredUser()?.is_admin !== true) {
+      return;
+    }
     if (sharedSaveTimer.current !== null) {
       window.clearTimeout(sharedSaveTimer.current);
     }

@@ -13,7 +13,7 @@ from app.schemas.admin import (
     UserPreferencesRead,
     UserPreferencesUpdate,
 )
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/settings", tags=["settings"])
@@ -43,6 +43,15 @@ async def save_layout(
     session: AsyncSession = Depends(get_session),
     principal: Principal = Depends(get_current_user),
 ) -> PropertiesLayoutRead:
+    """Общая раскладка одна для всей команды, поэтому пишет только админ (11)."""
+    if not principal.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "Forbidden",
+                "message": "общую раскладку панели меняет администратор",
+            },
+        )
     row = await session.get(SharedPropertiesLayout, "default")
     data = payload.model_dump()
     if row is None:

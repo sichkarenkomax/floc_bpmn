@@ -27,6 +27,17 @@ router = APIRouter(prefix="/access", tags=["access"])
 _RANK: dict[str, int] = {"viewer": 0, "commenter": 1, "editor": 2, "owner": 3}
 
 
+async def _folder(
+    session: AsyncSession, cache: dict[str, Folder | None], folder_id: str | None
+) -> Folder | None:
+    """Папка по id с кешем на один запрос: список схем может быть длинным."""
+    if folder_id is None:
+        return None
+    if folder_id not in cache:
+        cache[folder_id] = await session.get(Folder, folder_id)
+    return cache[folder_id]
+
+
 @router.post("/bulk", response_model=BulkAccessResult)
 async def bulk_access(
     payload: BulkAccessRequest,
@@ -64,6 +75,7 @@ async def bulk_access(
     ids = list(dict.fromkeys(payload.diagram_ids))
     diagrams: dict[str, Diagram] = {}
     items: list[BulkAccessItem] = []
+    folders: dict[str, Folder | None] = {}
     for diagram_id in ids:
         diagram = await session.get(Diagram, diagram_id)
         if diagram is None or diagram.deleted_at is not None:
@@ -99,6 +111,29 @@ async def bulk_access(
                 )
             )
             continue
+        if group is not None:
+            # Права группы пишутся на папку целиком, поэтому владение схемой
+            # в чужой папке не даёт права ей распоряжаться (пункт 1 аудита).
+            folder = await _folder(session, folders, diagram.folder_id)
+            if folder is None:
+                items.append(
+                    BulkAccessItem(
+                        diagram_id=diagram.id,
+                        title=diagram.title,
+                        folder_id=diagram.folder_id,
+                        ok=False,
+                        message="папка схемы не найдена",
+                    )
+                )
+                continue
+            if folder.owner_id != principal.id and not principal.is_admin:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail={
+                        "code": "FolderForbidden",
+                        "message": "нужны права на папку схемы, а не только на схему",
+                    },
+                )
         if target_user is not None and target_user.id == diagram.owner_id:
             items.append(
                 BulkAccessItem(
@@ -144,14 +179,8 @@ async def bulk_access(
         folder_ids = sorted(
             {diagram.folder_id for diagram in diagrams.values() if diagram.folder_id}
         )
-        folders = {
-            folder.id: folder
-            for folder in (
-                await session.scalars(select(Folder).where(Folder.id.in_(folder_ids)))
-            ).all()
-        }
         for item in items:
-            folder = folders.get(item.folder_id or "")
+            folder = await _folder(session, folders, item.folder_id)
             item.folder_name = folder.name if folder is not None else None
             if payload.role is None:
                 item.message = f"доступ отозван у папки «{item.folder_name}»"
