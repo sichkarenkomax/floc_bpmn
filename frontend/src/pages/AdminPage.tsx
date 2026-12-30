@@ -4,6 +4,7 @@ import {
   addGroupMember,
   apiErrorMessage,
   createAccessGroup,
+  createAdminUser,
   deleteAccessGroup,
   deleteAdminUser,
   fetchAccessGroups,
@@ -49,6 +50,7 @@ function formatBytes(value: number): string {
 const AUDIT_LABELS: Record<string, string> = {
   'diagram.owner_transfer': t('Передача владения'),
   'diagram.group_access_bulk': t('Массовые права группы'),
+  'user.create': t('Создание пользователя'),
   'user.delete': t('Удаление пользователя'),
 };
 
@@ -553,6 +555,195 @@ function UserEditDialog({
   );
 }
 
+interface CreateUserDraft {
+  last_name: string;
+  first_name: string;
+  middle_name: string;
+  position: string;
+  username: string;
+  email: string;
+  password: string;
+  is_admin: boolean;
+}
+
+const EMPTY_CREATE_DRAFT: CreateUserDraft = {
+  last_name: '',
+  first_name: '',
+  middle_name: '',
+  position: '',
+  username: '',
+  email: '',
+  password: '',
+  is_admin: false,
+};
+
+/** Диалог создания учётной записи: работает и при закрытой регистрации. */
+function CreateUserDialog({
+  onClose,
+  onCreated,
+}: {
+  onClose: () => void;
+  onCreated: (user: AdminUser) => void;
+}) {
+  const [draft, setDraft] = useState<CreateUserDraft>(EMPTY_CREATE_DRAFT);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const save = async () => {
+    const fullName = [draft.last_name, draft.first_name, draft.middle_name]
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .join(' ');
+    if (!fullName) {
+      setError(t('ФИО не должно быть пустым.'));
+      return;
+    }
+    if (!draft.username.trim() && !draft.email.trim()) {
+      setError(t('Укажите логин или email — без них войти нельзя.'));
+      return;
+    }
+    if (draft.password.length < 8) {
+      setError(t('Пароль должен быть не короче 8 символов.'));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const created = await createAdminUser({
+        last_name: draft.last_name.trim() || null,
+        first_name: draft.first_name.trim() || null,
+        middle_name: draft.middle_name.trim() || null,
+        position: draft.position.trim() || null,
+        username: draft.username.trim() || null,
+        email: draft.email.trim() || null,
+        password: draft.password,
+        is_admin: draft.is_admin,
+      });
+      onCreated(created);
+    } catch (exc) {
+      setError(apiErrorMessage(exc, t('Не удалось создать пользователя.')));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div
+      className="dialog-backdrop"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+    >
+      <div
+        className="dialog admin-user-edit"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('Новый пользователь')}
+      >
+        <div className="dialog__header">
+          <h2 className="dialog__title">{t('Новый пользователь')}</h2>
+          <button type="button" className="ghost-button" onClick={onClose}>
+            {t('Закрыть')}{' '}
+          </button>
+        </div>
+        <div className="dialog-form">
+          <label>
+            <span>{t('Фамилия')}</span>
+            <input
+              maxLength={255}
+              value={draft.last_name}
+              autoComplete="off"
+              onChange={(event) => setDraft({ ...draft, last_name: event.target.value })}
+            />
+          </label>
+          <label>
+            <span>{t('Имя')}</span>
+            <input
+              maxLength={255}
+              value={draft.first_name}
+              autoComplete="off"
+              onChange={(event) => setDraft({ ...draft, first_name: event.target.value })}
+            />
+          </label>
+          <label>
+            <span>{t('Отчество')}</span>
+            <input
+              maxLength={255}
+              value={draft.middle_name}
+              autoComplete="off"
+              onChange={(event) => setDraft({ ...draft, middle_name: event.target.value })}
+            />
+          </label>
+          <label>
+            <span>{t('Должность')}</span>
+            <input
+              maxLength={255}
+              value={draft.position}
+              onChange={(event) => setDraft({ ...draft, position: event.target.value })}
+            />
+          </label>
+          <label>
+            <span>{t('Логин')}</span>
+            <input
+              maxLength={64}
+              value={draft.username}
+              autoComplete="off"
+              onChange={(event) => setDraft({ ...draft, username: event.target.value })}
+            />
+          </label>
+          <label>
+            <span>Email</span>
+            <input
+              type="email"
+              maxLength={320}
+              value={draft.email}
+              onChange={(event) => setDraft({ ...draft, email: event.target.value })}
+            />
+          </label>
+          <label>
+            <span>{t('Пароль')}</span>
+            <input
+              type="password"
+              autoComplete="new-password"
+              minLength={8}
+              value={draft.password}
+              onChange={(event) => setDraft({ ...draft, password: event.target.value })}
+            />
+          </label>
+          <label className="settings-field settings-field--checkbox">
+            <input
+              type="checkbox"
+              checked={draft.is_admin}
+              onChange={(event) => setDraft({ ...draft, is_admin: event.target.checked })}
+            />
+            <span>{t('Сделать администратором')}</span>
+          </label>
+          <p className="dialog__hint">
+            {t('Передайте логин и пароль пользователю. Сменить пароль он сможет в профиле.')}{' '}
+          </p>
+        </div>
+        {error ? <p className="dialog__error">{error}</p> : null}
+        <div className="admin-actions">
+          <button
+            type="button"
+            className="btn btn--primary"
+            disabled={busy}
+            onClick={() => void save()}
+          >
+            {busy ? t('Создаю…') : t('Создать')}{' '}
+          </button>
+          <button type="button" className="ghost-button" disabled={busy} onClick={onClose}>
+            {t('Отмена')}{' '}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function UsersTab() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [query, setQuery] = useState('');
@@ -562,6 +753,7 @@ function UsersTab() {
   const [busy, setBusy] = useState(false);
   const [menuId, setMenuId] = useState<string | null>(null);
   const [editing, setEditing] = useState<UserEditDraft | null>(null);
+  const [creating, setCreating] = useState(false);
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -678,6 +870,14 @@ function UsersTab() {
           <option value="email">{t('По email')}</option>
           <option value="created">{t('Сначала новые')}</option>
         </select>
+        <button
+          type="button"
+          className="btn btn--primary admin-toolbar__action"
+          disabled={busy}
+          onClick={() => setCreating(true)}
+        >
+          {t('Добавить пользователя')}
+        </button>
       </div>
       {error ? <p className="dialog__error">{error}</p> : null}
       <div className="admin-users">
@@ -779,6 +979,15 @@ function UsersTab() {
           <p className="empty-state__text">{t('Никого не нашли.')}</p>
         ) : null}
       </div>
+      {creating ? (
+        <CreateUserDialog
+          onClose={() => setCreating(false)}
+          onCreated={(created) => {
+            setUsers((current) => [created, ...current]);
+            setCreating(false);
+          }}
+        />
+      ) : null}
       {editing ? (
         <UserEditDialog
           draft={editing}

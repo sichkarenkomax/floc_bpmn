@@ -1700,6 +1700,26 @@ export function updateAdminUser(
   });
 }
 
+export interface AdminUserCreateInput {
+  email?: string | null;
+  username?: string | null;
+  display_name?: string | null;
+  last_name?: string | null;
+  first_name?: string | null;
+  middle_name?: string | null;
+  position?: string | null;
+  password: string;
+  is_admin?: boolean;
+}
+
+export function createAdminUser(input: AdminUserCreateInput): Promise<AdminUser> {
+  return request<AdminUser>('/admin/users', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+}
+
 export function deleteAdminUser(id: string): Promise<void> {
   return requestNoContent(`/admin/users/${id}`, { method: 'DELETE' });
 }

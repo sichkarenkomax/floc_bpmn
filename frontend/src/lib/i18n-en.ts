@@ -132,6 +132,15 @@ export const EN: Record<string, string> = {
   Группа: 'Group',
   Данные: 'Data',
   до: 'up to',
+  'Добавить пользователя': 'Add user',
+  'Новый пользователь': 'New user',
+  'Сделать администратором': 'Make administrator',
+  'Создание пользователя': 'User created',
+  'Укажите логин или email — без них войти нельзя.':
+    'Enter a login or an email - the user cannot sign in without one.',
+  'Не удалось создать пользователя.': 'Could not create the user.',
+  'Передайте логин и пароль пользователю. Сменить пароль он сможет в профиле.':
+    'Give the login and password to the user. They can change the password in the profile.',
   'Добавить этап': 'Add stage',
   Документация: 'Documentation',
   'Документация — FLOC': 'Documentation — FLOC',

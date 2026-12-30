@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.schemas.acl import ShareRole
 from app.schemas.auth import (
@@ -126,6 +126,46 @@ class AdminUserUpdate(BaseModel):
     @classmethod
     def _valid_position(cls, value: str | None) -> str | None:
         return normalize_position(value)
+
+
+class AdminUserCreate(BaseModel):
+    """Админ создаёт учётную запись сразу с паролем и сам сообщает его пользователю."""
+
+    email: str | None = Field(default=None, max_length=320)
+    username: str | None = Field(default=None, max_length=64)
+    display_name: str | None = Field(default=None, max_length=255)
+    last_name: str | None = Field(default=None, max_length=255)
+    first_name: str | None = Field(default=None, max_length=255)
+    middle_name: str | None = Field(default=None, max_length=255)
+    position: str | None = Field(default=None, max_length=255)
+    password: str = Field(min_length=8, max_length=256)
+    is_admin: bool = False
+
+    @field_validator("username")
+    @classmethod
+    def _valid_username(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        return normalize_username(value)
+
+    @field_validator("email")
+    @classmethod
+    def _valid_email(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        return normalize_email(value)
+
+    @field_validator("position")
+    @classmethod
+    def _valid_position(cls, value: str | None) -> str | None:
+        return normalize_position(value)
+
+    @model_validator(mode="after")
+    def _need_login(self) -> AdminUserCreate:
+        if self.email is None and self.username is None:
+            msg = "укажите логин или email: без них пользователь не войдёт"
+            raise ValueError(msg)
+        return self
 
 
 class AdminFolderRead(BaseModel):

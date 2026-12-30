@@ -7140,6 +7140,11 @@ input[type='checkbox']:disabled {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  align-items: center;
+}
+
+.admin-toolbar__action {
+  margin-left: auto;
 }
 
 .admin-search,
