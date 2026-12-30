@@ -3,8 +3,8 @@
     {
       "id": "kb",
       "name": "База знаний",
-      "version": "0.5.0",
-      "description": "Страницы документации процессов: пространства, папки, список страниц как список схем, чтение с современным оглавлением, визуальный редактор без разметки, версии с редакциями (`1`, `1.2`), статусами и автором, сравнение версий, связи страниц, комментарии, права страниц и папок, привязка к диаграммам, MCP-инструменты.",
+      "version": "0.6.0",
+      "description": "Страницы документации процессов: пространства, папки с Drag&Drop и наследуемыми правами, список страниц как список схем, чтение с современным оглавлением, визуальный редактор без разметки, версии с редакциями (`1`, `1.2`), статусами (включая «Новая») и автором, сравнение версий, связи страниц, комментарии, привязка к диаграммам, MCP-инструменты.",
       "min_core_version": "0.7.3",
       "permissions": [
         {
@@ -17,13 +17,13 @@
         }
       ],
       "frontend_entry": "frontend/module.js",
-      "download_url": "https://github.com/sichkarenkomax/floc_bpmn/releases/download/v0.7.3/kb-0.5.0.tar.gz",
-      "sha256": "0e12148d55046559580a64420701591527d96990f081d9828a7c927e9215a5fb"
+      "download_url": "https://github.com/sichkarenkomax/floc_bpmn/releases/download/kb-v0.6.0/kb-0.6.0.tar.gz",
+      "sha256": "f616e54d9fb17c4d4ce0835eb65fc55d71f0894ccbd16aba9f532040d610faf3"
     },
     {
       "id": "mcp",
       "name": "MCP-сервер",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "description": "MCP-сервер для агентов и внешних инструментов: чтение и создание диаграмм, страницы базы знаний, сохранение XML, проверки BPMN.",
       "min_core_version": "0.7.3",
       "permissions": [
@@ -37,8 +37,8 @@
         }
       ],
       "frontend_entry": "frontend/module.js",
-      "download_url": "https://github.com/sichkarenkomax/floc_bpmn/releases/download/v0.7.3/mcp-0.3.0.tar.gz",
-      "sha256": "df0d2c968e1ac13f0943fd0445d31a012f80469a0b39221eea5c521c684a8f89"
+      "download_url": "https://github.com/sichkarenkomax/floc_bpmn/releases/download/mcp-v0.3.1/mcp-0.3.1.tar.gz",
+      "sha256": "3361f6cfce7a47da5a807deb577757e2e58c91b31d57d2389077342f7616e8f1"
     }
   ]
 }

@@ -121,9 +121,11 @@ def main() -> int:
     if args.check and failed:
         return 1
     if not args.check:
-        print("\nЗагрузите архивы в релиз GitHub:")
+        print("\nОпубликуйте модуль отдельным тегом:")
         for module_dir in modules:
-            print(f"  gh release upload <тег> modules/dist/{module_dir.name}-<версия>.tar.gz")
+            manifest = json.loads((module_dir / "module.json").read_text(encoding="utf-8"))
+            tag = f"{module_dir.name}-v{manifest['version']}"
+            print(f"  git tag {tag} && git push origin {tag}")
     return 0
 
 

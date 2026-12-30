@@ -1,14 +1,18 @@
 name: модули
 
-# Публикует архивы модулей в релиз: каталог modules/catalog.json ссылается на
-# assets релиза, и без этого установка из админки падает с 404.
+# Отдельный релиз модуля создаётся по тегу вида `kb-v0.6.0` или `mcp-v0.3.1`.
+# Релиз продукта (`v0.7.x`) по-прежнему получает архивы всех модулей.
 on:
+  push:
+    tags:
+      - "kb-v*"
+      - "mcp-v*"
   release:
     types: [published]
   workflow_dispatch:
     inputs:
       tag:
-        description: Тег релиза, куда загрузить архивы
+        description: Тег релиза (v0.7.x, kb-v0.6.0 или mcp-v0.3.1)
         required: true
 
 permissions:
@@ -22,20 +26,74 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Собрать архивы модулей
-        run: python scripts/build_module_archives.py
-      - name: Проверить sha256 каталога
-        run: python scripts/build_module_archives.py --check
-      - name: Загрузить архивы в релиз
+      - name: Определить тег и модуль
+        id: target
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          EVENT_TAG: ${{ github.event.release.tag_name || github.ref_name }}
+          TAG_INPUT: ${{ inputs.tag }}
         run: |
           set -euo pipefail
+          TAG="${TAG_INPUT:-$EVENT_TAG}"
           if [ -z "${TAG}" ]; then
             echo "не задан тег релиза" >&2
             exit 1
           fi
-          for archive in modules/dist/*.tar.gz; do
-            gh release upload "${TAG}" "${archive}" --clobber
-          done
+          case "${TAG}" in
+            kb-v*) MODULE_ID="kb" ;;
+            mcp-v*) MODULE_ID="mcp" ;;
+            v*) MODULE_ID="" ;;
+            *)
+              echo "неизвестный тег: ${TAG}; нужен v0.7.x, kb-v0.6.0 или mcp-v0.3.1" >&2
+              exit 1
+              ;;
+          esac
+          VERSION=""
+          if [ -n "${MODULE_ID}" ]; then
+            VERSION="${TAG#${MODULE_ID}-v}"
+            MANIFEST_VERSION="$(python -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["version"])' "modules/${MODULE_ID}/module.json")"
+            if [ "${VERSION}" != "${MANIFEST_VERSION}" ]; then
+              echo "версия в теге ${VERSION} не совпадает с module.json ${MANIFEST_VERSION}" >&2
+              exit 1
+            fi
+          fi
+          {
+            echo "tag=${TAG}"
+            echo "module=${MODULE_ID}"
+            echo "version=${VERSION}"
+          } >> "${GITHUB_OUTPUT}"
+      - name: Собрать архивы модулей
+        run: python scripts/build_module_archives.py
+      - name: Проверить sha256 каталога
+        run: python scripts/build_module_archives.py --check
+      - name: Создать релиз модуля
+        if: github.event_name == 'push' && steps.target.outputs.module != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.target.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            exit 0
+          fi
+          if [ -f "docs/releases/${TAG}.md" ]; then
+            gh release create "${TAG}" --title "${TAG}" --notes-file "docs/releases/${TAG}.md"
+          else
+            gh release create "${TAG}" --title "${TAG}" --generate-notes
+          fi
+      - name: Загрузить архивы в релиз
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.target.outputs.tag }}
+          MODULE_ID: ${{ steps.target.outputs.module }}
+          VERSION: ${{ steps.target.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -n "${MODULE_ID}" ]; then
+            ARCHIVE="modules/dist/${MODULE_ID}-${VERSION}.tar.gz"
+            test -f "${ARCHIVE}"
+            gh release upload "${TAG}" "${ARCHIVE}" --clobber
+          else
+            for archive in modules/dist/*.tar.gz; do
+              gh release upload "${TAG}" "${archive}" --clobber
+            done
+          fi
