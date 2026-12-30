@@ -349,7 +349,9 @@ export function ModulesTab() {
         <ul className="admin-module-list">
           {items.map((item) => {
             const busy = busyId === item.id;
-            const actionVersion = item.version ?? item.installed_version ?? '';
+            const actionVersion = item.installed
+              ? (item.installed_version ?? item.version ?? '')
+              : (item.version ?? '');
             return (
               <li key={item.id} className="admin-module">
                 <div className="admin-module__head">
