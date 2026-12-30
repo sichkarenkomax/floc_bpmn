@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from app.api.deps import get_current_user, get_session
 from app.core.acl import Principal
+from app.core.events import USER_CREATED
+from app.core.events import publish as publish_event
 from app.core.security import hash_password
 from app.core.security_settings import (
     SecurityPolicy,
@@ -27,6 +29,7 @@ from app.schemas.admin import (
     AccessGroupRead,
     AccessGroupUpdate,
     AdminFolderRead,
+    AdminUserCreate,
     AdminUserRead,
     AdminUserUpdate,
     AuditEventRead,
@@ -112,6 +115,83 @@ async def _group_read(
             )
             for folder_id, role in grants
         ],
+    )
+
+
+@router.post("/users", response_model=AdminUserRead, status_code=status.HTTP_201_CREATED)
+async def create_user(
+    payload: AdminUserCreate,
+    session: AsyncSession = Depends(get_session),
+    admin: Principal = Depends(require_admin),
+) -> AdminUserRead:
+    """Создаёт учётную запись без открытой регистрации.
+
+    Пароль задаёт администратор и передаёт его пользователю сам.
+    """
+    if payload.email is not None:
+        taken = await session.scalar(select(User.id).where(User.email == payload.email))
+        if taken is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={"code": "EmailTaken", "message": "пользователь с таким email уже есть"},
+            )
+    if payload.username is not None:
+        taken = await session.scalar(select(User.id).where(User.username == payload.username))
+        if taken is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "code": "UsernameTaken",
+                    "message": "пользователь с таким логином уже есть",
+                },
+            )
+    display_name = (
+        compose_display_name(payload.last_name, payload.first_name, payload.middle_name)
+        or (payload.display_name or "").strip()
+        or payload.username
+        or (payload.email or "").split("@")[0]
+    )
+    user = User(
+        email=payload.email,
+        username=payload.username,
+        display_name=display_name,
+        last_name=normalize_name_part(payload.last_name),
+        first_name=normalize_name_part(payload.first_name),
+        middle_name=normalize_name_part(payload.middle_name),
+        position=payload.position,
+        password_hash=hash_password(payload.password),
+        is_admin=payload.is_admin,
+    )
+    session.add(user)
+    await session.flush()
+    session.add(
+        AuditEvent(
+            actor_id=admin.id,
+            actor_name=admin.display_name,
+            action="user.create",
+            subject_type="user",
+            subject_id=user.id,
+            subject_name=user.display_name,
+            details={"username": user.username, "email": user.email, "is_admin": user.is_admin},
+        )
+    )
+    await session.commit()
+    await session.refresh(user)
+    await publish_event(USER_CREATED, {"user_id": user.id, "email": user.email})
+    return AdminUserRead(
+        id=user.id,
+        email=user.email,
+        username=user.username,
+        display_name=user.display_name,
+        last_name=user.last_name or "",
+        first_name=user.first_name or "",
+        middle_name=user.middle_name or "",
+        position=user.position,
+        avatar=user.avatar,
+        is_admin=user.is_admin,
+        is_active=user.is_active,
+        must_set_password=user.must_set_password,
+        created_at=user.created_at,
     )
 
 

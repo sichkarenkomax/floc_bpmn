@@ -2029,6 +2029,14 @@ self-hosted через Docker; целевые пользователи — би�
   этого `latest` указывал на `v0.2`, так как у `v0.3` не было release-объекта).
   Проверки: CI PR (backend, frontend, миграции, образы, CodeQL),
   `docker compose config` production-профиля, `bash -n scripts/*.sh`.
+- **30.12.2026 (выпуск `v0.7.6`)** — версия поднята до 0.7.6 (`pyproject.toml`,
+  `uv.lock`, `package.json`, `package-lock.json`, `config.py`, `test_health.py`,
+  `.env.example`, бейдж рельса), релиз-ноты — `docs/releases/v0.7.6.md`.
+  Админ создаёт учётные записи из интерфейса: `POST /admin/users`, кнопка
+  «Добавить пользователя» и диалог на вкладке «Пользователи», запись аудита
+  `user.create`, событие `user.created`. Работает при закрытой регистрации.
+  Проверки: `test_admin_users`, `test_health`, `test_kb_module`,
+  `test_module_platform`, ruff, ruff format, prettier, tsc; в браузере не смотрел.
 - **30.12.2026 (выпуск `v0.7.5`)** — версия поднята до 0.7.5 (`pyproject.toml`,
   `uv.lock`, `package.json`, `package-lock.json`, `config.py`, `test_health.py`,
   бейдж рельса), релиз-ноты — `docs/releases/v0.7.5.md`. Точкам статуса API и
