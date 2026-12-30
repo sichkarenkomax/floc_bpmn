@@ -38,7 +38,7 @@
       ],
       "frontend_entry": "frontend/module.js",
       "download_url": "https://github.com/sichkarenkomax/floc_bpmn/releases/download/mcp-v0.4.0/mcp-0.4.0.tar.gz",
-      "sha256": "aea883c29992db5ce3f129f672197917bc4c22bdeb08bed93723ab79f901889e"
+      "sha256": "733f506e62b115b00f5c2cae8eebe20461324d2ab816083d4cc130a39160ee19"
     }
   ]
 }
