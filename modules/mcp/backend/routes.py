@@ -45,7 +45,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 MODULE_ID = "mcp"
-MODULE_VERSION = "0.3.0"
+MODULE_VERSION = "0.3.1"
 MAX_XML_BYTES = 5 * 1024 * 1024
 _SUPPORTED_PROTOCOLS = ("2024-11-05", "2025-03-26", "2025-06-18")
 
