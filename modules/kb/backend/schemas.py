@@ -7,6 +7,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from .limits import MAX_CONTENT_MESSAGE, content_too_large
+
 VersionStatus = Literal["new", "draft", "review", "active"]
 AclRole = Literal["viewer", "editor"]
 AclSubject = Literal["user", "group"]
@@ -18,6 +20,12 @@ def _clean_title(value: str) -> str:
     if not cleaned:
         raise ValueError("название не может быть пустым")
     return cleaned
+
+
+def _check_content(value: str) -> str:
+    if content_too_large(value):
+        raise ValueError(MAX_CONTENT_MESSAGE)
+    return value
 
 
 class SpaceCreate(BaseModel):
@@ -130,7 +138,7 @@ class PageRefInfo(BaseModel):
 class PageCreate(BaseModel):
     space_id: str = Field(min_length=1, max_length=36)
     title: str = Field(min_length=1, max_length=255)
-    content_md: str = Field(default="", max_length=200_000)
+    content_md: str = Field(default="")
     folder_id: str | None = Field(default=None, max_length=36)
     links: list[LinkCreate] = Field(default_factory=list)
 
@@ -139,10 +147,15 @@ class PageCreate(BaseModel):
     def _validate_title(cls, value: str) -> str:
         return _clean_title(value)
 
+    @field_validator("content_md")
+    @classmethod
+    def _validate_content(cls, value: str) -> str:
+        return _check_content(value)
+
 
 class PageUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=255)
-    content_md: str | None = Field(default=None, max_length=200_000)
+    content_md: str | None = Field(default=None)
     space_id: str | None = Field(default=None, min_length=1, max_length=36)
     folder_id: str | None = Field(default=None, max_length=36)
 
@@ -150,6 +163,11 @@ class PageUpdate(BaseModel):
     @classmethod
     def _validate_title(cls, value: str | None) -> str | None:
         return None if value is None else _clean_title(value)
+
+    @field_validator("content_md")
+    @classmethod
+    def _validate_content(cls, value: str | None) -> str | None:
+        return None if value is None else _check_content(value)
 
 
 class PageSummary(BaseModel):
@@ -287,6 +305,27 @@ class AclTargetInfo(BaseModel):
     entries: list[AclInfo]
 
 
+class LintRequest(BaseModel):
+    content_md: str = Field(default="")
+
+    @field_validator("content_md")
+    @classmethod
+    def _validate_content(cls, value: str) -> str:
+        return _check_content(value)
+
+
+class LintIssueInfo(BaseModel):
+    line: int
+    rule_id: str
+    severity: str
+    message: str
+
+
+class LintReport(BaseModel):
+    valid: bool
+    issues: list[LintIssueInfo]
+
+
 class PageDetail(BaseModel):
     id: str
     space_id: str
@@ -315,3 +354,4 @@ class PageDetail(BaseModel):
     related: list[PageRefInfo]
     backlinks: list[PageRefInfo]
     comments: list[CommentInfo]
+    lint: list[LintIssueInfo] = Field(default_factory=list)

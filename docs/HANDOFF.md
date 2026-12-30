@@ -60,6 +60,26 @@ PY
 
 ## Текущее состояние проекта (обновлено 2026-12-30, Freebuff/Buffy + OpenCode)
 
+- **30.12.2026 (модули kb 0.7.0 и mcp 0.4.0, Buffy):** обратная связь агентов
+  по MCP. База знаний 0.7.0: `update_kb_page`/`create_kb_page` отдают
+  `content_length`, `content_sha256`, `changed`, `has_draft`, `status`,
+  `draft_version_id`, `active_version_id`, `lint`; `get_kb_page` — хэши,
+  `status` (`active`/`draft`) и `include_draft`; новые `patch_kb_page`,
+  `append_kb_page`, `lint_md`; `expected_sha256` защищает от перезаписи; лимит
+  `content_md` 512 КиБ UTF-8 один для REST и MCP; `search_kb` получил
+  `space`, `offset`, `snippet_length`, `total`, `has_more`; парсеры Markdown
+  понимают `\|` в ячейках таблиц, визуальный редактор не добивает пустые
+  колонки, добавлены `POST /kb/lint`, поле `lint` и предупреждения в редакторе.
+  MCP 0.4.0: `structuredContent` в ответах, `instructions` в `initialize`,
+  пример настройки с `Bearer ${FLOC_API_KEY}`, подсказки по именам
+  инструментов и перезапуску сессии. Версии модулей подняты (`kb` 0.7.0,
+  `mcp` 0.4.0), каталог и теги `kb-v0.7.0`/`mcp-v0.4.0`, заметки
+  `docs/releases/kb-v0.7.0.md` и `docs/releases/mcp-v0.4.0.md`. Проверки:
+  pytest (kb, kb_mcp_tools, mcp, api_tokens), ruff, mypy, tsc, eslint,
+  node --check, `build_module_archives.py --check` — проходят; vitest не
+  запустился на Node 20 (нужен Node 22+), разбор таблиц проверен сборкой
+  TypeScript. UI в браузере не проверялся.
+
 - **30.12.2026 (модули kb 0.6.0 и mcp 0.3.1, Buffy):** изменения по запросу
   пользователя и первый выпуск модулей отдельными тегами. База знаний 0.6.0:
   переход по хлебным крошкам в папки, Drag&Drop страниц и папок без создания

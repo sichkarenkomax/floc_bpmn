@@ -74,6 +74,16 @@ describe('parseMarkdown', () => {
     ]);
   });
 
+  it('не делит ячейку таблицы по экранированному пайпу', () => {
+    const blocks = parseMarkdown('| Код | Описание |\n| --- | --- |\n| a\\|b | c\\\\d |');
+    expect(blocks[0]).toEqual({
+      kind: 'table',
+      align: [null, null],
+      headers: [[{ kind: 'text', value: 'Код' }], [{ kind: 'text', value: 'Описание' }]],
+      rows: [[[{ kind: 'text', value: 'a|b' }], [{ kind: 'text', value: 'c\\d' }]]],
+    });
+  });
+
   it('в режиме заметки сохраняет пустую строку между текстом', () => {
     const blocks = parseMarkdown('Первая\n\nВторая', { preserveLineBreaks: true });
     expect(blocks).toEqual([

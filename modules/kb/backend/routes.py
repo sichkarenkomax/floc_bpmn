@@ -29,7 +29,7 @@ from .access import (
     folder_role,
     load_page_access,
 )
-from .markdown import extract_toc, snippet
+from .markdown import extract_toc, lint_markdown, snippet
 from .models import (
     ACTIVE,
     DRAFT,
@@ -50,6 +50,9 @@ from .schemas import (
     FolderUpdate,
     LinkCreate,
     LinkInfo,
+    LintIssueInfo,
+    LintReport,
+    LintRequest,
     PageCreate,
     PageDetail,
     PageSummary,
@@ -234,6 +237,15 @@ async def _page_detail(
         comments=await subroutes.page_comments(
             session, page.id, principal, can_edit(access, page.id)
         ),
+        lint=[
+            LintIssueInfo(
+                line=item.line,
+                rule_id=item.rule_id,
+                severity=item.severity,
+                message=item.message,
+            )
+            for item in lint_markdown(page.content_md)
+        ],
     )
 
 
@@ -576,6 +588,30 @@ async def delete_folder(
     await session.delete(folder)
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/lint",
+    response_model=LintReport,
+    summary="Проверить Markdown страницы",
+)
+async def lint_page_markdown(
+    payload: LintRequest,
+    _principal: Principal = Depends(_READ),
+) -> LintReport:
+    issues = lint_markdown(payload.content_md)
+    return LintReport(
+        valid=not issues,
+        issues=[
+            LintIssueInfo(
+                line=item.line,
+                rule_id=item.rule_id,
+                severity=item.severity,
+                message=item.message,
+            )
+            for item in issues
+        ],
+    )
 
 
 @router.get(

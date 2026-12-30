@@ -45,7 +45,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 MODULE_ID = "mcp"
-MODULE_VERSION = "0.3.1"
+MODULE_VERSION = "0.4.0"
 MAX_XML_BYTES = 5 * 1024 * 1024
 _SUPPORTED_PROTOCOLS = ("2024-11-05", "2025-03-26", "2025-06-18")
 
@@ -188,10 +188,13 @@ def _jsonrpc_error(request_id: Any, code: int, message: str) -> dict[str, Any]:
 
 def _tool_result(payload: Any, *, is_error: bool = False) -> dict[str, Any]:
     text = payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False)
-    return {
+    result: dict[str, Any] = {
         "content": [{"type": "text", "text": text}],
         "isError": is_error,
     }
+    if isinstance(payload, dict) and not is_error:
+        result["structuredContent"] = payload
+    return result
 
 
 async def _require(
@@ -547,10 +550,20 @@ async def mcp_endpoint(
             params = body.get("params") if isinstance(body.get("params"), dict) else {}
             requested = params.get("protocolVersion")
             protocol = requested if requested in _SUPPORTED_PROTOCOLS else _SUPPORTED_PROTOCOLS[-2]
+            visible = ", ".join(tool.name for tool in _visible_tools(principal))
             result: Any = {
                 "protocolVersion": protocol,
                 "capabilities": {"tools": {}},
                 "serverInfo": {"name": "floc-mcp", "version": MODULE_VERSION},
+                "instructions": (
+                    "FLOC MCP: точные имена инструментов — в tools/list (сейчас: "
+                    f"{visible}). Длинные страницы пишите частями: create_kb_page, "
+                    "затем append_kb_page или patch_kb_page (до 5 КБ на вызов); "
+                    "content_md ограничен 512 КиБ UTF-8. Перед правкой сохраните "
+                    "content_sha256 из get_kb_page и передайте его в expected_sha256. "
+                    "Проверка Markdown — lint_md, BPMN — validate_xml. Ответы "
+                    "инструментов содержат JSON в content[0].text и structuredContent."
+                ),
             }
         elif method == "ping":
             result = {}

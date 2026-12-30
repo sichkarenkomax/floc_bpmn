@@ -138,14 +138,22 @@ function clientConfig(url, token) {
     {
       mcpServers: {
         floc: {
+          type: 'http',
           url,
-          headers: { Authorization: `Bearer ${token || '<ключ доступа>'}` },
+          headers: {
+            Authorization: token ? `Bearer ${token}` : 'Bearer ${FLOC_API_KEY}',
+          },
         },
       },
     },
     null,
     2,
   );
+}
+
+/** Вариант настройки, где ключ подставляет клиент из переменной окружения. */
+function clientConfigEnv(url) {
+  return clientConfig(url, '');
 }
 
 async function fetchTools() {
@@ -314,6 +322,16 @@ function TokensCard({ tools }) {
                 onClick: () => void copy(clientConfig(endpointUrl(), secret), 'config'),
               },
               copiedKey === 'config' ? t('Скопировано') : t('Копировать настройку клиента'),
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'btn btn--ghost',
+                onClick: () => void copy(clientConfigEnv(endpointUrl()), 'config-env'),
+                title: t('Ключ не попадёт в файл: клиент возьмёт его из переменной FLOC_API_KEY'),
+              },
+              copiedKey === 'config-env' ? t('Скопировано') : t('Копировать с FLOC_API_KEY'),
             ),
             h(
               'button',
@@ -522,6 +540,20 @@ export default function McpModule() {
         'p',
         { className: 'page__subtitle' },
         t('Протокол JSON-RPC 2.0. Авторизация: заголовок Authorization с ключом доступа ниже.'),
+      ),
+      h(
+        'p',
+        { style: styles.hint },
+        t(
+          'Ключ можно хранить в .env как FLOC_API_KEY: в настройке клиента он пишется как ${FLOC_API_KEY}. Клиент должен подставлять переменные окружения в заголовки. Передавайте ключ только по HTTPS (TLS на прокси).',
+        ),
+      ),
+      h(
+        'p',
+        { style: styles.hint },
+        t(
+          'Точные имена инструментов — в таблице ниже и в tools/list. Клиент может добавить свой префикс, например mcp__floc__get_kb_page. Если после установки или обновления модуля инструменты не появились, перезапустите сессию клиента.',
+        ),
       ),
       h(
         'div',
