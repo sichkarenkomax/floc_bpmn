@@ -29,7 +29,7 @@ from .access import (
     folder_role,
     load_page_access,
 )
-from .markdown import extract_toc, lint_markdown, snippet
+from .markdown import content_matches, extract_toc, lint_markdown, snippet
 from .models import (
     ACTIVE,
     DRAFT,
@@ -55,6 +55,7 @@ from .schemas import (
     LintRequest,
     PageCreate,
     PageDetail,
+    PageMatch,
     PageSummary,
     PageUpdate,
     SpaceCreate,
@@ -131,6 +132,11 @@ def _role_name(role: str) -> str:
     return ROLE_VIEWER if role == DENIED else ROLE_EDITOR if role == OPEN else role
 
 
+def _ts(value: datetime | None) -> float:
+    """Метка времени для сортировки; сравнивает и наивные, и зонные даты."""
+    return value.timestamp() if value is not None else 0.0
+
+
 def _require_page(access: PageAccess, page_id: str) -> None:
     if not can_read(access, page_id):
         raise _not_found("PageNotFound", "страница не найдена")
@@ -201,7 +207,11 @@ async def _page_detail(
     ]
     active_content = active.content_md if active is not None else page.content_md
     role = access.role_for(page.id)
-    names = await user_names(session, {item.author_id or "" for item in versions})
+    names = await user_names(
+        session,
+        {item.author_id or "" for item in versions}
+        | {page.created_by or "", page.updated_by or "", page.owner_id or ""},
+    )
     return PageDetail(
         id=page.id,
         space_id=page.space_id,
@@ -225,6 +235,10 @@ async def _page_detail(
         updated_at=page.updated_at,
         created_by=page.created_by,
         updated_by=page.updated_by,
+        created_by_name=names.get(page.created_by or ""),
+        updated_by_name=names.get(page.updated_by or ""),
+        owner_id=page.owner_id,
+        owner_name=names.get(page.owner_id or "") if page.owner_id else None,
         my_role=_role_name(role),
         toc=[
             TocItem(id=item.id, level=item.level, text=item.text)
@@ -626,6 +640,8 @@ async def list_pages(
     diagram_id: str | None = Query(default=None, max_length=64),
     element_id: str | None = Query(default=None, max_length=128),
     q: str | None = Query(default=None, max_length=200),
+    sort: str | None = Query(default=None, max_length=16),
+    order: str = Query(default="desc", pattern="^(asc|desc)$"),
     session: AsyncSession = Depends(get_session),
     principal: Principal = Depends(_READ),
 ) -> list[PageSummary]:
@@ -647,6 +663,35 @@ async def list_pages(
     pages = list((await session.scalars(stmt)).all())
     names = dict((await session.execute(select(KbSpace.id, KbSpace.name))).all())
     access = await load_page_access(session, principal)
+    people = await user_names(
+        session,
+        {page.created_by or "" for page in pages}
+        | {page.updated_by or "" for page in pages}
+        | {page.owner_id or "" for page in pages},
+    )
+    active_at: dict[str, datetime] = {}
+    if pages:
+        page_ids = [page.id for page in pages]
+        rows = (
+            await session.execute(
+                select(
+                    KbPageVersion.page_id, KbPageVersion.version, KbPageVersion.created_at
+                ).where(KbPageVersion.page_id.in_(page_ids), KbPageVersion.revision == 0)
+            )
+        ).all()
+        by_page: dict[str, dict[int, datetime]] = {}
+        for row_page, row_version, row_created in rows:
+            by_page.setdefault(row_page, {})[row_version] = row_created
+        for page in pages:
+            found_at = by_page.get(page.id, {}).get(page.active_version)
+            if found_at is not None:
+                active_at[page.id] = found_at
+    matches: dict[str, list[PageMatch]] = {}
+    if query_text:
+        for page in pages:
+            found_lines = content_matches(page.content_md, query_text)
+            if found_lines:
+                matches[page.id] = [PageMatch(line=line, text=text) for line, text in found_lines]
     statuses = {
         (row[0], row[1], row[2]): row[3]
         for row in (
@@ -692,10 +737,32 @@ async def list_pages(
                 active_status=str(active_status or ACTIVE),
                 has_draft=draft is not None,
                 my_role=_role_name(access.role_for(page.id)),
+                created_at=page.created_at,
                 updated_at=page.updated_at,
+                created_by=page.created_by,
+                created_by_name=people.get(page.created_by or ""),
                 updated_by=page.updated_by,
+                updated_by_name=people.get(page.updated_by or ""),
+                owner_id=page.owner_id,
+                owner_name=people.get(page.owner_id or "") if page.owner_id else None,
+                active_at=active_at.get(page.id),
+                matches=matches.get(page.id, []),
             )
         )
+    sort_by = (sort or "").strip().lower()
+    reverse = order != "asc"
+    if sort_by == "title":
+        result.sort(key=lambda item: item.title.casefold(), reverse=reverse)
+    elif sort_by == "created":
+        result.sort(key=lambda item: _ts(item.created_at or item.updated_at), reverse=reverse)
+    elif sort_by == "active_at":
+        result.sort(key=lambda item: _ts(item.active_at or item.updated_at), reverse=reverse)
+    elif sort_by == "owner":
+        result.sort(key=lambda item: (item.owner_name or "").casefold(), reverse=reverse)
+    elif sort_by == "author":
+        result.sort(key=lambda item: (item.updated_by_name or "").casefold(), reverse=reverse)
+    elif sort_by == "version":
+        result.sort(key=lambda item: item.active_version, reverse=reverse)
     return result
 
 
@@ -726,6 +793,7 @@ async def create_page(
         active_version=1,
         created_by=principal.id,
         updated_by=principal.id,
+        owner_id=principal.id,
     )
     session.add(page)
     await session.flush()
@@ -794,6 +862,14 @@ async def update_page(
             if await folder_role(session, principal, folder) not in (OPEN, ROLE_EDITOR):
                 raise _forbidden("FolderForbidden", "нет права на папку")
         page.folder_id = payload.folder_id
+        changed = True
+    if "owner_id" in payload.model_fields_set and payload.owner_id != page.owner_id:
+        if payload.owner_id:
+            known = await user_names(session, {payload.owner_id})
+            if payload.owner_id not in known:
+                raise _conflict("OwnerNotFound", "ответственный не найден")
+        page.owner_id = payload.owner_id
+        page.updated_by = principal.id
         changed = True
     if payload.title is not None and payload.title != page.title:
         page.title = payload.title

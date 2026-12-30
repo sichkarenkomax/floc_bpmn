@@ -1139,11 +1139,21 @@ const STYLES = `
 .kb .diagram-table tr.is-drop-target { outline: 2px dashed var(--accent); outline-offset: -2px; background: var(--accent-soft); }
 .kb-section--drop { outline: 2px dashed var(--accent); outline-offset: 8px; }
 .kb .library-crumbs__link.is-drop-target { outline: 2px dashed var(--accent); outline-offset: 2px; background: var(--accent-soft); }
-.kb-version-menu { position: relative; display: inline-block; }
-.kb-version-menu > summary { list-style: none; cursor: pointer; }
-.kb-version-menu > summary::-webkit-details-marker { display: none; }
-.kb-version-menu__list { position: absolute; z-index: 6; right: 0; top: calc(100% + 2px); display: flex; flex-direction: column; min-width: 190px; border: 1px solid var(--border-strong); background: var(--surface); box-shadow: var(--shadow-md, 0 8px 20px rgb(15 23 42 / 18%)); }
-.kb-version-menu__list .btn { border: 0; text-align: left; justify-content: flex-start; }
+.kb-menu { position: relative; display: inline-block; }
+.kb-menu > summary { list-style: none; cursor: pointer; }
+.kb-menu > summary::-webkit-details-marker { display: none; }
+.kb-menu__list { position: fixed; z-index: 30; top: 0; left: 0; display: flex; flex-direction: column; min-width: 190px; max-height: min(60vh, 320px); overflow-y: auto; visibility: hidden; border: 1px solid var(--border-strong); background: var(--surface); box-shadow: var(--shadow-md, 0 8px 20px rgb(15 23 42 / 18%)); }
+.kb-menu__list.is-placed { visibility: visible; }
+.kb-menu__list .btn { border: 0; text-align: left; justify-content: flex-start; }
+.kb-columns { position: relative; margin-left: auto; }
+.kb-columns > summary { list-style: none; }
+.kb-columns > summary::-webkit-details-marker { display: none; }
+.kb-columns__list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 25; display: flex; flex-direction: column; gap: 4px; min-width: 210px; padding: 8px 10px; border: 1px solid var(--border-strong); background: var(--surface); box-shadow: var(--shadow-md, 0 8px 20px rgb(15 23 42 / 18%)); }
+.kb-sort { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.kb-sort:hover { color: var(--accent); }
+.kb-owner-select { max-width: 190px; }
+.kb-match { margin: 4px 0 0; padding-left: 14px; font-size: 12px; color: var(--text-muted); }
+.kb-match mark { background: var(--accent-soft); color: inherit; padding: 0 1px; }
 .kb-folder-rights { padding: 14px; border: 1px solid var(--border); background: var(--surface-muted); }
 @media (max-width: 1100px) {
   .kb-panel--split, .kb-md--split { grid-template-columns: minmax(0, 1fr); }
@@ -1167,6 +1177,93 @@ function ensureStyles() {
 
 const STATUS_LABELS = { active: 'Действующая', review: 'На согласовании', draft: 'В разработке', new: 'Новая' };
 const ROLE_LABELS = { viewer: 'Чтение', editor: 'Правка' };
+// Столбцы списка статей: набор настраивается и хранится в localStorage.
+const PAGE_COLUMNS = [
+  { id: 'folder', title: 'Папка' },
+  { id: 'version', title: 'Версия' },
+  { id: 'status', title: 'Статус' },
+  { id: 'owner', title: 'Ответственный' },
+  { id: 'created', title: 'Создана' },
+  { id: 'active_at', title: 'Действует с' },
+  { id: 'author', title: 'Автор изменений' },
+  { id: 'updated', title: 'Изменена' },
+];
+const PAGE_COLUMNS_KEY = 'kb.page-columns';
+const DEFAULT_PAGE_COLUMNS = ['folder', 'version', 'status', 'owner', 'updated'];
+
+function loadPageColumns() {
+  try {
+    const raw = window.localStorage.getItem(PAGE_COLUMNS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        const known = PAGE_COLUMNS.map((column) => column.id).filter((id) =>
+          parsed.includes(id),
+        );
+        return known.length ? known : DEFAULT_PAGE_COLUMNS.slice();
+      }
+    }
+  } catch (error) {
+    // Приватный режим или испорченное значение: остаются столбцы по умолчанию.
+  }
+  return DEFAULT_PAGE_COLUMNS.slice();
+}
+
+function savePageColumns(ids) {
+  try {
+    window.localStorage.setItem(PAGE_COLUMNS_KEY, JSON.stringify(ids));
+  } catch (error) {
+    // Хранилище недоступно — настройка доживёт до перезагрузки страницы.
+  }
+}
+
+function sortPages(items, key, direction) {
+  const factor = direction === 'asc' ? 1 : -1;
+  const stamp = (value) => (value ? new Date(value).getTime() : 0);
+  const text = (value) => String(value || '').toLocaleLowerCase();
+  const comparators = {
+    title: (a, b) => text(a.title).localeCompare(text(b.title), 'ru'),
+    folder: (a, b) => text(a.folder_id).localeCompare(text(b.folder_id)),
+    version: (a, b) => (a.active_version || 0) - (b.active_version || 0),
+    status: (a, b) => text(a.active_status).localeCompare(text(b.active_status)),
+    owner: (a, b) => text(a.owner_name).localeCompare(text(b.owner_name), 'ru'),
+    created: (a, b) => stamp(a.created_at || a.updated_at) - stamp(b.created_at || b.updated_at),
+    active_at: (a, b) => stamp(a.active_at || a.updated_at) - stamp(b.active_at || b.updated_at),
+    author: (a, b) => text(a.updated_by_name).localeCompare(text(b.updated_by_name), 'ru'),
+    updated: (a, b) => stamp(a.updated_at) - stamp(b.updated_at),
+  };
+  const compare = comparators[key];
+  if (!compare) {
+    return items.slice();
+  }
+  return items.slice().sort((a, b) => compare(a, b) * factor);
+}
+
+// Подсветка совпадения внутри документа.
+function highlightMatch(text, needle) {
+  const value = String(needle || '').trim();
+  const source = String(text || '');
+  if (!value) {
+    return source;
+  }
+  const lower = source.toLocaleLowerCase();
+  const lowerNeedle = value.toLocaleLowerCase();
+  const parts = [];
+  let index = 0;
+  let found = lower.indexOf(lowerNeedle);
+  while (found >= 0 && parts.length < 12) {
+    if (found > index) {
+      parts.push(source.slice(index, found));
+    }
+    parts.push(h('mark', { key: `m${parts.length}` }, source.slice(found, found + lowerNeedle.length)));
+    index = found + lowerNeedle.length;
+    found = lower.indexOf(lowerNeedle, index);
+  }
+  if (index < source.length) {
+    parts.push(source.slice(index));
+  }
+  return parts.length ? parts : source;
+}
 const TABS = [
   { id: 'content', title: 'Содержание' },
   { id: 'versions', title: 'Версии' },
@@ -1308,6 +1405,11 @@ export default function KbModule({ module }) {
   const [spaceForm, setSpaceForm] = useState(null);
   const [folderForm, setFolderForm] = useState(null);
   const [renamingFolder, setRenamingFolder] = useState(null);
+  const [renamingPage, setRenamingPage] = useState(null);
+  const [movingPage, setMovingPage] = useState(null);
+  const [sortKey, setSortKey] = useState('updated');
+  const [sortDir, setSortDir] = useState('desc');
+  const [visibleColumns, setVisibleColumns] = useState(loadPageColumns);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [lintIssues, setLintIssues] = useState([]);
@@ -2608,7 +2710,7 @@ export default function KbModule({ module }) {
         { key: folder.id },
         h(
           'td',
-          { colSpan: 6 },
+          { colSpan: shownColumns.length + 2 },
           h(
             'form',
             { className: 'kb-form', onSubmit: saveFolderRename },
@@ -2661,10 +2763,7 @@ export default function KbModule({ module }) {
           `📁 ${folder.name}`,
         ),
       ),
-      h('td', null, t('Папка')),
-      h('td', null, '—'),
-      h('td', null, '—'),
-      h('td', null, formatDate(folder.updated_at)),
+      ...shownColumns.map((id) => h('td', { key: id }, folderCell(folder, id))),
       h(
         'td',
         null,
@@ -2717,6 +2816,166 @@ export default function KbModule({ module }) {
     );
   }
 
+  const shownColumns = PAGE_COLUMNS.filter((column) => visibleColumns.includes(column.id)).map(
+    (column) => column.id,
+  );
+
+  function canManagePage(item) {
+    return canEdit && item.my_role !== 'viewer';
+  }
+
+  function folderCell(folder, id) {
+    if (id === 'created') {
+      return folder.created_at ? formatDate(folder.created_at) : '—';
+    }
+    if (id === 'updated') {
+      return formatDate(folder.updated_at);
+    }
+    return '—';
+  }
+
+  function pageOwnerCell(item) {
+    if (!canManagePage(item)) {
+      return item.owner_name || '—';
+    }
+    const current = item.owner_id || '';
+    const users = Array.isArray(subjects.users) ? subjects.users : [];
+    const options = users.map((user) => h('option', { key: user.id, value: user.id }, user.name));
+    if (current && !users.some((user) => user.id === current)) {
+      options.unshift(
+        h('option', { key: 'current', value: current }, item.owner_name || t('Текущий ответственный')),
+      );
+    }
+    return h(
+      'select',
+      {
+        className: 'kb-owner-select',
+        value: current,
+        'aria-label': t('Ответственный за статью'),
+        onClick: (event) => event.stopPropagation(),
+        onChange: (event) => void changeOwner(item, event.target.value),
+      },
+      h('option', { value: '' }, t('Не назначен')),
+      ...options,
+    );
+  }
+
+  function toggleSort(id) {
+    if (sortKey === id) {
+      setSortDir(sortDir === 'asc' ? 'desc' : 'asc');
+      return;
+    }
+    setSortKey(id);
+    setSortDir(id === 'title' ? 'asc' : 'desc');
+  }
+
+  function toggleColumn(id) {
+    setVisibleColumns((current) => {
+      const next = current.includes(id)
+        ? current.filter((item) => item !== id)
+        : PAGE_COLUMNS.map((column) => column.id).filter(
+            (columnId) => columnId === id || current.includes(columnId),
+          );
+      savePageColumns(next);
+      return next;
+    });
+  }
+
+  async function changeOwner(item, ownerId) {
+    setBusy(true);
+    setError('');
+    try {
+      await apiRequest(`/kb/pages/${encodeURIComponent(item.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ owner_id: ownerId || null }),
+      });
+      setRefreshKey((value) => value + 1);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function savePageRename(event) {
+    event.preventDefault();
+    if (!renamingPage) {
+      return;
+    }
+    const title = String(renamingPage.title || '').trim();
+    if (!title) {
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await apiRequest(`/kb/pages/${encodeURIComponent(renamingPage.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title }),
+      });
+      setRenamingPage(null);
+      setRefreshKey((value) => value + 1);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function savePageMove(event) {
+    event.preventDefault();
+    if (!movingPage) {
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await apiRequest(`/kb/pages/${encodeURIComponent(movingPage.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ folder_id: movingPage.folderId || null }),
+      });
+      setMovingPage(null);
+      setRefreshKey((value) => value + 1);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deletePageItem(item) {
+    if (
+      !window.confirm(
+        t('Удалить статью «{0}»? Версии, комментарии и связи тоже удалятся.', {
+          0: item.title,
+        }),
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await apiRequest(`/kb/pages/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
+      if (page && page.id === item.id) {
+        setMode('list');
+      }
+      setRefreshKey((value) => value + 1);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function openPageRights(item) {
+    setAclTarget('page');
+    Promise.resolve(openPage(item.id)).then(() => setTab('rights'));
+  }
+
   function pageRow(item) {
     const folderLabel = item.folder_id ? folderName(item.folder_id) || '—' : t('Без папки');
     const location = searchAll
@@ -2725,12 +2984,61 @@ export default function KbModule({ module }) {
     const dragging = Boolean(
       draggedItem && draggedItem.kind === 'page' && draggedItem.id === item.id,
     );
+    const manageable = canManagePage(item);
+    const closeMenu = (event) => {
+      const details = event.currentTarget.closest('details');
+      if (details) {
+        details.removeAttribute('open');
+      }
+    };
+    if (renamingPage && renamingPage.id === item.id) {
+      return h(
+        'tr',
+        { key: item.id, className: 'kb-row' },
+        h(
+          'td',
+          { colSpan: shownColumns.length + 2 },
+          h(
+            'form',
+            { className: 'kb-form', onSubmit: savePageRename },
+            h('input', {
+              value: renamingPage.title,
+              onChange: (event) => setRenamingPage({ id: item.id, title: event.target.value }),
+              maxLength: 255,
+              'aria-label': t('Название статьи'),
+              autoFocus: true,
+            }),
+            h('button', { type: 'submit', className: 'btn btn--primary', disabled: busy }, 'OK'),
+            h(
+              'button',
+              { type: 'button', className: 'btn btn--ghost', onClick: () => setRenamingPage(null) },
+              t('Отмена'),
+            ),
+          ),
+        ),
+      );
+    }
+    const cells = {
+      folder: () => location,
+      version: () =>
+        `v${item.active_label || item.active_version}${
+          item.has_draft && item.draft_label && item.draft_label !== item.active_label
+            ? ` + v${item.draft_label}`
+            : ''
+        }`,
+      status: () => statusBadge(item.active_status),
+      owner: () => pageOwnerCell(item),
+      created: () => (item.created_at ? formatDate(item.created_at) : '—'),
+      active_at: () => (item.active_at ? formatDate(item.active_at) : '—'),
+      author: () => item.updated_by_name || '—',
+      updated: () => formatDate(item.updated_at),
+    };
     return h(
       'tr',
       {
         key: item.id,
         className: `kb-row kb-page-row${dragging ? ' is-dragging' : ''}`,
-        draggable: canEdit && item.my_role !== 'viewer',
+        draggable: manageable,
         onDragStart: (event) => startDrag(event, 'page', item.id),
         onDragEnd: clearDrag,
       },
@@ -2746,19 +3054,19 @@ export default function KbModule({ module }) {
           },
           item.title,
         ),
+        Array.isArray(item.matches) && item.matches.length
+          ? h(
+              'ul',
+              { className: 'kb-match' },
+              item.matches.map((match, index) =>
+                h('li', { key: index }, highlightMatch(match.text, query)),
+              ),
+            )
+          : null,
       ),
-      h('td', null, location),
-      h(
-        'td',
-        null,
-        `v${item.active_label || item.active_version}${
-          item.has_draft && item.draft_label && item.draft_label !== item.active_label
-            ? ` + v${item.draft_label}`
-            : ''
-        }`,
+      ...shownColumns.map((id) =>
+        h('td', { key: id }, cells[id] ? cells[id]() : '—'),
       ),
-      h('td', null, statusBadge(item.active_status)),
-      h('td', null, formatDate(item.updated_at)),
       h(
         'td',
         null,
@@ -2770,6 +3078,80 @@ export default function KbModule({ module }) {
             { type: 'button', className: 'btn btn--ghost', onClick: () => void openPage(item.id) },
             t('Открыть'),
           ),
+          manageable
+            ? h(
+                'details',
+                { className: 'kb-menu' },
+                h(
+                  'summary',
+                  {
+                    className: 'btn btn--ghost',
+                    title: t('Действия статьи'),
+                    'aria-label': t('Действия статьи'),
+                    onClick: toggleFloatingMenu,
+                  },
+                  '⋯',
+                ),
+                h(
+                  'div',
+                  { className: 'kb-menu__list' },
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'btn btn--ghost',
+                      onClick: (event) => {
+                        closeMenu(event);
+                        setMovingPage(null);
+                        setRenamingPage({ id: item.id, title: item.title });
+                      },
+                    },
+                    t('Переименовать'),
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'btn btn--ghost',
+                      onClick: (event) => {
+                        closeMenu(event);
+                        setRenamingPage(null);
+                        setMovingPage({
+                          id: item.id,
+                          title: item.title,
+                          folderId: item.folder_id || '',
+                        });
+                      },
+                    },
+                    t('Переместить'),
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'btn btn--ghost',
+                      onClick: (event) => {
+                        closeMenu(event);
+                        openPageRights(item);
+                      },
+                    },
+                    t('Права'),
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'btn btn--ghost btn--danger',
+                      onClick: (event) => {
+                        closeMenu(event);
+                        void deletePageItem(item);
+                      },
+                    },
+                    t('Удалить'),
+                  ),
+                ),
+              )
+            : null,
         ),
       ),
     );
@@ -3021,7 +3403,62 @@ export default function KbModule({ module }) {
             }),
             t('Искать во всех пространствах'),
           ),
+          h(
+            'details',
+            { className: 'kb-columns' },
+            h('summary', { className: 'btn btn--ghost' }, t('Столбцы')),
+            h(
+              'div',
+              { className: 'kb-columns__list' },
+              PAGE_COLUMNS.map((column) =>
+                h(
+                  'label',
+                  { key: column.id, className: 'kb-check' },
+                  h('input', {
+                    type: 'checkbox',
+                    checked: visibleColumns.includes(column.id),
+                    onChange: () => toggleColumn(column.id),
+                  }),
+                  t(column.title),
+                ),
+              ),
+            ),
+          ),
         ),
+        movingPage
+          ? h(
+              'form',
+              { className: 'kb-form kb-panel', onSubmit: savePageMove },
+              h(
+                'span',
+                { className: 'kb-form__label' },
+                t('Переместить «{0}»', { 0: movingPage.title }),
+              ),
+              h(
+                'select',
+                {
+                  value: movingPage.folderId,
+                  onChange: (event) =>
+                    setMovingPage({ ...movingPage, folderId: event.target.value }),
+                  'aria-label': t('Папка'),
+                },
+                h('option', { value: '' }, t('Без папки')),
+                folders.map((folder) =>
+                  h('option', { key: folder.id, value: folder.id }, folder.name),
+                ),
+              ),
+              h(
+                'button',
+                { type: 'submit', className: 'btn btn--primary', disabled: busy },
+                t('Переместить'),
+              ),
+              h(
+                'button',
+                { type: 'button', className: 'btn btn--ghost', onClick: () => setMovingPage(null) },
+                t('Отмена'),
+              ),
+            )
+          : null,
         visibleFolders.length === 0 && visiblePages.length === 0
           ? h(
               'p',
@@ -3044,11 +3481,39 @@ export default function KbModule({ module }) {
                   h(
                     'tr',
                     null,
-                    h('th', { scope: 'col' }, t('Название')),
-                    h('th', { scope: 'col' }, t('Папка')),
-                    h('th', { scope: 'col' }, t('Версия')),
-                    h('th', { scope: 'col' }, t('Статус')),
-                    h('th', { scope: 'col' }, t('Изменена')),
+                    h(
+                      'th',
+                      { scope: 'col', 'aria-sort': sortKey === 'title' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none' },
+                      h(
+                        'button',
+                        { type: 'button', className: 'kb-sort', onClick: () => toggleSort('title') },
+                        `${t('Название')}${sortKey === 'title' ? (sortDir === 'asc' ? ' ↑' : ' ↓') : ''}`,
+                      ),
+                    ),
+                    ...shownColumns.map((id) => {
+                      const column = PAGE_COLUMNS.find((entry) => entry.id === id);
+                      const label = column ? t(column.title) : id;
+                      const arrow =
+                        sortKey === id ? (sortDir === 'asc' ? ' ↑' : ' ↓') : '';
+                      return h(
+                        'th',
+                        {
+                          key: id,
+                          scope: 'col',
+                          'aria-sort':
+                            sortKey === id
+                              ? sortDir === 'asc'
+                                ? 'ascending'
+                                : 'descending'
+                              : 'none',
+                        },
+                        h(
+                          'button',
+                          { type: 'button', className: 'kb-sort', onClick: () => toggleSort(id) },
+                          `${label}${arrow}`,
+                        ),
+                      );
+                    }),
                     h('th', { scope: 'col' }, ''),
                   ),
                 ),
@@ -3056,7 +3521,7 @@ export default function KbModule({ module }) {
                   'tbody',
                   null,
                   visibleFolders.map(folderRow),
-                  visiblePages.map(pageRow),
+                  sortPages(visiblePages, sortKey, sortDir).map(pageRow),
                 ),
               ),
             ),
@@ -3103,6 +3568,60 @@ function tocPanel(toc) {
       ),
     ),
   );
+}
+
+function closeFloatingMenus(event) {
+  const fromList = event && event.target && typeof event.target.closest === 'function'
+    ? event.target.closest('.kb-menu__list')
+    : null;
+  if (fromList) {
+    return;
+  }
+  document.querySelectorAll('.kb-menu[open]').forEach((node) => {
+    node.removeAttribute('open');
+  });
+}
+
+// Меню позиционируется от окна: таблица прокручивается по горизонтали
+// (`overflow-x: auto`) и обрезала бы список, если бы он был `absolute`.
+function positionFloatingMenu(details) {
+  const summary = details.querySelector('summary');
+  const list = details.querySelector('.kb-menu__list');
+  if (!summary || !list) {
+    return;
+  }
+  list.style.left = '0px';
+  list.style.top = '0px';
+  list.classList.remove('is-placed');
+  const anchor = summary.getBoundingClientRect();
+  const box = list.getBoundingClientRect();
+  const gap = 2;
+  const margin = 8;
+  const maxLeft = window.innerWidth - box.width - margin;
+  const left = Math.max(margin, Math.min(anchor.right - box.width, maxLeft));
+  let top = anchor.bottom + gap;
+  if (top + box.height > window.innerHeight - margin) {
+    const above = anchor.top - box.height - gap;
+    top = above >= margin ? above : Math.max(margin, window.innerHeight - box.height - margin);
+  }
+  list.style.left = `${left}px`;
+  list.style.top = `${top}px`;
+  list.classList.add('is-placed');
+  window.addEventListener('scroll', closeFloatingMenus, { capture: true, once: true });
+  window.addEventListener('resize', closeFloatingMenus, { once: true });
+}
+
+function toggleFloatingMenu(event) {
+  const details = event.currentTarget.closest('details');
+  const list = details ? details.querySelector('.kb-menu__list') : null;
+  if (list) {
+    list.classList.remove('is-placed');
+  }
+  requestAnimationFrame(() => {
+    if (details && details.open) {
+      positionFloatingMenu(details);
+    }
+  });
 }
 
 function versionRow(item, state) {
@@ -3168,19 +3687,20 @@ function versionRow(item, state) {
         menuActions.length
           ? h(
               'details',
-              { className: 'kb-version-menu' },
+              { className: 'kb-menu' },
               h(
                 'summary',
                 {
                   className: 'btn btn--ghost',
                   title: t('Действия версии'),
                   'aria-label': t('Действия версии'),
+                  onClick: toggleFloatingMenu,
                 },
                 '⋯',
               ),
               h(
                 'div',
-                { className: 'kb-version-menu__list' },
+                { className: 'kb-menu__list' },
                 menuActions.map((action, index) =>
                   h(
                     'button',
