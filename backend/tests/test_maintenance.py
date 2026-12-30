@@ -30,7 +30,9 @@ async def _app_client(settings: Settings | None = None) -> AsyncIterator[AsyncCl
         async with factory() as session:
             yield session
 
-    config = settings or Settings(environment="test", auth_allow_anonymous=True)
+    config = settings or Settings(
+        environment="test", auth_allow_anonymous=True, registration_enabled=True
+    )
     app = create_app(config)
     app.dependency_overrides[get_session] = override_session
     app.dependency_overrides[get_settings] = lambda: config
@@ -45,6 +47,7 @@ async def client(tmp_path: Any) -> AsyncIterator[AsyncClient]:
     settings = Settings(
         environment="test",
         auth_allow_anonymous=True,
+        registration_enabled=True,
         backup_dir=str(tmp_path),
         database_url="sqlite+aiosqlite://",
     )
@@ -79,6 +82,7 @@ async def test_backup_name_is_validated(client: AsyncClient, tmp_path: Any) -> N
     settings = Settings(
         environment="test",
         auth_allow_anonymous=True,
+        registration_enabled=True,
         backup_dir=str(tmp_path),
         database_url="sqlite+aiosqlite://",
     )
@@ -112,6 +116,7 @@ async def test_update_proxy_calls_updater(monkeypatch: Any) -> None:
     settings = Settings(
         environment="test",
         auth_allow_anonymous=True,
+        registration_enabled=True,
         update_updater_url="http://updater:8090",
         update_updater_token="secret",
         backup_dir="/tmp/floc-backups-test",
@@ -166,6 +171,7 @@ async def test_update_terminal_status_is_cleared_after_read(monkeypatch: Any) ->
     settings = Settings(
         environment="test",
         auth_allow_anonymous=True,
+        registration_enabled=True,
         update_updater_url="http://updater:8090",
         update_updater_token="secret",
     )
@@ -200,6 +206,7 @@ async def test_update_running_status_is_not_cleared(monkeypatch: Any) -> None:
     settings = Settings(
         environment="test",
         auth_allow_anonymous=True,
+        registration_enabled=True,
         update_updater_url="http://updater:8090",
         update_updater_token="secret",
     )
@@ -222,6 +229,7 @@ async def test_update_without_version_and_without_github(monkeypatch: Any) -> No
     settings = Settings(
         environment="test",
         auth_allow_anonymous=True,
+        registration_enabled=True,
         update_updater_url="http://updater:8090",
         update_updater_token="secret",
     )

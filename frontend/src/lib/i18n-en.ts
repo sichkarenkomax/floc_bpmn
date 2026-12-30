@@ -590,6 +590,7 @@ export const EN: Record<string, string> = {
   'Измените запрос, папку или очистите поиск.':
     'Change the search, change the folder, or clear the search.',
   'Изменить направление': 'Change direction',
+  'Не удалось изменить направление': 'Could not change the direction',
   'Изменить размер окна стрелками, Shift — крупнее':
     'Resize the window with arrows, Shift - larger',
   'Изменить тест-кейс {0}': 'Edit test case {0}',

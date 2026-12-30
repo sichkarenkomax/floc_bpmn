@@ -30,7 +30,9 @@ async def _client() -> AsyncIterator[AsyncClient]:
         async with factory() as session:
             yield session
 
-    app = create_app(Settings(environment="test", auth_allow_anonymous=True))
+    app = create_app(
+        Settings(environment="test", auth_allow_anonymous=True, registration_enabled=True)
+    )
     app.dependency_overrides[get_session] = override_session
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
@@ -146,8 +148,10 @@ async def test_admin_security_is_persisted_and_public_config_exposes_hosts(
     assert bad_host.status_code == 422
 
 
-async def test_shared_properties_layout_is_visible_to_all_users(client: AsyncClient) -> None:
-    first = await _register(client, "first@example.com", "Первый")
+async def test_shared_properties_layout_is_writable_only_by_admin(
+    client: AsyncClient,
+) -> None:
+    admin = await _register(client, "first@example.com", "Первый")
     second = await _register(client, "second@example.com", "Второй")
     layout = {
         "sections": ["element", "style", "flow"],
@@ -155,20 +159,27 @@ async def test_shared_properties_layout_is_visible_to_all_users(client: AsyncCli
         "width": 360,
     }
 
-    saved = await client.put(
+    denied = await client.put(
         f"{API}/settings/properties-layout",
         json=layout,
         headers=_bearer(second["token"]),
     )
+    assert denied.status_code == 403, denied.text
+
+    saved = await client.put(
+        f"{API}/settings/properties-layout",
+        json=layout,
+        headers=_bearer(admin["token"]),
+    )
     assert saved.status_code == 200, saved.text
-    loaded = await client.get(f"{API}/settings/properties-layout", headers=_bearer(first["token"]))
+    loaded = await client.get(f"{API}/settings/properties-layout", headers=_bearer(second["token"]))
     assert loaded.json()["layout"] == layout
-    assert loaded.json()["updated_by"] == second["user"]["id"]
+    assert loaded.json()["updated_by"] == admin["user"]["id"]
 
     invalid = await client.put(
         f"{API}/settings/properties-layout",
         json={"sections": ["unknown"], "fields": ["name"]},
-        headers=_bearer(first["token"]),
+        headers=_bearer(admin["token"]),
     )
     assert invalid.status_code == 422
 

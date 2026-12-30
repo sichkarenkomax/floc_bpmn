@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
+import uuid
 from datetime import UTC, datetime
 from typing import Any
 
@@ -50,6 +52,8 @@ MAX_XML_BYTES = 5 * 1024 * 1024
 _SUPPORTED_PROTOCOLS = ("2024-11-05", "2025-03-26", "2025-06-18")
 
 router = APIRouter(prefix="/mcp", tags=["mcp"])
+
+logger = logging.getLogger(__name__)
 
 
 class _McpError(Exception):
@@ -519,8 +523,15 @@ async def _call_tool(
         return _tool_result(exc.message, is_error=True)
     except McpToolError as exc:
         return _tool_result(exc.message, is_error=True)
-    except Exception as exc:  # ошибка доступа или БД не должна ронять сервер
-        return _tool_result(f"ошибка: {exc}", is_error=True)
+    except Exception:  # ошибка доступа или БД не должна ронять сервер
+        # 6: текст исключения и стек остаются в журнале, клиент видит только
+        # общее сообщение и код, по которому запись можно найти в логе.
+        incident = uuid.uuid4().hex[:12]
+        logger.exception("mcp: сбой инструмента %s (incident=%s)", name, incident)
+        return _tool_result(
+            "внутренняя ошибка сервера; код для обращения в поддержку: " + incident,
+            is_error=True,
+        )
 
 
 @router.post("", summary="MCP JSON-RPC 2.0")

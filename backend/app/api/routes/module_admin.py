@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import asyncio
 import urllib.error
+from collections.abc import AsyncIterator
+from contextlib import suppress
 from datetime import UTC, datetime
 from typing import Literal
 
@@ -56,6 +58,9 @@ router = APIRouter(
     tags=["modules-admin"],
     dependencies=[Depends(require_admin)],
 )
+
+#: 8: операции, меняющие файлы модулей, маршруты и таблицы, идут по одной.
+_OPERATIONS_LOCK = asyncio.Lock()
 
 
 def _permissions_info(permissions: list[ModulePermissionSpec]) -> list[ModulePermissionInfo]:
@@ -286,10 +291,21 @@ async def admin_modules(
     )
 
 
+async def _serialize_module_operation() -> AsyncIterator[None]:
+    """8: установка, включение и удаление идут строго по очереди.
+
+    Блокировка живёт в процессе. При нескольких воркерах нужна внешняя
+    блокировка (Redis/БД): сейчас это ограничение описано в документации.
+    """
+    async with _OPERATIONS_LOCK:
+        yield
+
+
 @router.post(
     "/{module_id}/install",
     response_model=ModuleActionResult,
     summary="Установить модуль из каталога",
+    dependencies=[Depends(_serialize_module_operation)],
 )
 async def install_module(
     module_id: str,
@@ -331,8 +347,25 @@ async def install_module(
         )
     except ModuleInstallError as exc:
         raise _error(exc) from exc
-    await _sync_db(session, installed)
-    await _apply_module_migrations(settings, installed)
+    try:
+        await _sync_db(session, installed)
+        await _apply_module_migrations(settings, installed)
+    except Exception as exc:  # 8: неудачная миграция не оставляет модуль установленным
+        with suppress(Exception):
+            await asyncio.to_thread(remove_module, settings, module_id)
+        with suppress(Exception):
+            row = await session.get(ModuleInstallation, module_id)
+            if row is not None:
+                await session.delete(row)
+                await session.commit()
+        sync_installed_modules(request.app)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail={
+                "code": "ModuleInstallFailed",
+                "message": f"установка модуля {module_id} отменена: миграции не применились",
+            },
+        ) from exc
     sync_installed_modules(request.app)
     return ModuleActionResult(
         module_id=installed.manifest.id,
@@ -347,6 +380,7 @@ async def install_module(
     "/{module_id}/enable",
     response_model=ModuleActionResult,
     summary="Включить модуль",
+    dependencies=[Depends(_serialize_module_operation)],
 )
 async def enable_module(
     module_id: str,
@@ -374,6 +408,7 @@ async def enable_module(
     "/{module_id}/disable",
     response_model=ModuleActionResult,
     summary="Выключить модуль",
+    dependencies=[Depends(_serialize_module_operation)],
 )
 async def disable_module(
     module_id: str,
@@ -400,6 +435,7 @@ async def disable_module(
     "/{module_id}/uninstall",
     response_model=ModuleActionResult,
     summary="Удалить модуль (код; данные — по выбору: drop_data)",
+    dependencies=[Depends(_serialize_module_operation)],
 )
 async def uninstall_module(
     module_id: str,

@@ -37,7 +37,9 @@ async def _env() -> AsyncIterator[tuple[AsyncClient, async_sessionmaker[AsyncSes
         async with factory() as session:
             yield session
 
-    app = create_app(Settings(environment="test", auth_allow_anonymous=True))
+    app = create_app(
+        Settings(environment="test", auth_allow_anonymous=True, registration_enabled=True)
+    )
     app.dependency_overrides[get_session] = override_session
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
@@ -180,7 +182,9 @@ async def test_public_share_shows_url_password_and_expiry(env: Any) -> None:
 
 
 async def test_notations_are_extensible_without_core_changes() -> None:
-    client_app = create_app(Settings(environment="test", auth_allow_anonymous=True))
+    client_app = create_app(
+        Settings(environment="test", auth_allow_anonymous=True, registration_enabled=True)
+    )
     assert client_app is not None
 
     async with _env() as (client, _factory):

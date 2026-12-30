@@ -802,13 +802,28 @@ if [ "$MIRRORS" = "yes" ]; then
 fi
 
 if [ "$VERSION" = "latest" ]; then
-  URL="https://api.github.com/repos/${REPOSITORY}/releases/latest"
+  # В репозитории лежат и релизы модулей (`kb-v0.7.0`, `mcp-v0.4.0`): берём
+  # самый свежий релиз платформы, а не последний релиз репозитория.
+  URL="https://api.github.com/repos/${REPOSITORY}/releases?per_page=30"
   RELEASE_JSON="$(curl -fsSL -H 'Accept: application/vnd.github+json' "$URL")" || {
-    echo "Не удалось получить последний релиз GitHub (${REPOSITORY})." >&2
+    echo "Не удалось получить релизы GitHub (${REPOSITORY})." >&2
     exit 1
   }
-  TARBALL="$(json_field tarball_url "$RELEASE_JSON")"
-  LABEL="$(json_field tag_name "$RELEASE_JSON")"
+  RELEASE_FIELDS="$(printf '%s' "$RELEASE_JSON" | python3 -c 'import json,re,sys
+releases = json.load(sys.stdin)
+pattern = re.compile(r"^[vV]?\d+(?:\.\d+)*$")
+release = next((item for item in releases
+                if not item.get("draft")
+                and pattern.match(str(item.get("tag_name", "")))), None)
+if release is None:
+    sys.exit(1)
+print(release["tarball_url"])
+print(release["tag_name"])')" || {
+    echo "Не найден релиз платформы (${REPOSITORY})." >&2
+    exit 1
+  }
+  TARBALL="$(printf '%s\n' "$RELEASE_FIELDS" | sed -n '1p')"
+  LABEL="$(printf '%s\n' "$RELEASE_FIELDS" | sed -n '2p')"
 else
   LABEL="$VERSION"
   case "$LABEL" in v*) ;; *) LABEL="v${LABEL}" ;; esac

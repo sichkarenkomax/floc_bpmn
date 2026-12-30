@@ -38,7 +38,7 @@ from app.api.routes import (
 from app.api.routes import settings as settings_routes
 from app.core.collab import collab_hub
 from app.core.config import Settings, get_settings
-from app.core.db import dispose_engine, get_session_factory
+from app.core.db import dispose_engine, get_redis, get_session_factory
 from app.core.middleware import (
     BodySizeLimitMiddleware,
     RateLimitMiddleware,
@@ -103,7 +103,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         per_minute=settings.rate_limit_per_minute,
         write_per_minute=settings.rate_limit_write_per_minute,
         trust_proxy=settings.trust_proxy_headers,
+        trusted_proxies=settings.trusted_proxy_cidrs,
         enabled=settings.rate_limit_enabled,
+        # Счётчик общий для воркеров. В тестах Redis не поднимается: лимит
+        # проверяется на локальном резерве, а Redis-путь — отдельными тестами.
+        redis_factory=(
+            get_redis
+            if settings.rate_limit_redis_enabled and settings.environment != "test"
+            else None
+        ),
         policy=lambda: app.state.security_policy,
     )
     app.add_middleware(

@@ -18,6 +18,10 @@ from app.export.service import ExportFormat, PdfOrientation, PdfPage, export_doc
 
 ExportJobStatus = Literal["queued", "running", "done", "failed"]
 MAX_HISTORY_PER_DIAGRAM = 20
+#: C: история живёт в памяти процесса. Потолки на число заданий и на объём
+#: готовых файлов не дают выгрузкам копить память без конца.
+MAX_JOBS_TOTAL = 200
+MAX_TOTAL_CONTENT_BYTES = 64 * 1024 * 1024
 
 
 @dataclass
@@ -74,6 +78,7 @@ class ExportJobStore:
         )
         self._jobs[job.id] = job
         self._trim(diagram_id)
+        self._evict()
         return job
 
     def list(self, diagram_id: str) -> list[ExportJob]:
@@ -148,6 +153,30 @@ class ExportJobStore:
         job.xml = ""
         job.svg = None
         job.png_base64 = None
+        self._evict()
+
+    def _evict(self) -> None:
+        """Удаляет самые старые готовые задания, пока не уложится в потолки."""
+        if len(self._jobs) > MAX_JOBS_TOTAL:
+            finished = sorted(
+                (job for job in self._jobs.values() if job.status in {"done", "failed"}),
+                key=lambda job: job.created_at,
+            )
+            for job in finished:
+                if len(self._jobs) <= MAX_JOBS_TOTAL:
+                    break
+                self._jobs.pop(job.id, None)
+        total = sum(len(job.content or b"") for job in self._jobs.values())
+        if total > MAX_TOTAL_CONTENT_BYTES:
+            finished = sorted(
+                (job for job in self._jobs.values() if job.status in {"done", "failed"}),
+                key=lambda job: job.created_at,
+            )
+            for job in finished:
+                if total <= MAX_TOTAL_CONTENT_BYTES:
+                    break
+                total -= len(job.content or b"")
+                self._jobs.pop(job.id, None)
 
     def _trim(self, diagram_id: str) -> None:
         jobs = self.list(diagram_id)
@@ -159,4 +188,11 @@ class ExportJobStore:
 
 export_jobs = ExportJobStore()
 
-__all__ = ["ExportJob", "ExportJobStatus", "ExportJobStore", "export_jobs"]
+__all__ = [
+    "MAX_JOBS_TOTAL",
+    "MAX_TOTAL_CONTENT_BYTES",
+    "ExportJob",
+    "ExportJobStatus",
+    "ExportJobStore",
+    "export_jobs",
+]

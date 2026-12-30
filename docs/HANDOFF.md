@@ -60,6 +60,99 @@ PY
 
 ## Текущее состояние проекта (обновлено 2026-12-30, Freebuff/Buffy + OpenCode)
 
+- **30.12.2026 (выпуск `v0.7.4`, Buffy):** версия поднята до 0.7.4 (`pyproject.toml`,
+  `uv.lock`, `package.json`, `package-lock.json`, `config.py`, `test_health.py`,
+  бейдж рельса), релиз-ноты — `docs/releases/v0.7.4.md`. Миграций базы нет;
+  версия ядра 0.7.3 остаётся достаточной для модулей `min_core_version`.
+  В релиз вошли находки аудита из двух записей ниже и два изменения поведения:
+  разделение релизов платформы и модулей, смена направления связи данных.
+  Проверки: полный pytest (419), ruff, ruff format, mypy, tsc, eslint, prettier,
+  `bash -n scripts/update.sh scripts/install.sh`, npm audit. Не проверено:
+  vitest (нужен Node 22), поведение меню в браузере.
+
+- **30.12.2026 (релизы модулей и направление связей данных, Buffy):**
+  ветка `fix/audit-security-batch1`, без коммита. Релизы модулей (`kb-v0.7.0`,
+  `mcp-v0.4.0`) лежат в том же репозитории `sichkarenkomax/floc_bpmn`, поэтому
+  `GET /releases/latest` отдавал их как обновление платформы. Теперь платформа
+  определяет обновление по первому не-draft релизу из `/releases?per_page=30`
+  с тегом `^[vV]?\d+(\.\d+)*$` (`is_platform_release_tag`,
+  `pick_platform_release` в `app/api/routes/updates.py`); если платформенных
+  релизов нет — `checked: false`, `update_available: false`. Те же правила
+  в `scripts/update.sh` и `scripts/install.sh` (VERSION=latest). Ограничение:
+  не-draft prerelease с номерным тегом (`v0.8.0-rc1` не подходит, `0.8.0`
+  подойдёт) считается обновлением — фильтр только по форме тега.
+  В контекстное меню редактора добавлен пункт «Изменить направление» для
+  `bpmn:DataInputAssociation`/`bpmn:DataOutputAssociation`: связь пересоздаётся
+  через `modeling.connect` с обратными концами, тип выбирается по правилам
+  BPMN (входная ↔ выходная). Пункт скрыт, если один из концов — событие или
+  оба конца одного вида. Цена: два шага undo и сброс ручной трассировки связи.
+  Тесты: `tests/test_audit_updates.py` (+3, включая маршрутный с модульным
+  релизом). UI в браузере не проверялся, vitest на Node 20 не запускался.
+
+- **30.12.2026 (аудит безопасности, группа 1: пункты 1, 3, 6, 10, Buffy):**
+  ветка `fix/audit-security-batch1`, без коммита. Пункт 1: массовая выдача
+  и отзыв доступа группе через `POST /api/v1/access/bulk` теперь требуют
+  владения папкой схемы (или прав администратора), иначе `403` с кодом
+  `FolderForbidden`; проверка идёт до любых изменений. Передача владения
+  схемой очищает `folder_id`, если папка принадлежит прежнему владельцу, и
+  пишет `folder_cleared: true` в аудит `diagram.owner_transfer`. Пункт 3:
+  новый модуль `app/core/rate_limit.py` — счётчики `INCR`+`TTL` в Redis (общие
+  для воркеров), локальный резерв с ограниченной памятью и предупреждением в
+  лог при недоступном Redis, окно 60 с, деградация 30 с без повторных попыток.
+  `X-Real-IP`/`X-Forwarded-For` принимаются только от соседа из
+  `TRUSTED_PROXY_CIDRS` (по умолчанию loopback и приватные сети) и берётся
+  последний адрес цепочки; `nginx.conf` перезаписывает XFF значением
+  `$remote_addr` (с `real_ip` только для loopback). Новые переменные
+  окружения: `TRUSTED_PROXY_CIDRS`, `RATE_LIMIT_REDIS_ENABLED`. **Изменение
+  API:** `GET /api/v1/updates?refresh=true` теперь только для администратора
+  (`403` для анонимного), обычный GET отдаёт кеш, обращения к GitHub — не чаще
+  раза в минуту, кеш ограничен по числу репозиториев. Пункт 6: MCP-сервер
+  пишет стек и ошибку в лог с кодом инцидента, клиенту отдаёт общее сообщение;
+  `_McpError` и `McpToolError` сохраняют свои тексты. Тесты:
+  `tests/test_rate_limit_hardening.py`, `tests/test_audit_folder_access.py`,
+  `tests/test_audit_updates.py`, `tests/test_audit_mcp_errors.py`. Не сделано
+  из ТЗ: пункты 7, 11, 9, 8, 4, 5 и A–E; пункт 2 не менялся.
+
+- **30.12.2026 (аудит безопасности, группы 2–3: пункты 7, 11, 9, 8, 4, 5, C, D, B, Buffy):**
+  те же ветка `fix/audit-security-batch1`, без коммита. Пункт 7:
+  `POST /auth/password` принимает `logout_other_sessions` (по умолчанию
+  `false`); `POST /auth/set-password` (установка пароля администратором или
+  первичная) всегда удаляет остальные сессии пользователя. В профиле —
+  чекбокс «Выйти на других устройствах».
+  **Изменение API:** `PUT /api/v1/settings/properties-layout` пишет только
+  администратор (остальным `403`), чтение открыто всем, фронтенд не отправляет
+  общую раскладку не-админом. Пункт 9: `BodySizeLimitMiddleware` считает
+  фактически прочитанные байты, поэтому chunked-тело без `Content-Length`
+  больше не обходит лимит; `RequestTimeoutMiddleware` переведён на чистый ASGI
+  с `asyncio.timeout` вокруг всего приложения, включая чтение тела. Пункт 8:
+  install/enable/disable/uninstall модулей сериализованы `asyncio.Lock`
+  (`_serialize_module_operation`), при ошибке миграций файлы модуля и записи
+  БД откатываются. Ограничение: блокировка работает внутри одного процесса API,
+  межпроцессной нет — нужен один воркер. Пункт 4: `scripts/update.sh` скачивает
+  архив в файл и сверяет SHA-256 с опубликованным `checksums.txt`/`*.sha256`
+  (или `FLOC_TARBALL_SHA256`), до распаковки отвергает абсолютные пути, `..`,
+  симлинки и жёсткие ссылки, распаковывает с `--no-same-owner`; updater
+  сравнивает токен за постоянное время и ограничивает подбор (10 неудач в
+  минуту), адрес прослушивания — `UPDATER_BIND`. Пункт 5: PDF-экспорт принимает
+  только PNG и не больше 40 млн пикселей; Pillow 13.0.0 уязвим
+  (CVE-2026-137940, исправленной версии нет), но уязвимость требует
+  `ImageMath` divide/modulo, который в проекте не используется. Пункт D:
+  `REGISTRATION_ENABLED` по умолчанию `false` (первая учётная запись создаётся
+  всегда, в `.env.example` и production-compose значение уже было `false`).
+  Пункт C: история экспортных заданий ограничена 200 заданиями и 64 МиБ готовых
+  файлов; очередь и кеш обновлений по-прежнему в процессе API — нужен один
+  воркер. Пункт B: CSP в `frontend/nginx.conf` дополнена `object-src 'none'`,
+  `frame-src 'none'` и `ws:`/`wss:` в `connect-src`; HSTS отдаёт только API при
+  `environment=production`, список хостов картинок из админки в CSP nginx не
+  попадает — при изменении политики править в обоих местах. Тесты:
+  `tests/test_audit_group2.py` (9); правка ожиданий —
+  `tests/test_collab_foundation.py::test_shared_properties_layout_is_writable_only_by_admin`.
+  Остались пункт A (KB-модуль держит свою копию разбора Markdown,
+  `modules/kb/frontend/module.js` ~400 строк; сведение с
+  `frontend/src/lib/markdown.ts` требует отдельного PR) и пункт E
+  (HttpOnly-cookie вместо `localStorage`, CSRF, WebSocket) — отдельный PR.
+  Пункт 2 не менялся. vitest не запускался (Node 20, нужен 22+).
+
 - **30.12.2026 (модули kb 0.7.0 и mcp 0.4.0, Buffy):** обратная связь агентов
   по MCP. База знаний 0.7.0: `update_kb_page`/`create_kb_page` отдают
   `content_length`, `content_sha256`, `changed`, `has_draft`, `status`,

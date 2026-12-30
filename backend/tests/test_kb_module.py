@@ -35,6 +35,7 @@ def _install_kb(tmp_path: Path) -> Settings:
     settings = Settings(
         environment="test",
         auth_allow_anonymous=False,
+        registration_enabled=True,
         modules_dir=str(target),
         database_url="sqlite+aiosqlite://",
     )

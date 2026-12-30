@@ -30,7 +30,10 @@ async def _app_client(settings: Settings | None = None) -> AsyncIterator[AsyncCl
         async with factory() as session:
             yield session
 
-    app = create_app(settings or Settings(environment="test", auth_allow_anonymous=True))
+    app = create_app(
+        settings
+        or Settings(environment="test", auth_allow_anonymous=True, registration_enabled=True)
+    )
     app.dependency_overrides[get_session] = override_session
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:

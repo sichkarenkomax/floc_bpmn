@@ -30,6 +30,10 @@ ExportFormat = Literal["json", "csv", "xlsx", "docx", "pdf"]
 PdfPage = Literal["A4", "A3"]
 PdfOrientation = Literal["portrait", "landscape"]
 
+#: 5: холст приходит от клиента, поэтому принимаем только PNG и ограничиваем
+#: число пикселей — иначе разжатие маленького файла съедает память.
+_PNG_MAX_PIXELS = 40_000_000
+
 _MEDIA_TYPES: dict[ExportFormat, str] = {
     "json": "application/json",
     "csv": "text/csv; charset=utf-8",
@@ -377,6 +381,13 @@ def _pdf_bytes(
 
     try:
         with Image.open(io.BytesIO(raw)) as source:
+            if source.format != "PNG":
+                msg = "холст должен быть PNG"
+                raise ValueError(msg)
+            pixels = source.width * source.height
+            if pixels > _PNG_MAX_PIXELS:
+                msg = f"холст слишком большой: {pixels} пикселей"
+                raise ValueError(msg)
             image = source.convert("RGB")
     except UnidentifiedImageError as exc:
         raise ValueError("не удалось прочитать PNG холста") from exc

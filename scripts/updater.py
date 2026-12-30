@@ -28,6 +28,22 @@ from typing import Any
 STATE_NAME = ".floc-update-state.json"
 _TAG_RE = re.compile(r"^v?\d+(?:\.\d+)*(?:[-+][0-9A-Za-z.-]+)?$")
 _LOG_LIMIT = 6000
+#: 4: не более 10 неудачных попыток с токеном в минуту на весь сервис.
+_ATTEMPT_WINDOW = 60.0
+_ATTEMPT_LIMIT = 10
+_attempts_lock = threading.Lock()
+_attempts: list[float] = []
+
+
+def _allow_failed_attempt() -> bool:
+    now = time.monotonic()
+    with _attempts_lock:
+        while _attempts and now - _attempts[0] > _ATTEMPT_WINDOW:
+            _attempts.pop(0)
+        if len(_attempts) >= _ATTEMPT_LIMIT:
+            return False
+        _attempts.append(now)
+        return True
 
 
 def _now() -> str:
@@ -280,7 +296,18 @@ class Handler(BaseHTTPRequestHandler):
     def _authorized(self) -> bool:
         token = os.environ.get("UPDATE_TOKEN", "")
         provided = self.headers.get("X-Update-Token", "")
+        # 4: сравнение за постоянное время; пустой токен не пускает никого.
         return bool(token) and hmac.compare_digest(token, provided)
+
+    def _authorize(self) -> bool:
+        """Проверяет токен и ограничивает частоту неудачных попыток подбора."""
+        if self._authorized():
+            return True
+        if not _allow_failed_attempt():
+            self._send(429, {"error": "too many attempts"})
+            return False
+        self._send(401, {"error": "unauthorized"})
+        return False
 
     def _install_dir(self) -> Path:
         return Path(os.environ.get("INSTALL_DIR") or "/install")
@@ -290,8 +317,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, {"status": "ok"})
             return
         if self.path == "/status":
-            if not self._authorized():
-                self._send(401, {"error": "unauthorized"})
+            if not self._authorize():
                 return
             state = read_state(self._install_dir())
             if state.get("state") == "starting" and not _job_running():
@@ -310,8 +336,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path not in {"/run", "/restart", "/clear"}:
             self._send(404, {"error": "not found"})
             return
-        if not self._authorized():
-            self._send(401, {"error": "unauthorized"})
+        if not self._authorize():
             return
         if self.path == "/clear":
             # Итог failed/done показывается один раз; затем статус снова idle,
@@ -367,7 +392,10 @@ class Handler(BaseHTTPRequestHandler):
 
 def serve() -> int:
     port = int(os.environ.get("UPDATER_PORT", "8090"))
-    server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
+    # Слушаем только внутреннюю сеть Docker: порт не публикуется наружу, а
+    # UPDATER_BIND позволяет сузить адрес ещё сильнее.
+    bind = os.environ.get("UPDATER_BIND", "0.0.0.0")
+    server = ThreadingHTTPServer((bind, port), Handler)
     server.serve_forever()
     return 0
 
