@@ -66,6 +66,67 @@ const styles = {
   hint: { margin: 0, color: 'var(--text-muted)', fontSize: '12px' },
 };
 
+const STYLE_ID = 'mcp-module-style';
+const STYLES = `
+.mcp { min-width: 0; }
+.mcp input, .mcp select, .mcp textarea { width: 100%; padding: 7px 9px; border: 1px solid var(--border); border-radius: 0; background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
+.mcp input:focus-visible, .mcp select:focus-visible, .mcp textarea:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; border-color: var(--accent); }
+.mcp-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: end; padding: 16px; border: 1px solid var(--border); background: var(--surface); }
+.mcp-field { display: flex; flex-direction: column; gap: 4px; color: var(--text-muted); font-size: 12px; }
+.mcp-field > span { color: var(--text-muted); }
+.mcp-field--wide, .mcp-form__actions, .mcp-form__hint { grid-column: 1 / -1; }
+.mcp-form__actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mcp-form__hint { margin: 0; color: var(--text-muted); font-size: 12px; }
+.mcp-scopes { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; max-height: 240px; overflow: auto; padding: 8px; border: 1px solid var(--border); background: var(--surface-muted); }
+.mcp-check { display: flex; gap: 6px; align-items: flex-start; font-size: 12.5px; }
+.mcp-check input[type='checkbox'] { width: auto; flex: none; margin-top: 2px; }
+`;
+
+function ensureStyles() {
+  if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) {
+    return;
+  }
+  const node = document.createElement('style');
+  node.id = STYLE_ID;
+  node.textContent = STYLES;
+  document.head.appendChild(node);
+}
+
+if (typeof document !== 'undefined') {
+  ensureStyles();
+}
+
+/** Копирование работает и на http, где Clipboard API недоступен. */
+async function copyText(text) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    /* пробуем запасной способ */
+  }
+  let area = null;
+  try {
+    area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.left = '-9999px';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    area.setSelectionRange(0, area.value.length);
+    return document.execCommand('copy');
+  } catch {
+    return false;
+  } finally {
+    if (area && area.parentNode) {
+      area.parentNode.removeChild(area);
+    }
+  }
+}
+
 /** Адрес JSON-RPC точки входа: тот же хост, что у интерфейса. */
 function endpointUrl() {
   return `${window.location.origin}/api/v1/mcp`;
@@ -143,6 +204,8 @@ function TokensCard({ tools }) {
   const [scopes, setScopes] = useState([]);
   const [secret, setSecret] = useState('');
   const [error, setError] = useState('');
+  const [copyError, setCopyError] = useState('');
+  const [copiedKey, setCopiedKey] = useState('');
   const [busy, setBusy] = useState(false);
 
   const reload = useCallback(async () => {
@@ -204,9 +267,17 @@ function TokensCard({ tools }) {
     }
   }
 
-  function copy(text) {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      void navigator.clipboard.writeText(text);
+  async function copy(text, key) {
+    setCopyError('');
+    const ok = await copyText(text);
+    if (ok) {
+      setCopiedKey(key);
+      window.setTimeout(() => {
+        setCopiedKey((current) => (current === key ? '' : current));
+      }, 2000);
+    } else {
+      setCopiedKey('');
+      setCopyError(t('Не удалось скопировать. Выделите текст и скопируйте вручную.'));
     }
   }
 
@@ -232,13 +303,17 @@ function TokensCard({ tools }) {
             h('code', { style: styles.code }, secret),
             h(
               'button',
-              { type: 'button', className: 'btn btn--ghost', onClick: () => copy(secret) },
-              t('Копировать ключ'),
+              { type: 'button', className: 'btn btn--ghost', onClick: () => void copy(secret, 'token') },
+              copiedKey === 'token' ? t('Скопировано') : t('Копировать ключ'),
             ),
             h(
               'button',
-              { type: 'button', className: 'btn btn--ghost', onClick: () => copy(clientConfig(endpointUrl(), secret)) },
-              t('Копировать настройку клиента'),
+              {
+                type: 'button',
+                className: 'btn btn--ghost',
+                onClick: () => void copy(clientConfig(endpointUrl(), secret), 'config'),
+              },
+              copiedKey === 'config' ? t('Скопировано') : t('Копировать настройку клиента'),
             ),
             h(
               'button',
@@ -246,15 +321,16 @@ function TokensCard({ tools }) {
               t('Скрыть'),
             ),
           ),
+          copyError ? h('p', { className: 'page-error', role: 'alert' }, copyError) : null,
         )
       : null,
     h(
       'form',
-      { style: styles.card, onSubmit: create },
+      { className: 'mcp-form', onSubmit: create },
       h(
         'label',
-        { style: styles.field },
-        t('Название'),
+        { className: 'mcp-field' },
+        h('span', null, t('Название')),
         h('input', {
           value: name,
           onChange: (event) => setName(event.target.value),
@@ -264,8 +340,8 @@ function TokensCard({ tools }) {
       ),
       h(
         'label',
-        { style: styles.field },
-        t('Срок действия'),
+        { className: 'mcp-field' },
+        h('span', null, t('Срок действия')),
         h(
           'select',
           { value: ttl, onChange: (event) => setTtl(event.target.value) },
@@ -275,34 +351,38 @@ function TokensCard({ tools }) {
           h('option', { value: '0' }, t('Без срока')),
         ),
       ),
-      h('span', { style: styles.hint }, t('Инструменты (области ключа)')),
-      tools.length === 0
-        ? h('p', { style: styles.hint }, t('Нет доступных инструментов.'))
-        : h(
-            'div',
-            { style: styles.scopes },
-            tools.map((tool) =>
-              h(
-                'label',
-                { key: tool.name, style: styles.check },
-                h('input', {
-                  type: 'checkbox',
-                  checked: scopes.includes(tool.name),
-                  onChange: () => toggleScope(tool.name),
-                }),
+      h('span', { className: 'mcp-form__hint' }, t('Инструменты (области ключа)')),
+      h(
+        'div',
+        { className: 'mcp-form__hint' },
+        tools.length === 0
+          ? h('p', { style: styles.hint }, t('Нет доступных инструментов.'))
+          : h(
+              'div',
+              { className: 'mcp-scopes' },
+              tools.map((tool) =>
                 h(
-                  'span',
-                  null,
-                  h('code', null, tool.name),
-                  h('br'),
-                  tool.description || '',
+                  'label',
+                  { key: tool.name, className: 'mcp-check' },
+                  h('input', {
+                    type: 'checkbox',
+                    checked: scopes.includes(tool.name),
+                    onChange: () => toggleScope(tool.name),
+                  }),
+                  h(
+                    'span',
+                    null,
+                    h('code', null, tool.name),
+                    h('br'),
+                    tool.description || '',
+                  ),
                 ),
               ),
             ),
-          ),
+      ),
       h(
         'div',
-        { style: styles.actions },
+        { className: 'mcp-form__actions' },
         h(
           'button',
           {
@@ -312,10 +392,6 @@ function TokensCard({ tools }) {
           },
           scopes.length === tools.length && tools.length > 0 ? t('Снять все') : t('Выбрать все'),
         ),
-      ),
-      h(
-        'div',
-        { style: styles.actions },
         h(
           'button',
           { type: 'submit', className: 'btn btn--primary', disabled: busy },
@@ -385,6 +461,7 @@ export default function McpModule() {
   const [tools, setTools] = useState([]);
   const [error, setError] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -412,19 +489,18 @@ export default function McpModule() {
   }, []);
 
   const copyConfig = useCallback(() => {
-    const write =
-      navigator.clipboard && navigator.clipboard.writeText
-        ? navigator.clipboard.writeText(clientConfig(url))
-        : Promise.reject(new Error('clipboard'));
-    void write.then(
-      () => setCopied(true),
-      () => setCopied(false),
-    );
+    setCopyError('');
+    void copyText(clientConfig(url)).then((ok) => {
+      setCopied(ok);
+      if (!ok) {
+        setCopyError(t('Не удалось скопировать. Выделите текст и скопируйте вручную.'));
+      }
+    });
   }, [url]);
 
   return h(
     'div',
-    { style: { display: 'flex', flexDirection: 'column', gap: '16px' } },
+    { className: 'mcp', style: { display: 'flex', flexDirection: 'column', gap: '16px' } },
     h(
       'header',
       { style: styles.head },
@@ -456,6 +532,7 @@ export default function McpModule() {
           copied ? t('Скопировано') : t('Скопировать настройку клиента'),
         ),
       ),
+      copyError ? h('p', { className: 'page-error', role: 'alert' }, copyError) : null,
     ),
     error ? h('p', { className: 'page-error', role: 'alert' }, error) : null,
     h(TokensCard, { tools }),

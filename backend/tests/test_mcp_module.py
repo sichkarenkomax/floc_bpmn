@@ -21,7 +21,7 @@ from sqlalchemy.pool import StaticPool
 
 API = "/api/v1"
 MODULE_ID = "mcp"
-MODULE_VERSION = "0.3.0"
+MODULE_VERSION = "0.3.1"
 PASSWORD = "correct-horse-battery"
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MODULE_ROOT = REPO_ROOT / "modules" / MODULE_ID
@@ -136,7 +136,7 @@ def test_mcp_module_manifest_and_files() -> None:
         json.loads((MODULE_ROOT / "module.json").read_text(encoding="utf-8"))
     )
     assert manifest.id == "mcp"
-    assert manifest.version == "0.3.0"
+    assert manifest.version == "0.3.1"
     assert [item.key for item in manifest.permissions] == ["mcp.read", "mcp.write"]
     assert manifest.compatible_with("0.7.3")
     assert manifest.icon is not None
