@@ -21,7 +21,7 @@ from sqlalchemy.pool import StaticPool
 
 API = "/api/v1"
 MODULE_ID = "kb"
-MODULE_VERSION = "0.5.0"
+MODULE_VERSION = "0.6.0"
 PASSWORD = "correct-horse-battery"
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MODULE_ROOT = REPO_ROOT / "modules" / MODULE_ID
@@ -93,7 +93,7 @@ def test_kb_module_manifest_and_files() -> None:
         json.loads((MODULE_ROOT / "module.json").read_text(encoding="utf-8"))
     )
     assert manifest.id == "kb"
-    assert manifest.version == "0.5.0"
+    assert manifest.version == "0.6.0"
     assert [item.key for item in manifest.permissions] == ["kb.read", "kb.edit"]
     assert manifest.compatible_with("0.7.3")
     assert manifest.icon is not None
@@ -170,6 +170,7 @@ async def test_kb_pages_versions_links_permissions(tmp_path: Path) -> None:
             page: dict[str, Any] = created_page.json()
             page_id = str(page["id"])
             assert page["version"] == 1
+            assert page["active_status"] == "new"
             assert [item["text"] for item in page["toc"]] == ["Регламент", "Шаги", "Итог"]
             assert [item["id"] for item in page["toc"]] == [
                 "kb-heading-0",
@@ -246,7 +247,7 @@ async def test_kb_pages_versions_links_permissions(tmp_path: Path) -> None:
             assert len(updated_page["versions"]) == 2
             assert [item["label"] for item in updated_page["versions"]] == ["1.1", "1"]
             draft_status = [item["status"] for item in updated_page["versions"]]
-            assert draft_status == ["draft", "active"]
+            assert draft_status == ["draft", "new"]
 
             # Редакцию 1.1 делаем действующей: она становится версией 2.
             promoted = await api.patch(
@@ -470,8 +471,22 @@ async def test_kb_folders_refs_comments_and_page_rights(tmp_path: Path) -> None:
             ).json()
             page_id = str(page["id"])
             assert page["folder_name"] == "Регламенты"
+            assert page["active_status"] == "new"
+            nested_page = (
+                await api.post(
+                    f"{API}/kb/pages",
+                    json={
+                        "space_id": space["id"],
+                        "folder_id": nested["id"],
+                        "title": "Договор поставки",
+                        "content_md": "# Договор поставки",
+                    },
+                    headers=admin_h,
+                )
+            ).json()
 
-            # Права папки наследуются страницей: зритель видит, но не правит.
+            # Права папки наследуются страницей и вложенной папкой: зритель видит,
+            # но не правит и не может создавать или переносить туда страницы.
             folder_acl = await api.post(
                 f"{API}/kb/acl",
                 json={
@@ -484,14 +499,57 @@ async def test_kb_folders_refs_comments_and_page_rights(tmp_path: Path) -> None:
                 headers=admin_h,
             )
             assert folder_acl.status_code == 201, folder_acl.text
+            inherited_acl = await api.get(
+                f"{API}/kb/acl",
+                params={"target_type": "folder", "target_id": nested["id"]},
+                headers=admin_h,
+            )
+            assert inherited_acl.status_code == 200
+            assert inherited_acl.json()["inherited"] is True
+            inherited_page_acl = await api.get(
+                f"{API}/kb/acl",
+                params={"target_type": "page", "target_id": nested_page["id"]},
+                headers=admin_h,
+            )
+            assert inherited_page_acl.json()["inherited"] is True
             seen = await api.get(f"{API}/kb/pages/{page_id}", headers=reader_h)
             assert seen.status_code == 200
             assert seen.json()["my_role"] == "viewer"
+            nested_seen = await api.get(f"{API}/kb/pages/{nested_page['id']}", headers=reader_h)
+            assert nested_seen.status_code == 200
+            assert nested_seen.json()["my_role"] == "viewer"
+            nested_versions_before = len(nested_seen.json()["versions"])
+            nested_folders = await api.get(
+                f"{API}/kb/folders", params={"space_id": space["id"]}, headers=reader_h
+            )
+            assert {item["my_role"] for item in nested_folders.json()} == {"viewer"}
             readonly = await api.patch(
                 f"{API}/kb/pages/{page_id}", json={"content_md": "# Нет"}, headers=reader_h
             )
             assert readonly.status_code == 403
             assert readonly.json()["detail"]["code"] == "PageReadOnly"
+            assert (
+                await api.post(
+                    f"{API}/kb/pages",
+                    json={
+                        "space_id": space["id"],
+                        "folder_id": folder["id"],
+                        "title": "Нельзя",
+                    },
+                    headers=reader_h,
+                )
+            ).status_code == 403
+            assert (
+                await api.post(
+                    f"{API}/kb/folders",
+                    json={
+                        "space_id": space["id"],
+                        "parent_id": folder["id"],
+                        "name": "Нельзя",
+                    },
+                    headers=reader_h,
+                )
+            ).status_code == 403
 
             # Право на саму страницу важнее правила папки.
             await api.post(
@@ -510,6 +568,15 @@ async def test_kb_folders_refs_comments_and_page_rights(tmp_path: Path) -> None:
             )
             assert writable.status_code == 200, writable.text
             assert writable.json()["my_role"] == "editor"
+            # Перенос страницы в другую папку не создаёт новую версию.
+            moved_by_drag = await api.patch(
+                f"{API}/kb/pages/{nested_page['id']}",
+                json={"folder_id": folder["id"]},
+                headers=admin_h,
+            )
+            assert moved_by_drag.status_code == 200, moved_by_drag.text
+            assert moved_by_drag.json()["folder_id"] == folder["id"]
+            assert len(moved_by_drag.json()["versions"]) == nested_versions_before
             page_acl = await api.get(
                 f"{API}/kb/acl",
                 params={"target_type": "page", "target_id": page_id},

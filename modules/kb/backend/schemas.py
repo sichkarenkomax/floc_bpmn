@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-VersionStatus = Literal["draft", "review", "active"]
+VersionStatus = Literal["new", "draft", "review", "active"]
 AclRole = Literal["viewer", "editor"]
 AclSubject = Literal["user", "group"]
 AclTarget = Literal["page", "folder"]
@@ -86,6 +86,7 @@ class FolderInfo(BaseModel):
     parent_id: str | None
     name: str
     page_count: int
+    my_role: str = "editor"
     created_at: datetime
     updated_at: datetime
 
@@ -164,6 +165,7 @@ class PageSummary(BaseModel):
     draft_label: str | None
     active_status: str
     has_draft: bool
+    my_role: str = "editor"
     updated_at: datetime
     updated_by: str | None
 

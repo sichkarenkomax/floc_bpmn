@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .access import can_edit, can_read, load_page_access
 from .markdown import snippet
-from .models import ACTIVE, DRAFT, KbPage, KbPageVersion, KbSpace
+from .models import ACTIVE, DRAFT, NEW, KbPage, KbPageVersion, KbSpace
 
 MODULE_ID = "kb"
 MAX_TITLE = 255
@@ -167,8 +167,9 @@ async def get_page(session: AsyncSession, principal: Principal, arguments: dict[
         "content_md": content,
         "active_title": active.title if active is not None else page.title,
         "active_content_md": active_content,
-        "active_status": active.status if active is not None else ACTIVE,
-        "has_draft": page.content_md != active_content or bool(
+        "active_status": active.status if active is not None else NEW,
+        "has_draft": page.content_md != active_content
+        or bool(
             await session.scalar(
                 select(func.count())
                 .select_from(KbPageVersion)
@@ -228,7 +229,7 @@ async def create_page(
             content_md=content,
             author_id=principal.id,
             created_at=now,
-            status=ACTIVE,
+            status=NEW,
         )
     )
     await session.commit()

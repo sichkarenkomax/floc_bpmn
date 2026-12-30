@@ -12,11 +12,12 @@ from app.core.contracts import Base
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
-#: Статусы версии страницы: в разработке, на согласовании, действующая.
+#: Статусы версии страницы: новая, в разработке, на согласовании, действующая.
+NEW = "new"
 DRAFT = "draft"
 REVIEW = "review"
 ACTIVE = "active"
-VERSION_STATUSES: tuple[str, ...] = (DRAFT, REVIEW, ACTIVE)
+VERSION_STATUSES: tuple[str, ...] = (NEW, DRAFT, REVIEW, ACTIVE)
 
 #: Роли доступа к странице или папке.
 ROLE_VIEWER = "viewer"

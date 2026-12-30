@@ -224,7 +224,8 @@ async def get_version(
     principal: Principal = Depends(_READ),
 ) -> VersionInfo:
     page = await _page(session, principal, page_id)
-    return await _version_info(session, await _version(session, page.id, *parse_version_key(version_key)))
+    version = await _version(session, page.id, *parse_version_key(version_key))
+    return await _version_info(session, version)
 
 
 @router.patch(
@@ -244,7 +245,10 @@ async def update_version(
     if "author_name" in payload.model_fields_set:
         version.author_name = payload.author_name
     if payload.revision is not None and payload.revision != version.revision:
-        if version.status == ACTIVE or (version.revision == 0 and version.version == page.active_version):
+        is_active = version.status == ACTIVE or (
+            version.revision == 0 and version.version == page.active_version
+        )
+        if is_active:
             raise _conflict("VersionActive", "у действующей версии номер редакции не меняют")
         taken = await session.scalar(
             select(func.count())
@@ -270,13 +274,14 @@ async def update_version(
         if new_status == ACTIVE:
             await session.execute(
                 KbPageVersion.__table__.update()
-                .where(KbPageVersion.page_id == page.id, KbPageVersion.status == ACTIVE)
+                .where(
+                    KbPageVersion.page_id == page.id,
+                    KbPageVersion.status.in_((ACTIVE, "new")),
+                )
                 .values(status=DRAFT)
             )
             last = await session.scalar(
-                select(func.max(KbPageVersion.version)).where(
-                    KbPageVersion.page_id == page.id
-                )
+                select(func.max(KbPageVersion.version)).where(KbPageVersion.page_id == page.id)
             )
             major = int(last or 0) + 1
             version.version = major
@@ -523,6 +528,32 @@ def _acl_info(rule: KbAcl, names: dict[str, str]) -> AclInfo:
     )
 
 
+async def _has_inherited_folder_rules(
+    session: AsyncSession, target_type: str, target_id: str
+) -> bool:
+    """Есть ли правила на родительских папках объекта."""
+    folder_id: str | None = None
+    if target_type == "page":
+        page = await session.get(KbPage, target_id)
+        folder_id = page.folder_id if page is not None else None
+    else:
+        folder = await session.get(KbFolder, target_id)
+        folder_id = folder.parent_id if folder is not None else None
+    seen: set[str] = set()
+    while folder_id is not None and folder_id not in seen:
+        seen.add(folder_id)
+        rules = await session.scalar(
+            select(func.count())
+            .select_from(KbAcl)
+            .where(KbAcl.target_type == "folder", KbAcl.target_id == folder_id)
+        )
+        if int(rules or 0) > 0:
+            return True
+        parent = await session.get(KbFolder, folder_id)
+        folder_id = parent.parent_id if parent is not None else None
+    return False
+
+
 async def _check_acl_manager(
     session: AsyncSession, principal: Principal, target_type: str, target_id: str
 ) -> None:
@@ -569,11 +600,9 @@ async def get_acl(
     rules_list = list(rules.all())
     names = await _subject_names(session, rules_list)
     entries = [_acl_info(rule, names) for rule in rules_list]
-    inherited_only = False
-    if target_type == "page":
-        page = await session.get(KbPage, target_id)
-        if page is not None and page.folder_id is not None and not entries:
-            inherited_only = True
+    inherited_only = not entries and await _has_inherited_folder_rules(
+        session, target_type, target_id
+    )
     return AclTargetInfo(
         target_type=target_type,
         target_id=target_id,

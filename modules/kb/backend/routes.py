@@ -30,10 +30,10 @@ from .access import (
     load_page_access,
 )
 from .markdown import extract_toc, snippet
-from .names import subject_options, user_names
 from .models import (
     ACTIVE,
     DRAFT,
+    NEW,
     KbAcl,
     KbComment,
     KbFolder,
@@ -43,6 +43,7 @@ from .models import (
     KbPageVersion,
     KbSpace,
 )
+from .names import subject_options, user_names
 from .schemas import (
     FolderCreate,
     FolderInfo,
@@ -186,11 +187,7 @@ async def _page_detail(
     folder = await session.get(KbFolder, page.folder_id) if page.folder_id else None
     versions = await _page_versions(session, page.id)
     active = next(
-        (
-            item
-            for item in versions
-            if item.version == page.active_version and item.revision == 0
-        ),
+        (item for item in versions if item.version == page.active_version and item.revision == 0),
         versions[-1] if versions else None,
     )
     # Черновик — только запись новее действующей версии: старые версии — история.
@@ -265,16 +262,18 @@ async def _add_link(
     return link
 
 
-async def _folder_info(session: AsyncSession, folder: KbFolder) -> FolderInfo:
+async def _folder_info(session: AsyncSession, folder: KbFolder, principal: Principal) -> FolderInfo:
     count = await session.scalar(
         select(func.count()).select_from(KbPage).where(KbPage.folder_id == folder.id)
     )
+    role = await folder_role(session, principal, folder)
     return FolderInfo(
         id=folder.id,
         space_id=folder.space_id,
         parent_id=folder.parent_id,
         name=folder.name,
         page_count=int(count or 0),
+        my_role=_role_name(role),
         created_at=folder.created_at,
         updated_at=folder.updated_at,
     )
@@ -480,7 +479,7 @@ async def list_folders(
     for folder in folders:
         if await folder_role(session, principal, folder) == DENIED:
             continue
-        items.append(await _folder_info(session, folder))
+        items.append(await _folder_info(session, folder, principal))
     return items
 
 
@@ -500,7 +499,7 @@ async def create_folder(
         parent = await _get_folder(session, payload.parent_id)
         if parent.space_id != payload.space_id:
             raise _conflict("FolderSpace", "папка из другого пространства")
-        if await folder_role(session, principal, parent) == DENIED:
+        if await folder_role(session, principal, parent) in (DENIED, ROLE_VIEWER):
             raise _forbidden("FolderForbidden", "нет права на родительскую папку")
     folder = KbFolder(
         space_id=payload.space_id,
@@ -511,7 +510,7 @@ async def create_folder(
     session.add(folder)
     await session.commit()
     await session.refresh(folder)
-    return await _folder_info(session, folder)
+    return await _folder_info(session, folder, principal)
 
 
 @router.patch(
@@ -537,6 +536,8 @@ async def update_folder(
             parent = await _get_folder(session, payload.parent_id)
             if parent.space_id != folder.space_id:
                 raise _conflict("FolderSpace", "папка из другого пространства")
+            if await folder_role(session, principal, parent) in (DENIED, ROLE_VIEWER):
+                raise _forbidden("FolderForbidden", "нет права на папку назначения")
             cursor: str | None = parent.parent_id
             while cursor is not None:
                 if cursor == folder.id:
@@ -547,7 +548,7 @@ async def update_folder(
     folder.updated_at = datetime.now(UTC)
     await session.commit()
     await session.refresh(folder)
-    return await _folder_info(session, folder)
+    return await _folder_info(session, folder, principal)
 
 
 @router.delete(
@@ -654,6 +655,7 @@ async def list_pages(
                 draft_label=version_label(draft[0], draft[1]) if draft else None,
                 active_status=str(active_status or ACTIVE),
                 has_draft=draft is not None,
+                my_role=_role_name(access.role_for(page.id)),
                 updated_at=page.updated_at,
                 updated_by=page.updated_by,
             )
@@ -677,7 +679,7 @@ async def create_page(
         folder = await _get_folder(session, payload.folder_id)
         if folder.space_id != space.id:
             raise _conflict("FolderSpace", "папка из другого пространства")
-        if await folder_role(session, principal, folder) == DENIED:
+        if await folder_role(session, principal, folder) in (DENIED, ROLE_VIEWER):
             raise _forbidden("FolderForbidden", "нет права на папку")
     page = KbPage(
         space_id=space.id,
@@ -699,7 +701,7 @@ async def create_page(
             content_md=page.content_md,
             author_id=principal.id,
             author_name=principal.display_name,
-            status=ACTIVE,
+            status=NEW,
         )
     )
     for link_payload in payload.links:
@@ -742,6 +744,7 @@ async def update_page(
     _require_page(access, page.id)
     _require_edit(access, page.id)
     changed = False
+    content_changed = False
     if payload.space_id is not None and payload.space_id != page.space_id:
         space = await _get_space(session, payload.space_id)
         page.space_id = space.id
@@ -752,18 +755,21 @@ async def update_page(
             folder = await _get_folder(session, payload.folder_id)
             if folder.space_id != page.space_id:
                 raise _conflict("FolderSpace", "папка из другого пространства")
-            if await folder_role(session, principal, folder) == DENIED:
+            if await folder_role(session, principal, folder) not in (OPEN, ROLE_EDITOR):
                 raise _forbidden("FolderForbidden", "нет права на папку")
         page.folder_id = payload.folder_id
         changed = True
     if payload.title is not None and payload.title != page.title:
         page.title = payload.title
         changed = True
+        content_changed = True
     if payload.content_md is not None and payload.content_md != page.content_md:
         page.content_md = payload.content_md
         changed = True
-    if changed:
+        content_changed = True
+    if content_changed:
         await _save_new_version(session, page, principal)
+    if changed:
         await session.commit()
         await session.refresh(page)
     return await _page_detail(session, page, await load_page_access(session, principal), principal)

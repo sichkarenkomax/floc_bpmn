@@ -5,8 +5,8 @@
 наследуется вложенными папками и страницами; побеждает старшая роль.
 
 Если у страницы и её папок правил нет, действуют права модуля: `kb.read`
-для чтения и `kb.edit` для правки. Администратор и автор страницы проходят
-всегда.
+для чтения и `kb.edit` для правки. Правила действуют и на автора страницы;
+исключение — только администратор.
 """
 
 from __future__ import annotations
@@ -92,9 +92,9 @@ async def load_page_access(session: AsyncSession, principal: Principal) -> PageA
     if not folder_rules and not page_rules:
         return PageAccess()
 
-    pages = (await session.execute(select(KbPage.id, KbPage.folder_id, KbPage.created_by))).all()
+    pages = (await session.execute(select(KbPage.id, KbPage.folder_id))).all()
     roles: dict[str, str] = {}
-    for page_id, folder_id, created_by in pages:
+    for page_id, folder_id in pages:
         chain_rules: list[KbAcl] = list(page_rules.get(page_id, ()))
         current = folder_id
         seen: set[str] = set()
@@ -103,9 +103,6 @@ async def load_page_access(session: AsyncSession, principal: Principal) -> PageA
             chain_rules.extend(folder_rules.get(current, ()))
             current = parents.get(current)
         if not chain_rules:
-            continue
-        if created_by == principal.id or principal.is_anonymous:
-            roles[page_id] = ROLE_EDITOR
             continue
         role: str | None = None
         for rule in chain_rules:
