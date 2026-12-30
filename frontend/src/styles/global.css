@@ -373,7 +373,7 @@ code {
   flex: none;
   width: 8px;
   height: 8px;
-  border-radius: 0;
+  border-radius: 50%;
   background: var(--ok);
 }
 
@@ -425,7 +425,7 @@ code {
   height: 17px;
   padding: 0 4px;
   border: 2px solid var(--surface);
-  border-radius: 0;
+  border-radius: 999px;
   background: var(--error);
   color: #fff;
   font-size: 9px;
@@ -547,7 +547,7 @@ code {
 .app-status__dot {
   width: 6px;
   height: 6px;
-  border-radius: 0;
+  border-radius: 50%;
   background: currentColor;
 }
 
@@ -1615,7 +1615,7 @@ code {
 .diagram-card__status::before {
   width: 5px;
   height: 5px;
-  border-radius: 0;
+  border-radius: 50%;
   background: currentColor;
   content: '';
 }
@@ -1979,7 +1979,7 @@ code {
   height: 22px;
   overflow: hidden;
   border: 2px solid var(--surface);
-  border-radius: 0;
+  border-radius: 50%;
   color: #ffffff;
   font-size: 10px;
   font-weight: 600;
@@ -2008,7 +2008,7 @@ code {
   height: 10px;
   margin-top: 2px;
   border: 2px solid #ffffff;
-  border-radius: 0;
+  border-radius: 50%;
   background: currentcolor;
   box-shadow: 0 1px 4px rgb(15 23 42 / 30%);
 }
@@ -2338,7 +2338,7 @@ code {
 .badge {
   font-size: 11.5px;
   padding: 3px 8px;
-  border-radius: 0;
+  border-radius: 999px;
   border: 1px solid transparent;
 }
 
@@ -2437,7 +2437,7 @@ code {
   min-width: 14px;
   margin-inline-start: 2px;
   padding: 0 4px;
-  border-radius: 0;
+  border-radius: 999px;
   background: var(--accent);
   color: var(--accent-contrast);
   font-size: 10px;
@@ -2468,7 +2468,7 @@ code {
   content: '';
   width: 6px;
   height: 6px;
-  border-radius: 0;
+  border-radius: 50%;
   background: currentColor;
 }
 
@@ -3818,7 +3818,7 @@ code {
 
 .version__badge {
   padding: 1px 6px;
-  border-radius: 0;
+  border-radius: 999px;
   background: var(--accent);
   color: #fff;
   font-size: 10.5px;
@@ -4713,7 +4713,7 @@ code {
 .problems-panel__dot {
   width: 7px;
   height: 7px;
-  border-radius: 0;
+  border-radius: 50%;
   background: var(--info);
 }
 
@@ -4870,7 +4870,7 @@ code {
 
 .comment__badge {
   padding: 1px 6px;
-  border-radius: 0;
+  border-radius: 999px;
   background: var(--surface);
   border: 1px solid var(--border);
 }
@@ -5971,7 +5971,7 @@ code {
   width: 26px;
   height: 26px;
   border: 2px solid #fff;
-  border-radius: 0;
+  border-radius: 50%;
   background: #1d4ed8;
   color: #fff;
   font-size: 12px;
@@ -6798,7 +6798,7 @@ input[type='checkbox']:disabled {
 
 /* 1.8.7: плиточная оболочка Windows 10 — кнопки, рельс, поля и панели без
    скруглений. Нотация BPMN на холсте не затрагивается: у её фигур свои SVG-
-   радиусы. Круглыми остаются только аватары и точечные индикаторы. */
+   радиусы. Круглыми остаются аватары, точечные индикаторы и счётчики. */
 .app-shell button,
 .app-shell button *,
 .app-rail__brand,
@@ -6807,11 +6807,9 @@ input[type='checkbox']:disabled {
 .app-shell select,
 .app-shell textarea,
 .app-status,
-.badge,
 .folder-count,
 .library-crumbs__count,
-.diagram-card__status,
-.editor-toolbar__count {
+.diagram-card__status {
   border-radius: 0;
 }
 
@@ -7204,7 +7202,7 @@ input[type='checkbox']:disabled {
   width: 36px;
   height: 36px;
   place-items: center;
-  border-radius: 0;
+  border-radius: 50%;
   background: var(--accent-soft);
   color: var(--accent);
   font-weight: 700;
@@ -7370,7 +7368,7 @@ input[type='checkbox']:disabled {
   flex: none;
   width: 22px;
   height: 22px;
-  border-radius: 0;
+  border-radius: 50%;
   color: #fff;
   font-size: 10px;
   font-weight: 650;
@@ -7392,7 +7390,7 @@ input[type='checkbox']:disabled {
   flex: none;
   padding: 0 5px;
   border: 1px solid var(--border);
-  border-radius: 0;
+  border-radius: 999px;
   color: var(--text-muted);
   font-size: 10px;
 }
@@ -7721,7 +7719,7 @@ input[type='checkbox']:disabled {
 .user-avatar {
   display: inline-block;
   flex: 0 0 auto;
-  border-radius: 0;
+  border-radius: 50%;
   object-fit: cover;
 }
 
@@ -7882,7 +7880,7 @@ input[type='checkbox']:disabled {
   width: 72px;
   height: 72px;
   flex: 0 0 72px;
-  border-radius: 0;
+  border-radius: 50%;
   object-fit: cover;
 }
 

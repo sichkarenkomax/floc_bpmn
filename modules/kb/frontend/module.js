@@ -997,7 +997,6 @@ const STYLE_ID = 'kb-module-style';
 const STYLES = `
 .kb { display: flex; flex-direction: column; gap: 0; width: 100%; min-width: 0; }
 .kb.page--list { max-width: 1560px; }
-.kb *, .kb *::before, .kb *::after { border-radius: 0 !important; }
 .kb input, .kb select, .kb textarea, .kb button { font: inherit; color: var(--text); border-radius: 0; }
 .kb input, .kb select, .kb textarea { padding: 6px 8px; border: 1px solid var(--border-strong); background: var(--surface); }
 .kb textarea { width: 100%; resize: vertical; }
@@ -2820,7 +2819,7 @@ export default function KbModule({ module }) {
     (column) => column.id,
   );
 
-  function canManagePage(item) {
+  function canManageListItem(item) {
     return canEdit && item.my_role !== 'viewer';
   }
 
@@ -2835,7 +2834,7 @@ export default function KbModule({ module }) {
   }
 
   function pageOwnerCell(item) {
-    if (!canManagePage(item)) {
+    if (!canManageListItem(item)) {
       return item.owner_name || '—';
     }
     const current = item.owner_id || '';
@@ -2984,7 +2983,7 @@ export default function KbModule({ module }) {
     const dragging = Boolean(
       draggedItem && draggedItem.kind === 'page' && draggedItem.id === item.id,
     );
-    const manageable = canManagePage(item);
+    const manageable = canManageListItem(item);
     const closeMenu = (event) => {
       const details = event.currentTarget.closest('details');
       if (details) {
