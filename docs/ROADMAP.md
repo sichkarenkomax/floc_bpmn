@@ -2029,6 +2029,16 @@ self-hosted через Docker; целевые пользователи — би�
   этого `latest` указывал на `v0.2`, так как у `v0.3` не было release-объекта).
   Проверки: CI PR (backend, frontend, миграции, образы, CodeQL),
   `docker compose config` production-профиля, `bash -n scripts/*.sh`.
+- **30.12.2026 (выпуск `v0.7.5`)** — версия поднята до 0.7.5 (`pyproject.toml`,
+  `uv.lock`, `package.json`, `package-lock.json`, `config.py`, `test_health.py`,
+  бейдж рельса), релиз-ноты — `docs/releases/v0.7.5.md`. Точкам статуса API и
+  сохранения, аватарам и значкам возвращены круглые формы; из общего правила
+  «всё квадратное» убраны `.badge` и `.editor-toolbar__count`. Карточка модуля
+  в админке показывает версию установленного модуля, а не каталога. Каталог
+  ссылается на базу знаний 0.8.1: в `frontend/module.js` было два объявления
+  `canManagePage` и файл не разбирался как ES-модуль.
+  Проверки: `test_health`, `test_kb_module`, `test_module_platform`, ruff,
+  prettier, tsc, `build_module_archives.py --check`; в браузере не смотрел.
 - **30.12.2026 (выпуск `v0.7.4`)** — версия поднята до 0.7.4 (`pyproject.toml`,
   `uv.lock`, `package.json`, `package-lock.json`, `config.py`, `test_health.py`,
   бейдж рельса), релиз-ноты — `docs/releases/v0.7.4.md`. Аудит безопасности:
