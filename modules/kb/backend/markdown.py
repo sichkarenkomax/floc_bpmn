@@ -107,6 +107,32 @@ def snippet(markdown: str, limit: int = 160) -> str:
     return ""
 
 
+def content_matches(markdown: str, needle: str, limit: int = 3) -> list[tuple[int, str]]:
+    """Строки содержимого с совпадением: номер строки и фрагмент вокруг него."""
+    text = needle.strip().casefold()
+    if not text or limit <= 0:
+        return []
+    found: list[tuple[int, str]] = []
+    for index, raw in enumerate(markdown.splitlines(), start=1):
+        line = _SPACES_RE.sub(" ", _plain(raw.strip()))
+        if not line:
+            continue
+        position = line.casefold().find(text)
+        if position < 0:
+            continue
+        start = max(0, position - 40)
+        end = min(len(line), position + len(text) + 60)
+        piece = line[start:end]
+        if start > 0:
+            piece = f"…{piece}"
+        if end < len(line):
+            piece = f"{piece}…"
+        found.append((index, piece))
+        if len(found) >= limit:
+            break
+    return found
+
+
 def _is_escaped(value: str, index: int) -> bool:
     """Символ на позиции экранирован нечётным числом обратных слэшей."""
     backslashes = 0

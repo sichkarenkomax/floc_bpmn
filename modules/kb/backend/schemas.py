@@ -158,6 +158,8 @@ class PageUpdate(BaseModel):
     content_md: str | None = Field(default=None)
     space_id: str | None = Field(default=None, min_length=1, max_length=36)
     folder_id: str | None = Field(default=None, max_length=36)
+    #: Ответственный за страницу; `null` снимает назначение.
+    owner_id: str | None = Field(default=None, max_length=36)
 
     @field_validator("title")
     @classmethod
@@ -168,6 +170,12 @@ class PageUpdate(BaseModel):
     @classmethod
     def _validate_content(cls, value: str | None) -> str | None:
         return None if value is None else _check_content(value)
+
+
+class PageMatch(BaseModel):
+    #: Номер строки содержимого и фрагмент с совпадением.
+    line: int
+    text: str
 
 
 class PageSummary(BaseModel):
@@ -184,8 +192,18 @@ class PageSummary(BaseModel):
     active_status: str
     has_draft: bool
     my_role: str = "editor"
+    created_at: datetime | None = None
     updated_at: datetime
-    updated_by: str | None
+    created_by: str | None = None
+    created_by_name: str | None = None
+    updated_by: str | None = None
+    updated_by_name: str | None = None
+    owner_id: str | None = None
+    owner_name: str | None = None
+    #: Когда действующая версия получила статус «действующая».
+    active_at: datetime | None = None
+    #: Совпадения внутри документа: строка и фрагмент текста.
+    matches: list[PageMatch] = Field(default_factory=list)
 
 
 class TocItem(BaseModel):
@@ -347,6 +365,10 @@ class PageDetail(BaseModel):
     updated_at: datetime
     created_by: str | None
     updated_by: str | None
+    created_by_name: str | None = None
+    updated_by_name: str | None = None
+    owner_id: str | None = None
+    owner_name: str | None = None
     my_role: str
     toc: list[TocItem]
     links: list[LinkInfo]
