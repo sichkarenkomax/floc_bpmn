@@ -124,15 +124,46 @@ function parseInline(line) {
   return tokens;
 }
 
+function isEscaped(value, index) {
+  let backslashes = 0;
+  let position = index - 1;
+  while (position >= 0 && value[position] === '\\') {
+    backslashes += 1;
+    position -= 1;
+  }
+  return backslashes % 2 === 1;
+}
+
 function splitTableRow(line) {
   let value = line.trim();
   if (value.startsWith('|')) {
     value = value.slice(1);
   }
-  if (value.endsWith('|')) {
+  if (value.endsWith('|') && !isEscaped(value, value.length - 1)) {
     value = value.slice(0, -1);
   }
-  return value.split('|').map((cell) => cell.trim());
+  const cells = [];
+  let cell = '';
+  for (let index = 0; index < value.length; index += 1) {
+    const char = value[index];
+    if (
+      char === '\\' &&
+      index + 1 < value.length &&
+      (value[index + 1] === '|' || value[index + 1] === '\\')
+    ) {
+      cell += value[index + 1];
+      index += 1;
+      continue;
+    }
+    if (char === '|') {
+      cells.push(cell.trim());
+      cell = '';
+      continue;
+    }
+    cell += char;
+  }
+  cells.push(cell.trim());
+  return cells;
 }
 
 function isTableStart(lines, index) {
@@ -711,21 +742,22 @@ function tableToMarkdown(node) {
   if (rows.length === 0) {
     return '';
   }
-  const width = rows.reduce((max, row) => Math.max(max, row.length), 0);
-  const pad = (row) => {
-    const cells = row.slice();
+  // Число колонок задаёт заголовок: лишние пустые колонки не добираем.
+  const width = rows[0].length;
+  const normalize = (row) => {
+    const cells = row.slice(0, width);
     while (cells.length < width) {
       cells.push('');
     }
     return cells;
   };
-  const head = pad(rows[0]);
+  const head = normalize(rows[0]);
   const lines = [
     `| ${head.join(' | ')} |`,
     `| ${head.map(() => '---').join(' | ')} |`,
   ];
   rows.slice(1).forEach((row) => {
-    lines.push(`| ${pad(row).join(' | ')} |`);
+    lines.push(`| ${normalize(row).join(' | ')} |`);
   });
   return lines.join('\n');
 }
@@ -981,6 +1013,9 @@ const STYLES = `
 .kb-toolbar input[type='search'] { min-width: 220px; }
 .kb-muted { margin: 0; color: var(--text-muted); font-size: 12.5px; }
 .kb-error { margin: 0; padding: 8px 10px; border: 1px solid var(--error-border, var(--border)); background: var(--error-soft, var(--surface-muted)); color: var(--error); font-size: 13px; }
+.kb-lint { margin: 0 0 12px; padding: 8px 10px; border: 1px solid var(--warning, var(--border-strong)); background: var(--surface-muted); color: var(--text); font-size: 12.5px; }
+.kb-lint ul { margin: 6px 0 0; padding-left: 18px; }
+.kb-lint li { margin: 2px 0; }
 .kb-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; padding: 10px; border: 1px solid var(--border); background: var(--surface-muted); }
 .kb-form label { display: flex; flex-direction: column; gap: 3px; color: var(--text-muted); font-size: 12px; }
 .kb-form input[type='text'], .kb-form input:not([type]), .kb-form textarea { min-width: 220px; }
@@ -1209,6 +1244,24 @@ function authorLabel(version) {
   return version.author_name || t('Автор не указан');
 }
 
+function lintPanel(issues) {
+  if (!Array.isArray(issues) || issues.length === 0) {
+    return null;
+  }
+  return h(
+    'div',
+    { className: 'kb-lint', role: 'status' },
+    h('strong', null, `${t('Проверка Markdown')}: ${issues.length}`),
+    h(
+      'ul',
+      null,
+      issues.map((issue, index) =>
+        h('li', { key: index }, `${t('Строка')} ${issue.line}: ${issue.message}`),
+      ),
+    ),
+  );
+}
+
 // --- Компонент модуля ------------------------------------------------------
 
 export default function KbModule({ module }) {
@@ -1257,11 +1310,41 @@ export default function KbModule({ module }) {
   const [renamingFolder, setRenamingFolder] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [lintIssues, setLintIssues] = useState([]);
   const textareaRef = useRef(null);
 
   useEffect(() => {
     ensureStyles();
   }, []);
+
+  useEffect(() => {
+    if (mode !== 'create' && mode !== 'edit') {
+      setLintIssues([]);
+      return undefined;
+    }
+    let active = true;
+    const timer = window.setTimeout(() => {
+      apiRequest('/kb/lint', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content_md: draftContent }),
+      })
+        .then((report) => {
+          if (active) {
+            setLintIssues(report && Array.isArray(report.issues) ? report.issues : []);
+          }
+        })
+        .catch(() => {
+          if (active) {
+            setLintIssues([]);
+          }
+        });
+    }, 500);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [mode, draftContent]);
 
   const openSpace = useCallback((spaceId) => {
     setActiveSpaceId(spaceId);
@@ -3163,9 +3246,14 @@ function versionRow(item, state) {
   const contentPanel = () => h(
     'div',
     { className: 'kb-doc-layout' },
-    page.content_md.trim()
-      ? h(MarkdownView, { text: page.content_md })
-      : h('p', { className: 'kb-empty' }, t('Страница пока пустая.')),
+    h(
+      'div',
+      null,
+      lintPanel(page.lint),
+      page.content_md.trim()
+        ? h(MarkdownView, { text: page.content_md })
+        : h('p', { className: 'kb-empty' }, t('Страница пока пустая.')),
+    ),
     tocPanel(page.toc),
   );
 
@@ -3637,6 +3725,7 @@ function versionRow(item, state) {
     ),
     errorLine,
     versionBanner,
+    lintPanel(lintIssues),
     h(
       'div',
       { className: 'kb-editor__meta' },

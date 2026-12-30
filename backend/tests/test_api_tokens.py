@@ -20,7 +20,7 @@ from sqlalchemy.pool import StaticPool
 
 API = "/api/v1"
 MODULE_ID = "mcp"
-MODULE_VERSION = "0.3.1"
+MODULE_VERSION = "0.4.0"
 PASSWORD = "correct-horse-battery"
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MODULE_ROOT = REPO_ROOT / "modules" / MODULE_ID

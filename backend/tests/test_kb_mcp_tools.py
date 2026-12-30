@@ -22,7 +22,7 @@ from sqlalchemy.pool import StaticPool
 API = "/api/v1"
 PASSWORD = "correct-horse-battery"
 REPO_ROOT = Path(__file__).resolve().parents[2]
-MODULES = {"kb": "0.6.0", "mcp": "0.3.1"}
+MODULES = {"kb": "0.7.0", "mcp": "0.4.0"}
 
 
 def _install(tmp_path: Path) -> Settings:
@@ -108,6 +108,9 @@ async def test_kb_tools_are_served_by_mcp(tmp_path: Path) -> None:
                 "get_kb_page",
                 "create_kb_page",
                 "update_kb_page",
+                "patch_kb_page",
+                "append_kb_page",
+                "lint_md",
             }
             assert expected <= registered
 
@@ -147,6 +150,12 @@ async def test_kb_tools_are_served_by_mcp(tmp_path: Path) -> None:
             page = json.loads(created_result["content"][0]["text"])
             assert page["version"] == 1
             assert page["space"] == "MCP"
+            assert page["content_length"] == len("# Шаги\n\nПроверить заявку.".encode())
+            assert len(page["content_sha256"]) == 64
+            assert page["has_draft"] is False
+            assert page["status"] == "active"
+            assert page["active_version_id"]
+            assert created_result["structuredContent"]["id"] == page["id"]
 
             search = await api.post(
                 f"{API}/mcp",
@@ -156,12 +165,39 @@ async def test_kb_tools_are_served_by_mcp(tmp_path: Path) -> None:
             assert search.status_code == 200
             found = json.loads(search.json()["result"]["content"][0]["text"])
             assert [item["id"] for item in found["items"]] == [page["id"]]
+            assert found["total"] == 1
+            assert found["offset"] == 0
+            assert found["has_more"] is False
+
+            # Конфликт по устаревшему хэшу не даёт перезаписать страницу.
+            conflict = await api.post(
+                f"{API}/mcp",
+                json=_rpc(
+                    "update_kb_page",
+                    {
+                        "page_id": page["id"],
+                        "content_md": "# Чужой текст",
+                        "expected_sha256": "0" * 64,
+                    },
+                ),
+                headers=headers,
+            )
+            assert conflict.json()["result"]["isError"] is True
+            assert "конфликт" in conflict.json()["result"]["content"][0]["text"]
 
             updated = await api.post(
                 f"{API}/mcp",
                 json=_rpc(
                     "update_kb_page",
-                    {"page_id": page["id"], "content_md": "# Шаги\n\nНовый текст."},
+                    {
+                        "page_id": page["id"],
+                        "title": "Регламент",
+                        "content_md": (
+                            "# Шаги\n\nНовый текст.\n\n"
+                            "| Код | Значение |\n| --- | --- |\n| a|b | c |"
+                        ),
+                        "expected_sha256": page["content_sha256"],
+                    },
                 ),
                 headers=headers,
             )
@@ -169,6 +205,15 @@ async def test_kb_tools_are_served_by_mcp(tmp_path: Path) -> None:
             updated_page = json.loads(updated.json()["result"]["content"][0]["text"])
             assert updated_page["version"] == 1
             assert updated_page["title"] == "Регламент"
+            assert updated_page["changed"] is True
+            assert updated_page["has_draft"] is True
+            assert updated_page["status"] == "draft"
+            assert updated_page["draft_version_id"]
+            assert updated_page["active_version_id"] == page["active_version_id"]
+            assert updated_page["content_length"] == len(updated_page["content_md"].encode())
+            assert len(updated_page["content_sha256"]) == 64
+            assert updated_page["lint"][0]["line"] == 7
+            assert updated_page["lint"][0]["rule_id"] == "MD-TABLE-001"
 
             fetched = await api.post(
                 f"{API}/mcp",
@@ -176,7 +221,71 @@ async def test_kb_tools_are_served_by_mcp(tmp_path: Path) -> None:
                 headers=headers,
             )
             fetched_page = json.loads(fetched.json()["result"]["content"][0]["text"])
-            assert fetched_page["content_md"].endswith("Новый текст.")
+            assert fetched_page["content_md"].startswith("# Шаги\n\nНовый текст.")
+            assert "| a|b | c |" in fetched_page["content_md"]
+            assert fetched_page["status"] == "draft"
+            assert fetched_page["draft_version_id"] == updated_page["draft_version_id"]
+            assert fetched_page["content_sha256"] == updated_page["content_sha256"]
+
+            active_only = await api.post(
+                f"{API}/mcp",
+                json=_rpc("get_kb_page", {"page_id": page["id"], "include_draft": False}),
+                headers=headers,
+            )
+            active_page = json.loads(active_only.json()["result"]["content"][0]["text"])
+            assert active_page["content_md"] == "# Шаги\n\nПроверить заявку."
+            assert active_page["status"] == "active"
+            assert active_page["content_sha256"] == page["content_sha256"]
+            assert active_page["draft_version_id"]
+
+            # Частичная замена: экранированный пайп чинит таблицу.
+            patched = await api.post(
+                f"{API}/mcp",
+                json=_rpc(
+                    "patch_kb_page",
+                    {
+                        "page_id": page["id"],
+                        "old_text": "| a|b | c |",
+                        "new_text": "| a\\|b | c |",
+                        "expected_sha256": updated_page["content_sha256"],
+                    },
+                ),
+                headers=headers,
+            )
+            patched_page = json.loads(patched.json()["result"]["content"][0]["text"])
+            assert patched_page["changed"] is True
+            assert patched_page["applied"] == 1
+            assert patched_page["lint"] == []
+
+            appended = await api.post(
+                f"{API}/mcp",
+                json=_rpc(
+                    "append_kb_page",
+                    {
+                        "page_id": page["id"],
+                        "content_md": "## Ещё шаг",
+                        "separator": "\n\n",
+                    },
+                ),
+                headers=headers,
+            )
+            appended_page = json.loads(appended.json()["result"]["content"][0]["text"])
+            assert appended_page["changed"] is True
+            assert appended_page["appended_length"] == len("## Ещё шаг".encode())
+            assert appended_page["content_md"].endswith("\n\n## Ещё шаг")
+
+            linted = await api.post(
+                f"{API}/mcp",
+                json=_rpc(
+                    "lint_md",
+                    {"content_md": "| A | B |\n| --- | --- |\n| 1 | 2 | 3 |"},
+                ),
+                headers=headers,
+            )
+            lint_body = json.loads(linted.json()["result"]["content"][0]["text"])
+            assert lint_body["valid"] is False
+            assert lint_body["issues"][0]["line"] == 3
+            assert lint_body["issues"][0]["rule_id"] == "MD-TABLE-001"
 
             spaces = await api.post(
                 f"{API}/mcp",

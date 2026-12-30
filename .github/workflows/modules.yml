@@ -1,6 +1,6 @@
 name: модули
 
-# Отдельный релиз модуля создаётся по тегу вида `kb-v0.6.0` или `mcp-v0.3.1`.
+# Отдельный релиз модуля создаётся по тегу вида `kb-v0.7.0` или `mcp-v0.4.0`.
 # Релиз продукта (`v0.7.x`) по-прежнему получает архивы всех модулей.
 on:
   push:
@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Тег релиза (v0.7.x, kb-v0.6.0 или mcp-v0.3.1)
+        description: Тег релиза (v0.7.x, kb-v0.7.0 или mcp-v0.4.0)
         required: true
 
 permissions:
@@ -43,7 +43,7 @@ jobs:
             mcp-v*) MODULE_ID="mcp" ;;
             v*) MODULE_ID="" ;;
             *)
-              echo "неизвестный тег: ${TAG}; нужен v0.7.x, kb-v0.6.0 или mcp-v0.3.1" >&2
+              echo "неизвестный тег: ${TAG}; нужен v0.7.x, kb-v0.7.0 или mcp-v0.4.0" >&2
               exit 1
               ;;
           esac

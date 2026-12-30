@@ -3,8 +3,8 @@
     {
       "id": "kb",
       "name": "База знаний",
-      "version": "0.6.0",
-      "description": "Страницы документации процессов: пространства, папки с Drag&Drop и наследуемыми правами, список страниц как список схем, чтение с современным оглавлением, визуальный редактор без разметки, версии с редакциями (`1`, `1.2`), статусами (включая «Новая») и автором, сравнение версий, связи страниц, комментарии, привязка к диаграммам, MCP-инструменты.",
+      "version": "0.7.0",
+      "description": "Страницы документации процессов: пространства, папки с Drag&Drop и наследуемыми правами, список страниц как список схем, чтение с современным оглавлением, визуальный редактор без разметки, версии с редакциями (`1`, `1.2`), статусами (включая «Новая») и автором, сравнение версий, связи страниц, комментарии, привязка к диаграммам, проверка Markdown (таблицы и блоки кода), MCP-инструменты с хэшами, частичной правкой и проверкой таблиц.",
       "min_core_version": "0.7.3",
       "permissions": [
         {
@@ -17,14 +17,14 @@
         }
       ],
       "frontend_entry": "frontend/module.js",
-      "download_url": "https://github.com/sichkarenkomax/floc_bpmn/releases/download/kb-v0.6.0/kb-0.6.0.tar.gz",
-      "sha256": "f616e54d9fb17c4d4ce0835eb65fc55d71f0894ccbd16aba9f532040d610faf3"
+      "download_url": "https://github.com/sichkarenkomax/floc_bpmn/releases/download/kb-v0.7.0/kb-0.7.0.tar.gz",
+      "sha256": "c192973b2d928bacfc44987c15850c9e2cf4c160ed462ba304e301a6d73c3c7a"
     },
     {
       "id": "mcp",
       "name": "MCP-сервер",
-      "version": "0.3.1",
-      "description": "MCP-сервер для агентов и внешних инструментов: чтение и создание диаграмм, страницы базы знаний, сохранение XML, проверки BPMN.",
+      "version": "0.4.0",
+      "description": "MCP-сервер для агентов и внешних инструментов: чтение и создание диаграмм, страницы базы знаний, сохранение XML, проверки BPMN; structuredContent и инструкции в initialize.",
       "min_core_version": "0.7.3",
       "permissions": [
         {
@@ -37,8 +37,8 @@
         }
       ],
       "frontend_entry": "frontend/module.js",
-      "download_url": "https://github.com/sichkarenkomax/floc_bpmn/releases/download/mcp-v0.3.1/mcp-0.3.1.tar.gz",
-      "sha256": "3361f6cfce7a47da5a807deb577757e2e58c91b31d57d2389077342f7616e8f1"
+      "download_url": "https://github.com/sichkarenkomax/floc_bpmn/releases/download/mcp-v0.4.0/mcp-0.4.0.tar.gz",
+      "sha256": "aea883c29992db5ce3f129f672197917bc4c22bdeb08bed93723ab79f901889e"
     }
   ]
 }

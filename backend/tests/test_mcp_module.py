@@ -21,7 +21,7 @@ from sqlalchemy.pool import StaticPool
 
 API = "/api/v1"
 MODULE_ID = "mcp"
-MODULE_VERSION = "0.3.1"
+MODULE_VERSION = "0.4.0"
 PASSWORD = "correct-horse-battery"
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MODULE_ROOT = REPO_ROOT / "modules" / MODULE_ID
@@ -136,7 +136,7 @@ def test_mcp_module_manifest_and_files() -> None:
         json.loads((MODULE_ROOT / "module.json").read_text(encoding="utf-8"))
     )
     assert manifest.id == "mcp"
-    assert manifest.version == "0.3.1"
+    assert manifest.version == "0.4.0"
     assert [item.key for item in manifest.permissions] == ["mcp.read", "mcp.write"]
     assert manifest.compatible_with("0.7.3")
     assert manifest.icon is not None
@@ -180,6 +180,8 @@ async def test_mcp_jsonrpc_tools_and_permissions(tmp_path: Path) -> None:
             assert result["protocolVersion"] == "2025-03-26"
             assert result["serverInfo"]["name"] == "floc-mcp"
             assert "tools" in result["capabilities"]
+            assert "instructions" in result
+            assert "tools/list" in result["instructions"]
 
             # Уведомление не требует ответа.
             note = await api.post(
@@ -216,6 +218,7 @@ async def test_mcp_jsonrpc_tools_and_permissions(tmp_path: Path) -> None:
             report = json.loads(valid.json()["result"]["content"][0]["text"])
             assert report["valid"] is True
             assert valid.json()["result"]["isError"] is False
+            assert valid.json()["result"]["structuredContent"]["valid"] is True
             bad = await api.post(
                 f"{API}/mcp",
                 json=_rpc("tools/call", {"name": "validate_xml", "arguments": {"xml": BAD_XML}}),

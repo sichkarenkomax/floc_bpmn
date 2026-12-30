@@ -293,15 +293,46 @@ function isTableStart(lines: string[], index: number): boolean {
   );
 }
 
+function isEscaped(value: string, index: number): boolean {
+  let backslashes = 0;
+  let position = index - 1;
+  while (position >= 0 && value[position] === '\\') {
+    backslashes += 1;
+    position -= 1;
+  }
+  return backslashes % 2 === 1;
+}
+
 function splitTableRow(line: string): string[] {
   let value = line.trim();
   if (value.startsWith('|')) {
     value = value.slice(1);
   }
-  if (value.endsWith('|')) {
+  if (value.endsWith('|') && !isEscaped(value, value.length - 1)) {
     value = value.slice(0, -1);
   }
-  return value.split('|').map((cell) => cell.trim());
+  const cells: string[] = [];
+  let cell = '';
+  for (let index = 0; index < value.length; index += 1) {
+    const char = value[index];
+    if (
+      char === '\\' &&
+      index + 1 < value.length &&
+      (value[index + 1] === '|' || value[index + 1] === '\\')
+    ) {
+      cell += value[index + 1];
+      index += 1;
+      continue;
+    }
+    if (char === '|') {
+      cells.push(cell.trim());
+      cell = '';
+      continue;
+    }
+    cell += char;
+  }
+  cells.push(cell.trim());
+  return cells;
 }
 
 function matchAll(pattern: RegExp, text: string): RegExpExecArray[] {

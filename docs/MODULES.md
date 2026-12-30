@@ -52,12 +52,12 @@
     {
       "id": "kb",
       "name": "База знаний",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "description": "Документация процессов",
       "min_core_version": "0.7.3",
       "permissions": [{"key": "kb.read", "title": "Чтение"}],
       "frontend_entry": "frontend/module.js",
-      "download_url": "https://github.com/.../releases/download/kb-v0.6.0/kb-0.6.0.tar.gz",
+      "download_url": "https://github.com/.../releases/download/kb-v0.7.0/kb-0.7.0.tar.gz",
       "sha256": "64 hex-символа"
     }
   ]
@@ -78,7 +78,7 @@
 `modules/catalog.json` и завершается с кодом 1, если суммы разные.
 
 Модули выпускаются отдельными тегами GitHub: `kb-v<версия>` и
-`mcp-v<версия>` (например, `kb-v0.6.0`). Пуш такого тега запускает workflow
+`mcp-v<версия>` (например, `kb-v0.7.0`). Пуш такого тега запускает workflow
 `.github/workflows/modules.yml`: он собирает архивы, сверяет sha256 с
 каталогом, создаёт GitHub Release с заметками из `docs/releases/<тег>.md` и
 загружает архив только этого модуля. Тег продукта `v0.7.x` ставится при
@@ -215,8 +215,11 @@ principal, module_id, permission_key)` и `granted_permission_keys(...)`.
   `window.FLOC_UI.diagramUrl`.
 - Интерфейс — `/m/kb` (`frontend/module.js`, готовый ES-модуль без сборки).
 - Инструменты MCP (`modules/kb/backend/mcp.py`): `list_kb_spaces`, `search_kb`,
-  `get_kb_page`, `create_kb_page`, `update_kb_page`. Права — `kb.read` и
-  `kb.edit`; области ключа проверяет ядро.
+  `get_kb_page`, `create_kb_page`, `update_kb_page`, `patch_kb_page`,
+  `append_kb_page`, `lint_md`. Запись возвращает размер, sha256, версии
+  `active`/`draft` и `lint`; `expected_sha256` защищает от перезаписи; лимит
+  `content_md` — 512 КиБ UTF-8. Права — `kb.read` и `kb.edit`; области ключа
+  проверяет ядро.
 
 ## Модуль «MCP-сервер»
 
@@ -239,7 +242,9 @@ Bearer-ключа — 401, без права модуля или без обла
 (`prune_modules`).
 
 Интерфейс — `/m/mcp` (`frontend/module.js`): адрес точки входа, инструменты из
-`GET /api/v1/mcp/tools`, права и готовая настройка клиента.
+`GET /api/v1/mcp/tools`, права и готовая настройка клиента (в том числе с
+`Bearer ${FLOC_API_KEY}`). Ответы инструментов содержат `structuredContent`,
+а `initialize` — поле `instructions`.
 
 ### Ключи доступа
 

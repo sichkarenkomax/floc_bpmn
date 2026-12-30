@@ -21,7 +21,7 @@ from sqlalchemy.pool import StaticPool
 
 API = "/api/v1"
 MODULE_ID = "kb"
-MODULE_VERSION = "0.6.0"
+MODULE_VERSION = "0.7.0"
 PASSWORD = "correct-horse-battery"
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MODULE_ROOT = REPO_ROOT / "modules" / MODULE_ID
@@ -93,7 +93,7 @@ def test_kb_module_manifest_and_files() -> None:
         json.loads((MODULE_ROOT / "module.json").read_text(encoding="utf-8"))
     )
     assert manifest.id == "kb"
-    assert manifest.version == "0.6.0"
+    assert manifest.version == "0.7.0"
     assert [item.key for item in manifest.permissions] == ["kb.read", "kb.edit"]
     assert manifest.compatible_with("0.7.3")
     assert manifest.icon is not None
@@ -352,6 +352,31 @@ async def test_kb_pages_versions_links_permissions(tmp_path: Path) -> None:
                 headers=reader_h,
             )
             assert missed.json() == []
+
+            # Проверка Markdown: рассогласование колонок и экранированный пайп.
+            bad_table = await api.post(
+                f"{API}/kb/lint",
+                json={"content_md": "| A | B |\n| --- | --- |\n| 1 | 2 | 3 |"},
+                headers=reader_h,
+            )
+            assert bad_table.status_code == 200, bad_table.text
+            assert bad_table.json()["valid"] is False
+            assert bad_table.json()["issues"][0]["line"] == 3
+            assert bad_table.json()["issues"][0]["rule_id"] == "MD-TABLE-001"
+            good_table = await api.post(
+                f"{API}/kb/lint",
+                json={"content_md": "| A | B |\n| --- | --- |\n| 1\\|2 | 3 |"},
+                headers=reader_h,
+            )
+            assert good_table.status_code == 200
+            assert good_table.json()["valid"] is True
+            unclosed = await api.post(
+                f"{API}/kb/lint",
+                json={"content_md": "# Текст\n\n```\nкод"},
+                headers=reader_h,
+            )
+            assert unclosed.json()["valid"] is False
+            assert unclosed.json()["issues"][0]["rule_id"] == "MD-FENCE-001"
 
             # Фильтр по диаграмме и элементу.
             by_diagram = await api.get(
